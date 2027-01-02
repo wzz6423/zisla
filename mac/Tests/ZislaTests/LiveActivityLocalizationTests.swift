@@ -36,17 +36,14 @@ struct LiveActivityLocalizationTests {
         "本机 HTTP 接口",
         "仅监听 127.0.0.1，需携带访问令牌（默认关闭）。",
         "接入方式",
-        "发送测试",
-        "清除测试",
-        "测试卡片",
-        "无法推送测试活动。",
         "实时活动 SDK",
-        "本地套接字运行中",
-        "本地套接字未运行",
         "Unix 套接字路径",
         "无法切换本机 HTTP 服务状态。",
         "访问令牌",
+        "显示",
+        "隐藏",
         "轮换令牌",
+        "已轮换",
         "无法轮换访问令牌。",
         "命令行示例",
         "HTTP 示例",
@@ -93,8 +90,10 @@ struct LiveActivityLocalizationTests {
         if language == .english {
             #expect(AppLocalization.string("实时活动", language: language) == "Live Activity")
             #expect(AppLocalization.string("全部分类", language: language) == "All Categories")
+            #expect(AppLocalization.string("已轮换", language: language) == "Rotated")
         } else if language == .arabic {
             #expect(AppLocalization.string("实时活动", language: language) == "النشاط المباشر")
+            #expect(AppLocalization.string("已轮换", language: language) == "تم التدوير")
         }
     }
 }

@@ -91,5 +91,47 @@ struct LiveActivityTests {
             locale: locale,
             enabledPlugins: [.liveActivity]
         ).contains { $0.section == .liveActivity && $0.anchor == .row("本机 HTTP 接口") })
+        #expect(SettingsSearchIndex.results(
+            for: "发送测试",
+            settings: settings,
+            locale: locale,
+            enabledPlugins: [.liveActivity]
+        ).isEmpty)
+    }
+
+    @Test
+    func tokenDisplayAndCLIExampleHelpersMatchDebugBundleAndMaskingRules() throws {
+        let token = "0123456789abcdef0123456789abcdef"
+        #expect(LiveActivitySettingsView.displayToken("", revealed: false).isEmpty)
+        #expect(LiveActivitySettingsView.displayToken("", revealed: true).isEmpty)
+        #expect(LiveActivitySettingsView.displayToken(token, revealed: true) == token)
+        #expect(LiveActivitySettingsView.displayToken(token, revealed: false) == "••••••••••••cdef")
+        #expect(LiveActivitySettingsView.displayToken("short", revealed: false) == "••••••••••••")
+
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-live-cli-\(UUID().uuidString)", isDirectory: true)
+        let debugBundle = tempRoot.appendingPathComponent("zisla-debug.app", isDirectory: true)
+        let helpersDir = debugBundle.appendingPathComponent("Contents/Helpers", isDirectory: true)
+        let helperURL = helpersDir.appendingPathComponent("zislactl", isDirectory: false)
+        try FileManager.default.createDirectory(at: helpersDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        #expect(LiveActivitySettingsView.resolvedCLIExecutable(bundleURL: debugBundle) == "zislactl")
+        try Data("#!/bin/sh\n".utf8).write(to: helperURL)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: helperURL.path)
+        let resolved = LiveActivitySettingsView.resolvedCLIExecutable(bundleURL: debugBundle)
+        #expect(resolved == LiveActivitySettingsView.shellQuotedPath(helperURL.path))
+
+        let debugSupportDir = URL(fileURLWithPath: "/tmp/Application Support/zisla-debug", isDirectory: true)
+        let prodSupportDir = URL(fileURLWithPath: "/tmp/Application Support/zisla", isDirectory: true)
+        let bundledExample = LiveActivitySettingsView.cliExample(directoryURL: debugSupportDir, executable: resolved)
+        #expect(!bundledExample.hasPrefix("ZISLA_DEBUG=1 "))
+        #expect(bundledExample.hasPrefix(resolved + " live-activity push "))
+
+        let fallbackDebugExample = LiveActivitySettingsView.cliExample(directoryURL: debugSupportDir, executable: "zislactl")
+        #expect(fallbackDebugExample.hasPrefix("ZISLA_DEBUG=1 zislactl live-activity push "))
+
+        let prodExample = LiveActivitySettingsView.cliExample(directoryURL: prodSupportDir, executable: "zislactl")
+        #expect(prodExample.hasPrefix("zislactl live-activity push "))
     }
 }

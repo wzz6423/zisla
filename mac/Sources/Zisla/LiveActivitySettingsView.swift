@@ -4,36 +4,36 @@ import ZislaCore
 import ZislaKit
 
 struct LiveActivitySettingsView: View {
-    static let previewActivityID = "zisla-preview"
-
     @ObservedObject var server: LiveActivityServer
-    @ObservedObject var monitor: ScriptStatusMonitor
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
     @State private var showsConnectionGuide = false
+    @State private var showsToken = false
     @State private var copiedTarget: String?
     @State private var copiedResetTask: Task<Void, Never>?
+    @State private var rotatedRecently = false
+    @State private var rotatedResetTask: Task<Void, Never>?
     @State private var errorMessage: String?
-
-    private var isPreviewActive: Bool {
-        monitor.liveActivities.contains { $0.id == Self.previewActivityID }
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             mainCard
             connectionGuideCard
         }
+        .onChange(of: server.httpEnabled) { _, enabled in
+            if !enabled {
+                resetTokenState()
+            }
+        }
         .onDisappear {
             copiedResetTask?.cancel()
             copiedResetTask = nil
+            resetTokenState()
         }
     }
 
     private var mainCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            statusRow
-            Divider()
             httpToggleRow
             if server.httpEnabled {
                 Divider()
@@ -58,26 +58,6 @@ struct LiveActivitySettingsView: View {
         )
     }
 
-    private var statusRow: some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(server.isSocketRunning ? Color.zislaSuccess : Color.secondary)
-                .frame(width: 8, height: 8)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(AppLocalization.string(server.isSocketRunning ? "本地套接字运行中" : "本地套接字未运行", locale: locale))
-                    .font(.system(size: 13, weight: .medium))
-                Text(AppLocalization.string("让外部脚本和本地工具将实时进度与状态推送到灵动岛。", locale: locale))
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 8)
-            Button(AppLocalization.string(isPreviewActive ? "清除测试" : "发送测试", locale: locale)) {
-                togglePreviewActivity()
-            }
-            .settingsSearchAnchor(.row(AppLocalization.string("发送测试", locale: locale)))
-        }
-    }
-
     private var httpToggleRow: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
@@ -86,6 +66,14 @@ struct LiveActivitySettingsView: View {
                 Text(AppLocalization.string("仅监听 127.0.0.1，需携带访问令牌（默认关闭）。", locale: locale))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
+                if server.httpEnabled, let endpoint = server.httpEndpointURL {
+                    Text(verbatim: endpoint.absoluteString)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .textSelection(.enabled)
+                }
             }
             Spacer(minLength: 8)
             Toggle(
@@ -109,28 +97,25 @@ struct LiveActivitySettingsView: View {
     }
 
     private var tokenRow: some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(AppLocalization.string("访问令牌", locale: locale))
                     .font(.system(size: 13, weight: .medium))
-                if let endpoint = server.httpEndpointURL {
-                    Text(verbatim: endpoint.absoluteString)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .textSelection(.enabled)
-                }
+                Text(verbatim: Self.displayToken(server.bearerToken, revealed: showsToken))
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(showsToken ? .primary : .secondary)
+                    .lineLimit(showsToken ? 3 : 1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
             }
             Spacer(minLength: 8)
+            Button(AppLocalization.string(showsToken ? "隐藏" : "显示", locale: locale)) {
+                showsToken.toggle()
+            }
+            .disabled(server.bearerToken.isEmpty)
             copyButton(id: "token", value: server.bearerToken)
-            Button(AppLocalization.string("轮换令牌", locale: locale)) {
-                do {
-                    _ = try server.rotateToken()
-                    errorMessage = nil
-                } catch {
-                    errorMessage = AppLocalization.string("无法轮换访问令牌。", locale: locale)
-                }
+            Button(AppLocalization.string(rotatedRecently ? "已轮换" : "轮换令牌", locale: locale)) {
+                rotateBearerToken()
             }
         }
     }
@@ -213,38 +198,80 @@ struct LiveActivitySettingsView: View {
         .disabled(value.isEmpty)
     }
 
-    private func togglePreviewActivity() {
+    private func rotateBearerToken() {
         do {
-            if isPreviewActive {
-                _ = try server.removeLocal(id: Self.previewActivityID)
-            } else {
-                _ = try server.pushLocal(previewPayload)
-            }
+            _ = try server.rotateToken()
             errorMessage = nil
+            if copiedTarget == "token" {
+                copiedResetTask?.cancel()
+                copiedResetTask = nil
+                copiedTarget = nil
+            }
+            rotatedRecently = true
+            rotatedResetTask?.cancel()
+            rotatedResetTask = Task { @MainActor in
+                do {
+                    try await Task.sleep(for: .seconds(2))
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled else { return }
+                rotatedRecently = false
+                rotatedResetTask = nil
+            }
         } catch {
-            errorMessage = AppLocalization.string("无法推送测试活动。", locale: locale)
+            errorMessage = AppLocalization.string("无法轮换访问令牌。", locale: locale)
         }
     }
 
-    private var previewPayload: LiveActivityPayload {
-        LiveActivityPayload(
-            id: Self.previewActivityID,
-            source: "zisla",
-            title: AppLocalization.string("实时活动", locale: locale),
-            subtitle: AppLocalization.string("测试卡片", locale: locale),
-            value: "72%",
-            symbol: "bolt.horizontal.circle",
-            progress: 0.72,
-            tone: .info,
-            ttlSeconds: 60,
-            priority: 10,
-            showInCollapsed: true
-        )
+    private func resetTokenState() {
+        showsToken = false
+        rotatedRecently = false
+        rotatedResetTask?.cancel()
+        rotatedResetTask = nil
+    }
+
+    nonisolated static func displayToken(_ token: String, revealed: Bool) -> String {
+        guard !token.isEmpty else { return "" }
+        if revealed {
+            return token
+        }
+        return "••••••••••••" + (token.count >= 8 ? String(token.suffix(4)) : "")
+    }
+
+    nonisolated static func shellQuotedPath(_ path: String) -> String {
+        let isSafeUnquoted = path.unicodeScalars.allSatisfy { scalar in
+            (scalar.value >= 0x41 && scalar.value <= 0x5A)
+                || (scalar.value >= 0x61 && scalar.value <= 0x7A)
+                || (scalar.value >= 0x30 && scalar.value <= 0x39)
+                || scalar == "." || scalar == "_" || scalar == "/" || scalar == "-"
+        }
+        if isSafeUnquoted {
+            return path
+        }
+        return "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
+    nonisolated static func resolvedCLIExecutable(
+        bundleURL: URL = Bundle.main.bundleURL,
+        fileManager: FileManager = .default
+    ) -> String {
+        let bundledPath = bundleURL.appendingPathComponent("Contents/Helpers/zislactl", isDirectory: false).path
+        if fileManager.isExecutableFile(atPath: bundledPath) {
+            return shellQuotedPath(bundledPath)
+        }
+        return "zislactl"
+    }
+
+    nonisolated static func cliExample(directoryURL: URL, executable: String) -> String {
+        let prefix = (directoryURL.lastPathComponent == "zisla-debug" && !executable.contains("/zisla-debug.app/"))
+            ? "ZISLA_DEBUG=1 "
+            : ""
+        return #"\#(prefix)\#(executable) live-activity push --id build-1 --source ci --title "Build" --value "72%" --progress 0.72 --tone info --show-in-collapsed"#
     }
 
     private var cliExample: String {
-        let prefix = server.directoryURL.lastPathComponent == "zisla-debug" ? "ZISLA_DEBUG=1 " : ""
-        return #"\#(prefix)zislactl live-activity push --id build-1 --source ci --title "Build" --value "72%" --progress 0.72 --tone info --show-in-collapsed"#
+        Self.cliExample(directoryURL: server.directoryURL, executable: Self.resolvedCLIExecutable())
     }
 
     private var curlExample: String {

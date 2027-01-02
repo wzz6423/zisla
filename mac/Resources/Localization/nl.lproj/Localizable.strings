@@ -4606,8 +4606,6 @@
 "开源许可" = "Licentie";
 "本机安装" = "Lokaal geïnstalleerd";
 "实时活动 SDK" = "Live-activiteit-SDK";
-"本地套接字运行中" = "Lokale socket actief";
-"本地套接字未运行" = "Lokale socket gestopt";
 "Unix 套接字路径" = "Unix-socketpad";
 "启用本机回环 HTTP API" = "Loopback HTTP-API inschakelen";
 "仅监听 127.0.0.1 并要求 Bearer 令牌认证（默认关闭）。" = "Luistert alleen op 127.0.0.1 en vereist een Bearer-token (standaard uit).";
@@ -4622,7 +4620,4 @@
 "本机 HTTP 接口" = "Lokale HTTP-API";
 "仅监听 127.0.0.1，需携带访问令牌（默认关闭）。" = "Luistert alleen op 127.0.0.1 en vereist een toegangstoken (standaard uit).";
 "接入方式" = "Verbinding";
-"发送测试" = "Test sturen";
-"清除测试" = "Test wissen";
-"测试卡片" = "Testkaart";
-"无法推送测试活动。" = "Kan de testactiviteit niet verzenden.";
+"已轮换" = "Geroteerd";

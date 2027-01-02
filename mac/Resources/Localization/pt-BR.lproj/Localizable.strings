@@ -4606,8 +4606,6 @@
 "开源许可" = "Licença";
 "本机安装" = "Instalação local";
 "实时活动 SDK" = "SDK de Atividades ao Vivo";
-"本地套接字运行中" = "Socket local em execução";
-"本地套接字未运行" = "Socket local parado";
 "Unix 套接字路径" = "Caminho do socket Unix";
 "启用本机回环 HTTP API" = "Ativar API HTTP de loopback";
 "仅监听 127.0.0.1 并要求 Bearer 令牌认证（默认关闭）。" = "Escuta apenas em 127.0.0.1 e exige token Bearer (desativado por padrão).";
@@ -4622,7 +4620,4 @@
 "本机 HTTP 接口" = "API HTTP local";
 "仅监听 127.0.0.1，需携带访问令牌（默认关闭）。" = "Escuta apenas em 127.0.0.1 e exige um token de acesso (desativado por padrão).";
 "接入方式" = "Conexão";
-"发送测试" = "Enviar teste";
-"清除测试" = "Limpar teste";
-"测试卡片" = "Cartão de teste";
-"无法推送测试活动。" = "Não foi possível enviar a atividade de teste.";
+"已轮换" = "Rotacionado";

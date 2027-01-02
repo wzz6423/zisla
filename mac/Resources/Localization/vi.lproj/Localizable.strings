@@ -4606,8 +4606,6 @@
 "开源许可" = "Giấy phép";
 "本机安装" = "Cài đặt cục bộ";
 "实时活动 SDK" = "SDK Hoạt động trực tiếp";
-"本地套接字运行中" = "Socket cục bộ đang chạy";
-"本地套接字未运行" = "Socket cục bộ đã dừng";
 "Unix 套接字路径" = "Đường dẫn socket Unix";
 "启用本机回环 HTTP API" = "Bật API HTTP loopback";
 "仅监听 127.0.0.1 并要求 Bearer 令牌认证（默认关闭）。" = "Chỉ lắng nghe 127.0.0.1 và yêu cầu mã Bearer (mặc định tắt).";
@@ -4622,7 +4620,4 @@
 "本机 HTTP 接口" = "HTTP API cục bộ";
 "仅监听 127.0.0.1，需携带访问令牌（默认关闭）。" = "Chỉ lắng nghe trên 127.0.0.1 và yêu cầu mã truy cập (mặc định tắt).";
 "接入方式" = "Cách kết nối";
-"发送测试" = "Gửi thử";
-"清除测试" = "Xóa thử";
-"测试卡片" = "Thẻ thử nghiệm";
-"无法推送测试活动。" = "Không thể gửi hoạt động thử nghiệm.";
+"已轮换" = "Đã xoay vòng";

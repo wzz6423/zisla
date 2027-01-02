@@ -1,11 +1,15 @@
 import Foundation
 import ZislaCore
 
-/// State directory: prefers Application Support/zisla; set `ZISLA_DEBUG=1` (or debug `ZISLA_DEBUG_AI_INLINE_APPROVAL=1`) to target `zisla-debug`.
+/// State directory: prefers Application Support/zisla; targets `zisla-debug` when `ZISLA_DEBUG=1`,
+/// when invoked from inside `zisla-debug.app`, or (in Debug builds) when `ZISLA_DEBUG_AI_INLINE_APPROVAL=1`.
 func defaultStateDirectory(
-    environment: [String: String] = ProcessInfo.processInfo.environment
+    environment: [String: String] = ProcessInfo.processInfo.environment,
+    executablePath: String = CommandLine.arguments.first ?? ""
 ) -> URL {
-    var usesDebugDirectory = environment["ZISLA_DEBUG"] == "1"
+    let inDebugAppBundle = executablePath.contains("/")
+        && URL(fileURLWithPath: executablePath).standardizedFileURL.path.contains("/zisla-debug.app/")
+    var usesDebugDirectory = environment["ZISLA_DEBUG"] == "1" || inDebugAppBundle
     #if DEBUG
         usesDebugDirectory = usesDebugDirectory || environment["ZISLA_DEBUG_AI_INLINE_APPROVAL"] == "1"
     #endif

@@ -550,35 +550,85 @@ struct LiveActivityServerTests {
     }
 
     @Test @MainActor
-    func pushLocalAndRemoveLocalPersistAndNotifyObserver() throws {
+    func socketPushReconcilesIntoMonitorAndCompactNoticeAndRotateClearsError() async throws {
         let dir = try makeShortTempDir()
         defer { try? FileManager.default.removeItem(at: dir) }
 
-        var observed: [[LiveActivityRecord]] = []
+        let repository = AIStateRepository(directoryURL: dir)
+        let monitor = ScriptStatusMonitor(repository: repository)
+        let queue = SideNoticeQueue()
         let server = LiveActivityServer(
             directoryURL: dir,
+            repository: repository,
             defaultHTTPPort: 0,
-            onActivitiesChanged: { observed.append($0) }
+            onActivitiesChanged: { records in
+                monitor.applyLiveActivities(records)
+                LiveActivityNoticeBridge.reconcile(records: records, into: queue)
+            }
         )
+        defer { server.stop() }
+        #expect(server.start())
+        try server.setHTTPEnabled(true)
+
         let payload = LiveActivityPayload(
-            id: "zisla-preview",
-            source: "zisla",
-            title: "Live Activity",
-            subtitle: "Test Card",
+            id: "cli-e2e",
+            source: "ci",
+            title: "Build",
+            subtitle: "Step 1",
             value: "72%",
             progress: 0.72,
             tone: .info,
             ttlSeconds: 60,
             showInCollapsed: true
         )
-        let pushed = try server.pushLocal(payload)
-        #expect(pushed.id == "zisla-preview")
-        #expect(observed.last?.map(\.id) == ["zisla-preview"])
+        guard case let .response(pushResp) = LiveActivitySocketClient.send(
+            LiveActivityRequest(command: .push, payload: payload),
+            socketURL: server.socketURL
+        ) else {
+            Issue.record("expected push response over Unix socket")
+            return
+        }
+        #expect(pushResp.ok)
 
-        let removed = try server.removeLocal(id: "zisla-preview")
-        #expect(removed)
-        #expect(observed.last == [])
-        #expect(try !server.removeLocal(id: "zisla-preview"))
+        for _ in 0..<20 where monitor.liveActivities.map(\.id) != ["cli-e2e"] || queue.right.isEmpty {
+            await Task.yield()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(monitor.liveActivities.map(\.id) == ["cli-e2e"])
+        let compact = try #require(SideNoticeLayoutEngine.transientCompactPresentation(for: queue.left + queue.right))
+        #expect(compact.notice.id == LiveActivityNoticeBridge.noticeID(for: "cli-e2e"))
+
+        // Token rotation updates bearerToken, invalidates the old token, and accepts the new token over HTTP.
+        let previousToken = server.bearerToken
+        let port = try #require(server.boundHTTPPort)
+        let rotated = try server.rotateToken()
+        #expect(rotated != previousToken)
+        #expect(server.bearerToken == rotated)
+        #expect(server.lastError == nil)
+
+        let oldResp = sendRawHTTP(
+            "GET /v1/live-activities HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nAuthorization: Bearer \(previousToken)\r\n\r\n",
+            port: port
+        )
+        #expect(oldResp.hasPrefix("HTTP/1.1 401"))
+        let newResp = sendRawHTTP(
+            "GET /v1/live-activities HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nAuthorization: Bearer \(rotated)\r\n\r\n",
+            port: port
+        )
+        #expect(newResp.hasPrefix("HTTP/1.1 200"))
+        #expect(newResp.contains(#""id":"cli-e2e""#))
+
+        // Rotating also clears a stale lastError (e.g., from a rejected non-loopback HTTP toggle).
+        let rejectedDir = try makeShortTempDir()
+        defer { try? FileManager.default.removeItem(at: rejectedDir) }
+        let rejectedServer = LiveActivityServer(directoryURL: rejectedDir, httpHost: "0.0.0.0", defaultHTTPPort: 0)
+        #expect(throws: LiveActivityServerError.nonLoopbackHostRejected) {
+            try rejectedServer.setHTTPEnabled(true)
+        }
+        #expect(rejectedServer.lastError != nil)
+        let clearedToken = try rejectedServer.rotateToken()
+        #expect(rejectedServer.bearerToken == clearedToken)
+        #expect(rejectedServer.lastError == nil)
     }
 
     private func sendRawHTTP(_ raw: String, port: UInt16) -> String {

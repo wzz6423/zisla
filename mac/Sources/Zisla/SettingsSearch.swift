@@ -118,7 +118,6 @@ enum SettingsSearchIndex {
             }
         }
         if enabledPlugins.contains(.liveActivity) {
-            entry(.liveActivity, "发送测试", anchor: .row("发送测试"), keywords: ["Live Activity", "实时活动"])
             entry(.liveActivity, "本机 HTTP 接口", anchor: .row("本机 HTTP 接口"), keywords: ["HTTP", "127.0.0.1", "Bearer", "API", "Live Activity"])
             entry(.liveActivity, "接入方式", anchor: .row("接入方式"), keywords: ["zislactl", "Unix Socket", "curl", "Live Activity SDK"])
         }

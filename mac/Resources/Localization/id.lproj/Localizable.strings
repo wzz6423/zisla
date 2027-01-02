@@ -4606,8 +4606,6 @@
 "开源许可" = "Lisensi";
 "本机安装" = "Instalasi Lokal";
 "实时活动 SDK" = "SDK Aktivitas Langsung";
-"本地套接字运行中" = "Soket lokal berjalan";
-"本地套接字未运行" = "Soket lokal berhenti";
 "Unix 套接字路径" = "Jalur soket Unix";
 "启用本机回环 HTTP API" = "Aktifkan API HTTP loopback";
 "仅监听 127.0.0.1 并要求 Bearer 令牌认证（默认关闭）。" = "Hanya mendengarkan 127.0.0.1 dan memerlukan token Bearer (nonaktif secara bawaan).";
@@ -4622,7 +4620,4 @@
 "本机 HTTP 接口" = "HTTP API Lokal";
 "仅监听 127.0.0.1，需携带访问令牌（默认关闭）。" = "Hanya mendengarkan di 127.0.0.1 dan memerlukan token akses (nonaktif secara bawaan).";
 "接入方式" = "Panduan Koneksi";
-"发送测试" = "Kirim Tes";
-"清除测试" = "Hapus Tes";
-"测试卡片" = "Kartu Tes";
-"无法推送测试活动。" = "Tidak dapat mengirim aktivitas tes.";
+"已轮换" = "Diputar";

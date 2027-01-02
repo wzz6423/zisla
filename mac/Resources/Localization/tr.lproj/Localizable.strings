@@ -4606,8 +4606,6 @@
 "开源许可" = "Lisans";
 "本机安装" = "Yerel Kurulum";
 "实时活动 SDK" = "Canlı Etkinlik SDK";
-"本地套接字运行中" = "Yerel soket çalışıyor";
-"本地套接字未运行" = "Yerel soket durduruldu";
 "Unix 套接字路径" = "Unix soket yolu";
 "启用本机回环 HTTP API" = "Yerel geri döngü HTTP API’sini etkinleştir";
 "仅监听 127.0.0.1 并要求 Bearer 令牌认证（默认关闭）。" = "Yalnızca 127.0.0.1 üzerinde dinler ve Bearer belirteci gerektirir (varsayılan olarak kapalı).";
@@ -4622,7 +4620,4 @@
 "本机 HTTP 接口" = "Yerel HTTP API";
 "仅监听 127.0.0.1，需携带访问令牌（默认关闭）。" = "Yalnızca 127.0.0.1 üzerinde dinler ve erişim belirteci gerektirir (varsayılan olarak kapalı).";
 "接入方式" = "Bağlantı";
-"发送测试" = "Test Gönder";
-"清除测试" = "Testi Temizle";
-"测试卡片" = "Test Kartı";
-"无法推送测试活动。" = "Test etkinliği gönderilemedi.";
+"已轮换" = "Yenilendi";

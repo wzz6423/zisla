@@ -534,7 +534,7 @@ struct SettingsView: View {
         case .lipReading:
             AnyView(LipReadingSettingsView(plugin: lipReading))
         case .liveActivity:
-            AnyView(LiveActivitySettingsView(server: model.liveActivityServer, monitor: model.scriptStatusMonitor))
+            AnyView(LiveActivitySettingsView(server: model.liveActivityServer))
         case .keyboardSound:
             AnyView(LiveObservedSection(model.keyboardSound) {
                 keyboardSoundContent
