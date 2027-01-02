@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Foundation
+import OSLog
 import UniformTypeIdentifiers
 import KeyboardKit
 import ZislaCore
@@ -499,6 +500,9 @@ final class AppModel: ObservableObject {
     let mail = MailService()
     let voiceInput = VoiceInputController()
     let voiceHistory = VoiceHistoryStore()
+    let voiceSystemTranslation = ClipboardSystemTranslationBridge()
+    private static let voiceTranslationLogger = Logger(subsystem: "dev.wzz.zisla", category: "VoiceTranslation")
+    private static let voicePostProcessingLogger = Logger(subsystem: "dev.wzz.zisla", category: "VoicePostProcessing")
     let aiAgent = AIAgentWorkspace()
     private(set) lazy var agentChat: AgentChatPlugin = {
         let plugin = AgentChatPlugin(
@@ -655,7 +659,7 @@ final class AppModel: ObservableObject {
         return controller
     }()
     private let downloadService = DownloadService()
-    private let voiceHotkeyManagers = VoiceInputRecognitionMode.allCases.map { _ in GlobalHotkeyManager() }
+    private let voiceHotkeyManagers = (0...VoiceInputRecognitionMode.allCases.count).map { _ in GlobalHotkeyManager() }
     private let clipboardPasteQueueHotkeyManagers: [ClipboardPasteQueueShortcutAction: GlobalHotkeyManager] =
         Dictionary(uniqueKeysWithValues: ClipboardPasteQueueShortcutAction.allCases.map { ($0, GlobalHotkeyManager()) })
     private var registeredClipboardPasteQueueHotkeys: [ClipboardPasteQueueShortcutAction: VoiceInputHotkeyPreset] = [:]
@@ -744,6 +748,7 @@ final class AppModel: ObservableObject {
     private var sharingPickerLifecycle = SharingPickerLifecycle()
     private var voiceInputTarget: VoiceTranscriptDeliveryTarget?
     private var voiceInputTargetProcessIdentifier: pid_t?
+    private var voiceInputTargetBundleIdentifier: String?
     private var voiceInputTargetMouseLocation: CGPoint?
     /// Snapshot of locally installed applications used to resolve copied names.
     private var installedApplications: [InstalledApplication] = []
@@ -875,8 +880,10 @@ final class AppModel: ObservableObject {
         voiceInput.onRecordingWillStart = { [weak self] in
             guard let self else { return }
             self.clearUserCareMessage()
-            let processIdentifier = Self.frontmostVoiceInputTargetProcessIdentifier()
+            let application = Self.frontmostVoiceInputTargetApplication()
+            let processIdentifier = application?.processIdentifier
             voiceInputTargetProcessIdentifier = processIdentifier
+            voiceInputTargetBundleIdentifier = application?.bundleIdentifier
             voiceInputTarget = processIdentifier.flatMap(VoiceTranscriptDelivery.captureTarget(for:))
             voiceInputTargetMouseLocation = CGEvent(source: nil)?.location
             self.updateSpectrumMonitoring()
@@ -1439,6 +1446,7 @@ final class AppModel: ObservableObject {
         voiceModelDiscoveryGeneration &+= 1
         voiceInputTarget = nil
         voiceInputTargetProcessIdentifier = nil
+        voiceInputTargetBundleIdentifier = nil
         voiceInputTargetMouseLocation = nil
         voiceInput.cancel()
         lipReading.shutdown()
@@ -4673,10 +4681,11 @@ final class AppModel: ObservableObject {
         unregisterAllVoiceInputHotkeys()
         let bindings = settings.activeVoiceInputBindings
         let inputMode = settings.voiceInputMode
-        let press: (VoiceInputRecognitionMode) -> Void = { [weak self] mode in
+        let press: (VoiceInputRecognitionMode, Bool) -> Void = { [weak self] mode, translates in
+            let target = translates ? self?.settingsStore.settings.voiceTranslationTargetLanguage : nil
             switch inputMode {
-            case .toggle: self?.voiceInput.toggle(mode: mode)
-            case .pushToTalk: self?.voiceInput.start(mode: mode)
+            case .toggle: self?.voiceInput.toggle(mode: mode, translationTarget: target)
+            case .pushToTalk: self?.voiceInput.start(mode: mode, translationTarget: target)
             }
         }
         let release: () -> Void = { [weak self] in
@@ -4686,11 +4695,20 @@ final class AppModel: ObservableObject {
         var results: [GlobalHotkeyRegistrationResult] = []
         let options = bindings.filter { $0.hotkey.voiceOptionKeys != nil }
         if !options.isEmpty, let manager = managers.next() {
-            results.append(manager.registerVoiceOptions(options, inputMode: inputMode, onPress: press, onRelease: release))
+            results.append(manager.registerVoiceOptions(
+                options,
+                inputMode: inputMode,
+                onPressBinding: { binding in press(binding.mode, binding.translates) },
+                onRelease: release
+            ))
         }
         for binding in bindings where binding.hotkey.voiceOptionKeys == nil {
             guard let manager = managers.next() else { break }
-            results.append(manager.register(hotkey: binding.hotkey, onKeyDown: { press(binding.mode) }, onKeyUp: release))
+            results.append(manager.register(
+                hotkey: binding.hotkey,
+                onKeyDown: { press(binding.mode, binding.translates) },
+                onKeyUp: release
+            ))
         }
         if results.contains(.registrationFailed) {
             transientMessage = AppLocalization.text("无法注册语音输入快捷键")
@@ -4708,15 +4726,21 @@ final class AppModel: ObservableObject {
     private func deliverVoiceRecording(_ recording: VoiceRecordingResult) {
         let inputTarget = voiceInputTarget
         let targetProcessIdentifier = voiceInputTargetProcessIdentifier
+        let targetBundleIdentifier = voiceInputTargetBundleIdentifier
         let targetMouseLocation = voiceInputTargetMouseLocation
         voiceInputTarget = nil
         voiceInputTargetProcessIdentifier = nil
+        voiceInputTargetBundleIdentifier = nil
         voiceInputTargetMouseLocation = nil
         let rawTranscript = recording.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         let retainsAudio = recording.audioFileURL != nil && settingsStore.settings.voiceRecordingRetentionEnabled
         let enabledVoiceLexicons = settingsStore.settings.voiceEnabledLexicons
         let customVoiceHotwords = settingsStore.settings.voiceCustomHotwords
         let structuredFormattingEnabled = settingsStore.settings.voiceStructuredFormattingEnabled
+        let translationTarget = recording.translationTargetLanguage
+        let appStyle = translationTarget == nil
+            ? settingsStore.settings.matchingVoiceAppStyleRule(forBundleIdentifier: targetBundleIdentifier)
+            : nil
         let historySaved = voiceHistory.record(recording, retainAudio: retainsAudio)
         guard !rawTranscript.isEmpty else {
             transientMessage = historySaved
@@ -4737,29 +4761,100 @@ final class AppModel: ObservableObject {
                 id: recording.id,
                 transcript: lexiconNormalizedTranscript
             )
+        let modelConfiguration = selectedVoiceModelConfiguration
+        if let translationTarget {
+            let targetResult = Result {
+                try Self.voicePostProcessingTarget(for: modelConfiguration, store: aiAgent.store)
+            }
+            let proxyURL = settingsStore.settings.networkProxyURL
+            let proxyEnabled = settingsStore.settings.networkProxyEnabled
+            transientMessage = AppLocalization.text("正在直译为 %@…", translationTarget.nativeDisplayName)
+            beginVoiceProcessingIndicator(translationTarget: translationTarget)
+            voicePostProcessingQueue.enqueue { [weak self] in
+                guard let self else { return }
+                defer { self.endVoiceProcessingIndicator() }
+                do {
+                    let translated = try await Self.resolveVoiceTranslation(
+                        rawTranscript: rawTranscript,
+                        lexiconNormalizedTranscript: lexiconNormalizedTranscript,
+                        targetLanguage: translationTarget,
+                        enabledLexicons: enabledVoiceLexicons,
+                        customHotwords: customVoiceHotwords,
+                        resolveLLMTarget: { try targetResult.get() },
+                        llmComplete: { target, systemPrompt, messages in
+                            try await self.complete(using: target, systemPrompt: systemPrompt, messages: messages)
+                        },
+                        builtInTranslate: { text, targetLanguage in
+                            try await Self.translateWithBuiltInService(
+                                text,
+                                targetLanguage: targetLanguage,
+                                bridge: self.voiceSystemTranslation,
+                                service: ClipboardTranslationService.live(
+                                    proxyURL: proxyURL,
+                                    proxyEnabled: proxyEnabled
+                                )
+                            )
+                        }
+                    )
+                    guard !Task.isCancelled else { return }
+                    let saved = self.voiceHistory.updateProcessedTranscript(
+                        id: recording.id,
+                        transcript: translated,
+                        translationTargetLanguage: translationTarget
+                    )
+                    self.deliverVoiceTranscript(
+                        translated,
+                        to: targetProcessIdentifier,
+                        at: targetMouseLocation,
+                        target: inputTarget,
+                        message: historySaved && saved
+                            ? AppLocalization.text("语音直译结果已保存")
+                            : AppLocalization.text("语音直译完成；记录保存失败")
+                    )
+                } catch is CancellationError {
+                    return
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    let reason = (error as? VoiceTranslationFailure)?.reason ?? Self.voiceTranslationErrorSummary(error)
+                    self.deliverVoiceTranscript(
+                        lexiconNormalizedTranscript,
+                        to: targetProcessIdentifier,
+                        at: targetMouseLocation,
+                        target: inputTarget,
+                        message: AppLocalization.text("语音转写完成；直译失败（%@）", reason)
+                    )
+                }
+            }
+            return
+        }
         let processingTarget: AIProcessingTarget?
         do {
             processingTarget = try Self.voicePostProcessingTarget(
-                for: selectedVoiceModelConfiguration,
+                for: modelConfiguration,
                 store: aiAgent.store
             )
         } catch {
+            let reason = Self.voicePostProcessingErrorSummary(error)
+            Self.voicePostProcessingLogger.error("Voice post-processing target resolution failed (\(reason, privacy: .public))")
             deliverVoiceTranscript(
                 lexiconNormalizedTranscript,
                 to: targetProcessIdentifier,
                 at: targetMouseLocation,
                 target: inputTarget,
-                message: AppLocalization.text("语音转写完成；整理失败")
+                message: AppLocalization.text("语音转写完成；整理失败（%@）", reason)
             )
             return
         }
         guard let target = processingTarget else {
+            let message = historySaved && localTranscriptSaved
+                ? AppLocalization.text("语音转写已保存")
+                : AppLocalization.text("语音转写完成；记录保存失败")
             deliverVoiceTranscript(
                 lexiconNormalizedTranscript,
                 to: targetProcessIdentifier,
                 at: targetMouseLocation,
                 target: inputTarget,
-                message: historySaved && localTranscriptSaved ? AppLocalization.text("语音转写已保存") : AppLocalization.text("语音转写完成；记录保存失败")
+                message: message
             )
             return
         }
@@ -4777,7 +4872,8 @@ final class AppModel: ObservableObject {
                     enabledLexicons: enabledVoiceLexicons,
                     customHotwords: customVoiceHotwords,
                     structuredFormattingEnabled: structuredFormattingEnabled,
-                    proofreadingEnabled: target.requiresVoiceProofreading
+                    proofreadingEnabled: target.requiresVoiceProofreading,
+                    appStyle: appStyle
                 ) { systemPrompt, messages in
                     try await self.complete(using: target, systemPrompt: systemPrompt, messages: messages)
                 }
@@ -4805,12 +4901,14 @@ final class AppModel: ObservableObject {
                 return
             } catch {
                 guard !Task.isCancelled else { return }
+                let reason = Self.voicePostProcessingErrorSummary(error)
+                Self.voicePostProcessingLogger.error("Voice post-processing failed (\(reason, privacy: .public))")
                 self.deliverVoiceTranscript(
                     lexiconNormalizedTranscript,
                     to: targetProcessIdentifier,
                     at: targetMouseLocation,
                     target: inputTarget,
-                    message: "语音转写完成；整理失败"
+                    message: AppLocalization.text("语音转写完成；整理失败（%@）", reason)
                 )
             }
         }
@@ -4818,27 +4916,32 @@ final class AppModel: ObservableObject {
 
     /// Shows the collapsed-island "voice processing" wings (left: mic, right: a random thinking orb)
     /// for the duration of AI transcript cleanup. Each run picks a fresh random orb animation.
-    private func beginVoiceProcessingIndicator() {
+    private func beginVoiceProcessingIndicator(translationTarget: VoiceTranslationTargetLanguage? = nil) {
         voiceProcessingOperationCount += 1
-        guard !isProcessingVoiceTranscript else { return }
+        guard !isProcessingVoiceTranscript || translationTarget != nil else { return }
         isProcessingVoiceTranscript = true
         let orbState = ThinkingOrbState.taskStates.randomElement() ?? .working
+        let title = translationTarget.map { AppLocalization.text("正在直译为 %@", $0.nativeDisplayName) } ?? "正在整理语音"
+        var metadata = ["orbState": orbState.rawValue]
+        if let translationTarget {
+            metadata["translationTarget"] = translationTarget.rawValue
+        }
         let left = IslandNotice(
             id: "voice-processing-left",
-            title: "正在整理语音",
+            title: title,
             kind: .info,
             side: .left,
             style: .status,
-            symbolName: "mic.fill",
-            metadata: ["orbState": orbState.rawValue]
+            symbolName: translationTarget == nil ? "mic.fill" : "globe",
+            metadata: metadata
         )
         let right = IslandNotice(
             id: "voice-processing-right",
-            title: "正在整理语音",
+            title: title,
             kind: .info,
             side: .right,
             style: .status,
-            metadata: ["orbState": orbState.rawValue]
+            metadata: metadata
         )
         for notice in [left, right] {
             if !notices.updateIfPresent(notice) {
@@ -4937,6 +5040,97 @@ final class AppModel: ObservableObject {
         }
     }
 
+    struct VoiceTranslationFailure: Error, Equatable {
+        let reason: String
+    }
+
+    static func resolveVoiceTranslation(
+        rawTranscript: String,
+        lexiconNormalizedTranscript: String,
+        targetLanguage: VoiceTranslationTargetLanguage,
+        enabledLexicons: Set<VoiceLexicon>,
+        customHotwords: [String],
+        resolveLLMTarget: () throws -> AIProcessingTarget?,
+        llmComplete: (AIProcessingTarget, String, [AIOutboundMessage]) async throws -> String,
+        builtInTranslate: (String, VoiceTranslationTargetLanguage) async throws -> String
+    ) async throws -> String {
+        do {
+            if let target = try resolveLLMTarget() {
+                return try await VoiceTranscriptPostProcessor.processTranslation(
+                    rawTranscript: rawTranscript,
+                    lexiconNormalizedTranscript: lexiconNormalizedTranscript,
+                    targetLanguage: targetLanguage,
+                    enabledLexicons: enabledLexicons,
+                    customHotwords: customHotwords
+                ) { systemPrompt, messages in
+                    try await llmComplete(target, systemPrompt, messages)
+                }
+            }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            let summary = voiceTranslationErrorSummary(error)
+            voiceTranslationLogger.error("Voice translation LLM pass failed; falling back to built-in translation (\(summary, privacy: .public))")
+        }
+
+        do {
+            let translated = try await builtInTranslate(lexiconNormalizedTranscript, targetLanguage)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !translated.isEmpty else {
+                throw ClipboardTranslationError.invalidResponse
+            }
+            return translated
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            let summary = voiceTranslationErrorSummary(error)
+            voiceTranslationLogger.error("Voice translation built-in fallback failed (\(summary, privacy: .public))")
+            throw VoiceTranslationFailure(reason: summary)
+        }
+    }
+
+    static func voicePostProcessingErrorSummary(_ error: any Error) -> String {
+        if let chatError = error as? AIChatClientError {
+            switch chatError {
+            case let .http(statusCode): return "HTTP \(statusCode)"
+            case .invalidEndpoint: return "invalidEndpoint"
+            case .invalidResponse: return "invalidResponse"
+            }
+        }
+        if error is AIAgentSecretStoreError {
+            return "credentialStorageFailed"
+        }
+        let nsError = error as NSError
+        return "\(nsError.domain) (\(nsError.code))"
+    }
+
+    static func voiceTranslationErrorSummary(_ error: any Error) -> String {
+        if let translationError = error as? ClipboardTranslationError {
+            switch translationError {
+            case .invalidInput: return "invalidInput"
+            case .unavailable: return "unavailable"
+            case .invalidResponse: return "invalidResponse"
+            }
+        }
+        return voicePostProcessingErrorSummary(error)
+    }
+
+    static func translateWithBuiltInService(
+        _ text: String,
+        targetLanguage: VoiceTranslationTargetLanguage,
+        bridge: ClipboardSystemTranslationBridge,
+        service: ClipboardTranslationService
+    ) async throws -> String {
+        if ClipboardTranslationService.isAlreadyInTargetLanguage(text, targetLanguage: targetLanguage.translationServiceCode) {
+            return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return try await bridge.autoTranslate(
+            text,
+            targetLanguage: targetLanguage.translationServiceCode,
+            service: service
+        )
+    }
+
     private func deliverVoiceTranscript(
         _ transcript: String,
         to targetProcessIdentifier: pid_t?,
@@ -5013,12 +5207,12 @@ final class AppModel: ObservableObject {
         voiceHistory.removeAll()
     }
 
-    private static func frontmostVoiceInputTargetProcessIdentifier() -> pid_t? {
+    private static func frontmostVoiceInputTargetApplication() -> NSRunningApplication? {
         guard let application = NSWorkspace.shared.frontmostApplication,
               application.processIdentifier != NSRunningApplication.current.processIdentifier else {
             return nil
         }
-        return application.processIdentifier
+        return application
     }
 
     /// Tests the current model endpoint and discovers available models.
@@ -5101,7 +5295,11 @@ final class AppModel: ObservableObject {
         case .local:
             aiAgent.store.localModel(id: reference.id)?.isEnabled == true
         case .channel:
-            aiAgent.store.channel(id: reference.id)?.isEnabled == true
+            if let channel = aiAgent.store.channel(id: reference.id) {
+                channel.isEnabled && channel.officialCLI == nil
+            } else {
+                false
+            }
         }
     }
 

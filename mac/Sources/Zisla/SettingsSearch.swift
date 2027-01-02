@@ -319,6 +319,12 @@ enum SettingsSearchIndex {
         }
         entry(.ai, "CLI 与 Skills", anchor: .group("CLI 与 Skills"), keywords: ["自动更新 CLI", "下载命令", "更新命令"])
         rows(.voice, ["识别语言", "录音模式", "使用模型", "格式化整理", "保留原始录音", "记录目录", "自定义热词"])
+        entry(.voice, "语音直译", anchor: .group("语音直译"), keywords: ["翻译", "直译"])
+        rows(.voice, ["启用语音直译", "目标语言", "直译快捷键"])
+        if settings.voiceModelConfiguration != nil {
+            entry(.voice, "按应用切换风格", anchor: .row("按应用切换风格"),
+                  keywords: ["应用风格", "添加应用", "从运行中应用添加"] + VoiceAppStylePreset.allCases.map(\.titleKey))
+        }
         entry(.voice, "快捷键", anchor: .row("快捷键"), keywords: ["输入监控"])
         entry(.ai, "本地模型", anchor: .group("本地模型"), keywords: ["添加本地模型", "URL / IP:端口", "模型名"])
         entry(.ai, "远端模型与凭据", anchor: .group("远端模型与凭据"), keywords: ["添加远端模型", "协议", "模型名"])

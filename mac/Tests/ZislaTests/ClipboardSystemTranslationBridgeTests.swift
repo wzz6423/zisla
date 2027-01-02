@@ -17,7 +17,7 @@ struct ClipboardSystemTranslationBridgeTests {
             for: request,
             statusForText: { text, target in
                 #expect(text == request.text)
-                #expect(target == Locale.Language(identifier: request.targetLanguage))
+                #expect(target == Locale.Language(identifier: "zh-Hans"))
                 return .installed
             },
             statusForLanguages: { _, _ in
@@ -26,7 +26,7 @@ struct ClipboardSystemTranslationBridgeTests {
             }
         )
         #expect(configuration.source == nil)
-        #expect(configuration.target == Locale.Language(identifier: "zh-CN"))
+        #expect(configuration.target == Locale.Language(identifier: "zh-Hans"))
     }
 
     @available(macOS 15.0, *)
@@ -38,12 +38,27 @@ struct ClipboardSystemTranslationBridgeTests {
             statusForText: { _, _ in throw TranslationError.unableToIdentifyLanguage },
             statusForLanguages: { source, target in
                 #expect(source == Locale.Language(identifier: "en"))
-                #expect(target == Locale.Language(identifier: "zh-CN"))
+                #expect(target == Locale.Language(identifier: "zh-Hans"))
                 return .installed
             }
         )
         #expect(configuration.source == Locale.Language(identifier: "en"))
-        #expect(configuration.target == Locale.Language(identifier: "zh-CN"))
+        #expect(configuration.target == Locale.Language(identifier: "zh-Hans"))
+    }
+
+    @available(macOS 15.0, *)
+    @Test(arguments: [("zh-CN", "zh-Hans"), ("zh-TW", "zh-Hant")])
+    func chineseRegionCodesNormalizeToScriptIdentifiers(rawTarget: String, expectedTarget: String) async throws {
+        let request = ClipboardSystemTranslationBridge.Request(id: UUID(), text: "Hello world.", targetLanguage: rawTarget)
+        let configuration = try await ClipboardSystemTranslationBridge.installedConfiguration(
+            for: request,
+            statusForText: { _, target in
+                #expect(target == Locale.Language(identifier: expectedTarget))
+                return .installed
+            },
+            statusForLanguages: { _, _ in .unsupported }
+        )
+        #expect(configuration.target == Locale.Language(identifier: expectedTarget))
     }
 
     @available(macOS 15.0, *)

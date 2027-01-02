@@ -95,8 +95,33 @@ public struct ClipboardTranslationService: Sendable {
         ))
         return Self(providers: [
             { try await google(text: $0, targetLanguage: $1, session: session) },
+            { try await googleDictChrome(text: $0, targetLanguage: $1, session: session) },
             { try await myMemory(text: $0, targetLanguage: $1, session: session) },
         ])
+    }
+
+    public static func normalizedLanguageIdentifier(_ identifier: String) -> String {
+        let trimmed = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch trimmed.lowercased() {
+        case "zh-cn": return "zh-Hans"
+        case "zh-tw": return "zh-Hant"
+        default: return trimmed
+        }
+    }
+
+    public static func isAlreadyInTargetLanguage(_ text: String, targetLanguage: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        let normalizedTarget = normalizedLanguageIdentifier(targetLanguage).lowercased()
+        guard !normalizedTarget.isEmpty else { return false }
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(trimmed)
+        let hypotheses = recognizer.languageHypotheses(withMaximum: 2)
+        guard let top = hypotheses.max(by: { $0.value < $1.value }), top.value >= 0.85 else {
+            return false
+        }
+        let detected = normalizedLanguageIdentifier(top.key.rawValue).lowercased()
+        return detected == normalizedTarget
     }
 
     static func google(text: String, targetLanguage: String, session: URLSession) async throws -> String {
@@ -115,12 +140,57 @@ public struct ClipboardTranslationService: Sendable {
               let segments = payload.first as? [[Any]], !segments.isEmpty else {
             throw ClipboardTranslationError.invalidResponse
         }
-        return try segments.map { segment in
-            guard let translation = segment.first as? String, !translation.isEmpty else {
+        var translated = ""
+        for segment in segments {
+            guard let translation = segment.first as? String else {
+                // Skip trailing transliteration tuples such as `[null, null, "pinyin"]`.
+                if segment.first is NSNull, segment.count >= 3, segment[1] is NSNull {
+                    continue
+                }
                 throw ClipboardTranslationError.invalidResponse
             }
-            return translation
-        }.joined()
+            guard !translation.isEmpty else {
+                throw ClipboardTranslationError.invalidResponse
+            }
+            translated += translation
+        }
+        guard !translated.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw ClipboardTranslationError.invalidResponse
+        }
+        return translated
+    }
+
+    static func googleDictChrome(text: String, targetLanguage: String, session: URLSession) async throws -> String {
+        var components = URLComponents(string: "https://clients5.google.com/translate_a/t")!
+        components.queryItems = [
+            URLQueryItem(name: "client", value: "dict-chrome-ex"),
+            URLQueryItem(name: "sl", value: "auto"),
+            URLQueryItem(name: "tl", value: targetLanguage),
+            URLQueryItem(name: "q", value: text),
+        ]
+        components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        let data = try await responseData(for: URLRequest(url: components.url!), session: session)
+        let object = try JSONSerialization.jsonObject(with: data)
+        let translated: String
+        if let rows = object as? [[Any]], !rows.isEmpty {
+            translated = try rows.map { row in
+                guard let segment = row.first as? String, !segment.isEmpty else {
+                    throw ClipboardTranslationError.invalidResponse
+                }
+                return segment
+            }.joined()
+        } else if let strings = object as? [String], !strings.isEmpty {
+            guard strings.allSatisfy({ !$0.isEmpty }) else {
+                throw ClipboardTranslationError.invalidResponse
+            }
+            translated = strings.joined()
+        } else {
+            throw ClipboardTranslationError.invalidResponse
+        }
+        guard !translated.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw ClipboardTranslationError.invalidResponse
+        }
+        return translated
     }
 
     static func responseData(for request: URLRequest, session: URLSession) async throws -> Data {
@@ -162,7 +232,10 @@ public struct ClipboardTranslationService: Sendable {
             let data = try await responseData(for: URLRequest(url: components.url!), session: session)
             let payload = try JSONDecoder().decode(MyMemoryResponse.self, from: data)
             let result = payload.responseData.translatedText.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard payload.responseStatus == 200, !payload.quotaFinished, !result.isEmpty else {
+            guard payload.responseStatus == 200,
+                  payload.quotaFinished != true,
+                  !result.isEmpty,
+                  !result.uppercased().hasPrefix("MYMEMORY WARNING:") else {
                 throw ClipboardTranslationError.invalidResponse
             }
             let prefix = chunk.prefix(while: \.isWhitespace)
@@ -199,7 +272,7 @@ public struct ClipboardTranslationService: Sendable {
         struct ResponseData: Decodable { let translatedText: String }
         let responseData: ResponseData
         let responseStatus: Int
-        let quotaFinished: Bool
+        let quotaFinished: Bool?
     }
 
     private enum Event: Sendable {

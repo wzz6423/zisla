@@ -951,6 +951,7 @@ struct LipReadingTests {
         var settings = FeatureSettings.default
         settings.voiceInputEnabled = true
         settings.voiceLipReadingEnabled = false
+        settings.voiceTranslationEnabled = false
         let combined = VoiceInputHotkeyPreset(keyCode: 18, carbonModifiers: 0x1000 | 0x0800, keyDisplayName: "1")
         let audioOnly = VoiceInputHotkeyPreset(keyCode: 19, carbonModifiers: 0x1000 | 0x0800, keyDisplayName: "2")
         let lipOnly = VoiceInputHotkeyPreset(keyCode: 20, carbonModifiers: 0x1000 | 0x0800, keyDisplayName: "3")
