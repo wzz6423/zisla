@@ -334,6 +334,45 @@ struct AISubscriptionUsageServiceTests {
         #expect(history.usageSamples.reduce(0) { $0 + $1.totalTokens } == 42)
     }
 
+    @Test func multiKilobyteChunkedResponseSucceeds() async throws {
+        let payload = Data(#"{"totalUsageEventsCount":0,"usageEventsDisplay":[],"padding":""#.utf8)
+            + Data(repeating: 0x61, count: 32_768)
+            + Data(#""}"#.utf8)
+        let chunks = stride(from: 0, to: payload.count, by: 4_096).map { offset in
+            payload[offset..<min(offset + 4_096, payload.count)]
+        }
+        SubscriptionURLProtocol.configure(responses: [
+            "/api/dashboard/get-filtered-usage-events": [.init(chunks: chunks)],
+        ])
+        let data = try await makeService().request("https://cursor.com/api/dashboard/get-filtered-usage-events",
+                                                   cookie: "fixture-cookie", body: ["page": 1])
+        #expect(data == payload && data.count > 32_768)
+    }
+
+    @Test func chunkedResponseOverLimitFailsClosedWithoutContentLength() async {
+        var chunks = Array(repeating: Data(count: 512 * 1_024), count: 16)
+        chunks.append(Data([0x7d]))
+        SubscriptionURLProtocol.configure(responses: [
+            "/api/dashboard/get-filtered-usage-events": [.init(chunks: chunks)],
+        ])
+        await #expect(throws: AISubscriptionUsageError.invalidResponse) {
+            try await makeService().request("https://cursor.com/api/dashboard/get-filtered-usage-events",
+                                            cookie: "fixture-cookie", body: ["page": 1])
+        }
+    }
+
+    @Test func chunkedRequestNeverFollowsRedirects() async {
+        SubscriptionURLProtocol.configure(responses: [
+            "/api/dashboard/get-filtered-usage-events": [.init(redirectURL: "https://untrusted.example/redirect")],
+            "/redirect": [.json("{}")],
+        ])
+        await #expect(throws: AISubscriptionUsageError.httpStatus(302)) {
+            try await makeService().request("https://cursor.com/api/dashboard/get-filtered-usage-events",
+                                            cookie: "fixture-cookie", body: ["page": 1])
+        }
+        #expect(SubscriptionURLProtocol.requests.count == 1)
+    }
+
     private func lastRequestedStart() throws -> String? {
         let request = try #require(SubscriptionURLProtocol.requests.last)
         let body = try #require(request.httpBody)
@@ -365,8 +404,10 @@ private final class SubscriptionURLProtocol: URLProtocol, @unchecked Sendable {
     struct Response {
         var status: Int = 200
         var body: String = "{}"
+        var chunks: [Data]?
         var error: URLError.Code?
         var responseURL: String?
+        var redirectURL: String?
         static func json(_ body: String) -> Self { .init(body: body) }
     }
     private static let lock = NSLock()
@@ -402,10 +443,22 @@ private final class SubscriptionURLProtocol: URLProtocol, @unchecked Sendable {
             return value
         }
         if let error = value.error { client?.urlProtocol(self, didFailWithError: URLError(error)); return }
+        if let redirectURL = value.redirectURL, let target = URL(string: redirectURL) {
+            let response = HTTPURLResponse(url: request.url!, statusCode: 302, httpVersion: nil,
+                                           headerFields: ["Location": target.absoluteString])!
+            client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: target), redirectResponse: response)
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
         let response = HTTPURLResponse(url: value.responseURL.flatMap(URL.init(string:)) ?? request.url!,
                                        statusCode: value.status, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(value.body.utf8))
+        if let chunks = value.chunks {
+            for chunk in chunks { client?.urlProtocol(self, didLoad: chunk) }
+        } else {
+            client?.urlProtocol(self, didLoad: Data(value.body.utf8))
+        }
         client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}

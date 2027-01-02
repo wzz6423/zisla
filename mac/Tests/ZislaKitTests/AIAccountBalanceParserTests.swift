@@ -377,6 +377,22 @@ struct AIAccountBalanceParserTests {
         }
     }
 
+    /// Explicit JSON null values must behave like absent fields before optional fallbacks and strict numeric parsing.
+    @Test func jsonNullOptionalFieldsFallBackWithoutRejectingValidQuota() throws {
+        let cursor = try parse(#"{"individualUsage":null,"teamUsage":null,"isUnlimited":true}"#, .cursor)
+        #expect(cursor.map(\.id) == ["plan"] && cursor.first?.unlimited == true)
+
+        let zcodeFallback = try parse(#"{"data":{"limits":[{"type":"CREDIT_LIMIT","unit":3,"number":5,"usage":100,"remaining":null,"currentValue":null,"current_value":40}]}}"#, .zcode)
+        #expect(zcodeFallback.map(\.remainingPercent) == [60])
+        let zcodeRemaining = try parse(#"{"data":{"limits":[{"type":"CREDIT_LIMIT","unit":3,"number":5,"usage":100,"remaining":50,"currentValue":null,"current_value":null}]}}"#, .zcode)
+        #expect(zcodeRemaining.map(\.remainingPercent) == [50])
+
+        let qoderExplicitFallback = try parse(#"{"data":{"totalQuota":{"quotaSummary":{"limitValue":100,"usedValue":30,"remainingValue":null,"remaining_value":50}}}}"#, .coder)
+        #expect(qoderExplicitFallback.first?.remaining == 50 && qoderExplicitFallback.first?.remainingPercent == 50)
+        let qoderDerived = try parse(#"{"data":{"totalQuota":{"quotaSummary":{"limitValue":100,"usedValue":30,"remainingValue":null,"remaining_value":null}}}}"#, .coder)
+        #expect(qoderDerived.first?.remaining == 70 && qoderDerived.first?.remainingPercent == 70)
+    }
+
     private func parse(_ text: String, _ provider: AIProvider) throws -> [AIAccountQuotaWindow] {
         try AIAccountBalanceParser.parse(Data(text.utf8), provider: provider, now: now)
     }
