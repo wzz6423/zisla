@@ -796,6 +796,7 @@ struct AIAccountBalanceCredentials: Sendable {
         } else {
             families = ["zai", "bigmodel"]
         }
+        var sawInactive = false
         for family in families {
             let selection = settings["providerFamilyConnectionSelections"] as? [String: [String: Any]]
             let kind = (selection?[family]?["kind"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -824,7 +825,10 @@ struct AIAccountBalanceCredentials: Sendable {
                   let provider = providers[providerID] as? [String: Any] else { continue }
             if provider["enabled"] as? Bool == false {
                 let reason = (provider["systemDisabledReason"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                if reason.isEmpty || reason == "oauth_provider_inactive" { return nil }
+                if reason.isEmpty || reason == "oauth_provider_inactive" {
+                    sawInactive = true
+                    continue
+                }
             }
             let store = try json(base.appendingPathComponent("credentials.json"))
             let secret = zcodeCredentialSecret()
@@ -869,6 +873,7 @@ struct AIAccountBalanceCredentials: Sendable {
             }
             return try Self.credential(token: token, region: family)
         }
+        if sawInactive { return nil }
         throw AIAccountBalanceError.unsupportedLogin
     }
 

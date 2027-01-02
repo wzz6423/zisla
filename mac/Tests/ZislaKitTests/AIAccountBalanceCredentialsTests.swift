@@ -556,6 +556,46 @@ struct AIAccountBalanceCredentialsTests {
         #expect(throws: AIAccountBalanceError.unsupportedLogin) { try source.load(for: .zcode, at: now) }
     }
 
+    @Test func zcodeInactiveFamilyFallsBackOnlyWhenDomainIsOmitted() throws {
+        let config = try JSONSerialization.data(withJSONObject: [
+            "provider": [
+                "builtin:zai-coding-plan": ["enabled": false, "systemDisabledReason": "oauth_provider_inactive",
+                                            "options": ["apiKey": "inactive-zai-key"]],
+                "builtin:bigmodel-coding-plan": ["enabled": true,
+                                                 "options": ["apiKey": "active-bigmodel-key"]],
+            ],
+        ])
+        let omittedDomain = try JSONSerialization.data(withJSONObject: [
+            "providerFamilyConnectionSelections": [
+                "zai": ["kind": "individual-coding-plan"],
+                "bigmodel": ["kind": "individual-coding-plan"],
+            ],
+        ])
+        var source = makeSource()
+        source.fileRead = { url in
+            switch url.lastPathComponent {
+            case "config.json": config
+            case "setting.json": omittedDomain
+            default: nil
+            }
+        }
+        let fallback = try #require(try source.load(for: .zcode, at: now))
+        #expect(fallback.token == "active-bigmodel-key" && fallback.region == "bigmodel")
+
+        let explicitZai = try JSONSerialization.data(withJSONObject: [
+            "providerFamilyDomain": "zai",
+            "providerFamilyConnectionSelections": ["zai": ["kind": "individual-coding-plan"]],
+        ])
+        source.fileRead = { url in
+            switch url.lastPathComponent {
+            case "config.json": config
+            case "setting.json": explicitZai
+            default: nil
+            }
+        }
+        #expect(try source.load(for: .zcode, at: now) == nil)
+    }
+
     /// Provider env overrides, fallback paths, opaque Grok tokens, and flexible expiry units must load cleanly.
     @Test func providerCredentialFallbacksAndFlexibleExpiriesWorkAcrossProviders() throws {
         // Copilot falls through to hosts.json when apps.json has no matching github.com entry.

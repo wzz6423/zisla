@@ -2331,6 +2331,30 @@ struct AIUsageLogDetectorTests {
         #expect(state.usageSamples == summaries)
         #expect(try repository.load().usageSamples == summaries)
     }
+
+    @Test
+    func genericJSONLRejectsBooleanMetadataAndNonFiniteCostStrings() throws {
+        let root = temporaryDirectory(named: "usage-generic-bool-nonfinite")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("logs/session.jsonl")
+        let fallback = Date(timeIntervalSince1970: 1_700_000_000)
+        try writeJSONL([
+            #"{"timestamp":false,"model":"model-a","usage":{"input_tokens":true,"output_tokens":5,"cost_usd":true}}"#,
+            #"{"timestamp":"2026-11-10T00:00:00Z","model":"model-b","usage":{"input_tokens":2,"output_tokens":3,"cost_usd":"NaN"}}"#,
+            #"{"timestamp":"2026-11-10T00:00:00Z","model":"model-c","usage":{"input_tokens":2,"output_tokens":3,"cost_usd":"inf"}}"#,
+        ], to: file)
+        try FileManager.default.setAttributes([.modificationDate: fallback], ofItemAtPath: file.path)
+        let samples = try AIUsageLogDetector(qwenProjectsDirectory: root.appendingPathComponent("logs"), enabledProviders: [.qwen]).usageSamples()
+        let first = try #require(samples.first { $0.model == "model-a" })
+        #expect(first.timestamp == fallback)
+        #expect(first.inputTokens == 0)
+        #expect(first.outputTokens == 5)
+        #expect(first.costUSD == nil)
+        let nanSample = try #require(samples.first { $0.model == "model-b" })
+        #expect(nanSample.costUSD == nil)
+        let infSample = try #require(samples.first { $0.model == "model-c" })
+        #expect(infSample.costUSD == nil)
+    }
 }
 
 private struct StaticUsageDetector: AIUsageDetecting {

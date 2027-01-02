@@ -128,7 +128,7 @@ public actor AISubscriptionUsageService: AISubscriptionUsageDetecting {
         self.pendingCheckpoint = nil
     }
 
-    private func request(_ endpoint: String, cookie: String, body: [String: Any]) async throws -> Data {
+    func request(_ endpoint: String, cookie: String, body: [String: Any]) async throws -> Data {
         try Task.checkCancellation()
         var request = URLRequest(url: URL(string: endpoint)!)
         request.timeoutInterval = 15
@@ -139,20 +139,17 @@ public actor AISubscriptionUsageService: AISubscriptionUsageDetecting {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (bytes, response) = try await session.bytes(for: request)
-        try Task.checkCancellation()
-        guard let response = response as? HTTPURLResponse, response.url == request.url else {
-            throw AISubscriptionUsageError.invalidResponse
-        }
-        guard response.statusCode == 200 else { throw AISubscriptionUsageError.httpStatus(response.statusCode) }
         let limit = 8 * 1_024 * 1_024
-        guard response.expectedContentLength <= limit else { throw AISubscriptionUsageError.invalidResponse }
-        var data = Data()
-        for try await byte in bytes {
-            guard data.count < limit else { throw AISubscriptionUsageError.invalidResponse }
-            data.append(byte)
+        let delegate = BoundedSubscriptionResponseDelegate(expectedURL: request.url, limit: limit)
+        let task = session.dataTask(with: request)
+        task.delegate = delegate
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                delegate.start(task: task, continuation: continuation)
+            }
+        } onCancel: {
+            task.cancel()
         }
-        return data
     }
 
     private func cursorHistory(cookie: String, accountID: String, checkpoint: Date?) async throws -> [AIUsageSample] {
@@ -279,5 +276,95 @@ final class SubscriptionRedirectBlocker: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
         completionHandler(nil)
+    }
+}
+
+/// Buffers bounded response chunks and keeps redirect blocking because a task delegate overrides the session delegate.
+private final class BoundedSubscriptionResponseDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    private let expectedURL: URL?
+    private let limit: Int
+    private let lock = NSLock()
+    private var buffer = Data()
+    private var continuation: CheckedContinuation<Data, Error>?
+    private var finished = false
+
+    init(expectedURL: URL?, limit: Int) {
+        self.expectedURL = expectedURL
+        self.limit = limit
+    }
+
+    func start(task: URLSessionDataTask, continuation: CheckedContinuation<Data, Error>) {
+        lock.withLock { self.continuation = continuation }
+        task.resume()
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void) {
+        guard let http = response as? HTTPURLResponse, http.url == expectedURL else {
+            finish(error: AISubscriptionUsageError.invalidResponse)
+            completionHandler(.cancel)
+            return
+        }
+        guard http.statusCode == 200 else {
+            finish(error: AISubscriptionUsageError.httpStatus(http.statusCode))
+            completionHandler(.cancel)
+            return
+        }
+        guard http.expectedContentLength <= limit else {
+            finish(error: AISubscriptionUsageError.invalidResponse)
+            completionHandler(.cancel)
+            return
+        }
+        completionHandler(.allow)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        let overflowContinuation: CheckedContinuation<Data, Error>? = lock.withLock {
+            guard !finished else { return nil }
+            guard data.count <= limit - buffer.count else {
+                finished = true
+                buffer.removeAll(keepingCapacity: false)
+                let pending = continuation
+                continuation = nil
+                return pending
+            }
+            buffer.append(data)
+            return nil
+        }
+        if let overflowContinuation {
+            dataTask.cancel()
+            overflowContinuation.resume(throwing: AISubscriptionUsageError.invalidResponse)
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        let outcome: (CheckedContinuation<Data, Error>, Result<Data, Error>)? = lock.withLock {
+            guard !finished else { return nil }
+            finished = true
+            let pending = continuation
+            continuation = nil
+            let payload = buffer
+            buffer.removeAll(keepingCapacity: false)
+            guard let pending else { return nil }
+            return (pending, error.map { .failure($0) } ?? .success(payload))
+        }
+        if let outcome { outcome.0.resume(with: outcome.1) }
+    }
+
+    private func finish(error: Error) {
+        let pending: CheckedContinuation<Data, Error>? = lock.withLock {
+            guard !finished else { return nil }
+            finished = true
+            buffer.removeAll(keepingCapacity: false)
+            let cont = continuation
+            continuation = nil
+            return cont
+        }
+        pending?.resume(throwing: error)
     }
 }
