@@ -440,7 +440,7 @@ struct ScreenRecordingInspectorLayoutTests {
             model.aiInstruction = "Synthetic edit"
             model.requestAIEdit()
             await model.operationTask?.value
-            try #require(model.pendingAIProject)
+            _ = try #require(model.pendingAIProject)
             view = AnyView(ScreenRecordingAIView(model: model))
             titles = ("应用方案", "放弃方案")
         }

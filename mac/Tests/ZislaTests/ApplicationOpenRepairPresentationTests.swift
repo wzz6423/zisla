@@ -8,7 +8,7 @@ import ZislaKit
 
 @MainActor
 struct ApplicationOpenRepairPresentationTests {
-    @Test(.serialized)
+    @Test
     func monitoringSwitchFollowsRepairAvailabilityWithoutChangingTheSavedPreference() async throws {
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
         defer { releaseAccessibility() }

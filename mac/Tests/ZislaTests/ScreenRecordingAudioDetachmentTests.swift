@@ -634,13 +634,18 @@ struct ScreenRecordingAudioDetachmentTests {
     private static func audioSamples(_ asset: AVAsset, mix: AVAudioMix? = nil) async throws -> [Float] {
         let duration = try await asset.load(.duration).seconds
         let tracks = try await asset.loadTracks(withMediaType: .audio)
+        var segments: [AVAssetTrackSegment] = []
+        for track in tracks {
+            segments.append(contentsOf: try await track.load(.segments))
+        }
         return try await withCheckedThrowingContinuation { continuation in
-            Self.readAudioSamples(asset, mix: mix, duration: duration, tracks: tracks, continuation: continuation)
+            Self.readAudioSamples(asset, mix: mix, duration: duration, tracks: tracks, segments: segments, continuation: continuation)
         }
     }
 
     private nonisolated static func readAudioSamples(_ asset: AVAsset, mix: AVAudioMix?, duration: Double,
-                                                     tracks: [AVAssetTrack], continuation: CheckedContinuation<[Float], any Error>) {
+                                                     tracks: [AVAssetTrack], segments: [AVAssetTrackSegment],
+                                                     continuation: CheckedContinuation<[Float], any Error>) {
         // Decoder callbacks must not wait for the executor that is blocked reading samples.
         DispatchQueue(label: "zisla-test-detached-audio-decode").async(execute: DispatchWorkItem {
             do {
@@ -653,7 +658,7 @@ struct ScreenRecordingAudioDetachmentTests {
                 output.audioTimePitchAlgorithm = .spectral
                 reader.add(output)
                 var samples = [Float](repeating: 0, count: Int((duration * 48_000).rounded(.up)))
-                let readEnd = min(samples.count, tracks.flatMap(\.segments).filter { !$0.isEmpty }
+                let readEnd = min(samples.count, segments.filter { !$0.isEmpty }
                     .map { Int(($0.timeMapping.target.end.seconds * 48_000).rounded(.down)) }.max() ?? 0)
                 reader.timeRange = .init(start: .zero, duration: CMTime(value: Int64(readEnd), timescale: 48_000))
                 #expect(reader.startReading())

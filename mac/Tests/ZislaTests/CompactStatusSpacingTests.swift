@@ -13,9 +13,13 @@ extension StatusIconDestinationIntegrationTests {
     ) async throws {
         let combined = spacingImage(color: .red, size: 36)
         for rows in [["C 15%", "G 0%"], ["C 100%", "G 100%"], []] {
-            let image = rows.isEmpty ? nil : try #require(SystemMonitorMenuBarImageRenderer.stacked(
-                rows: rows, style: .compact
-            ))
+            let image: NSImage?
+            if rows.isEmpty {
+                image = nil
+            } else {
+                let stacked = try #require(SystemMonitorMenuBarImageRenderer.stacked(rows: rows, style: .compact))
+                image = stacked
+            }
             let monitor = [
                 IslandStatusIcon(id: "combined", content: .combined(combined), tooltip: "Combined"),
                 IslandStatusIcon(id: "stacked", content: .stacked(image: image,

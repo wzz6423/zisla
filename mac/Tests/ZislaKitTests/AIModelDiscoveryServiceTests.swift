@@ -339,7 +339,8 @@ struct AIModelDiscoveryServiceTests {
     @Test
     func rejectsResponseWithMismatchedURL() async throws {
         DiscoveryStubURLProtocol.reset()
-        DiscoveryStubURLProtocol.responseURL = try #require(URL(string: "https://other.example/v1/models"))
+        let responseURL = try #require(URL(string: "https://other.example/v1/models"))
+        DiscoveryStubURLProtocol.responseURL = responseURL
         DiscoveryStubURLProtocol.nextResponseBody = #"{"data":[{"id":"other-model"}]}"#
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [DiscoveryStubURLProtocol.self]

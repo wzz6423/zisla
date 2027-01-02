@@ -196,7 +196,8 @@ struct ShelfDropPresetTests {
         let accepted = fixture.actions.performPreset(preset.id, settings: settings, from: .drop([.content(.file(source))]),
                                                      runner: fixture.runner, presentLAN: { inputs, directory in
                                                          #expect(inputs.count == 1)
-                                                         ownedDirectory = try #require(directory)
+                                                         let requiredDirectory = try #require(directory)
+                                                         ownedDirectory = requiredDirectory
                                                      }) { _ in }
         #expect(accepted)
         await fixture.actions.task?.value

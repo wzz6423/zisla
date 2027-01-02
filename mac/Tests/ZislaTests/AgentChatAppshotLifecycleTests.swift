@@ -41,7 +41,7 @@ struct AgentChatAppshotLifecycleTests {
                 (.registered, { unregisterCount += 1 })
             }
         )
-        weak var weakMonitor = monitor
+        weak let weakMonitor = monitor
 
         #expect(monitor?.start(hotkey: Self.combo, onTrigger: {}) == .registered)
         #expect(unregisterCount == 0)
@@ -67,7 +67,7 @@ struct AgentChatAppshotLifecycleTests {
                 enabledStates.append(enabled)
             }
         )
-        weak var weakMonitor = monitor
+        weak let weakMonitor = monitor
 
         #expect(monitor?.installEventTap(makeTap: { port }, makeRunLoopSource: { _ in source }) == true)
         #expect(CFMachPortIsValid(port) == true)

@@ -146,7 +146,7 @@ struct ClipboardAssistantLocalizationTests {
         #expect(AppLocalization.string(key, language: .traditionalChinese) == "非 Zisla 全域語言文字")
     }
 
-    @Test
+    @Test @MainActor
     func shellCommandActionAndLaunchFailureTranslateInEveryLanguage() throws {
         let actionKey = ClipboardAssistantToastView.actionLabel(.runShellCommand("pwd"))
         #expect(actionKey == "前台执行")

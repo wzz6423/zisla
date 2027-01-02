@@ -174,8 +174,12 @@ struct ScreenRecordingPortraitCaptureTests {
         writer.receive(try video(time: 100, kind: .screen))
         writer.receive(try video(time: 100.125, kind: .camera))
         await writer.flush()
-        var original: Output? = try #require(outputs.items[files.rawCameraName])
-        weak var retained = original
+        var original: Output?
+        do {
+            let rawCameraOutput = try #require(outputs.items[files.rawCameraName])
+            original = rawCameraOutput
+        }
+        weak let retained = original
         await writer.seal(at: 101)
         let task = Task { try await writer.finish() }
         _ = try await original!.finishStarted.wait(timeout: 2)

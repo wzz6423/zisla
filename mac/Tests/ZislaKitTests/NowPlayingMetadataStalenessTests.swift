@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Foundation
+import os
 import Testing
 
 @testable import ZislaKit
@@ -14,13 +15,13 @@ struct NowPlayingMetadataStalenessTests {
     @Test(arguments: IconRecoverySource.allCases)
     func iconRecoveryUpdatesOnlyTheCurrentMediaWithoutAnotherRemoteEvent(sourceKind: IconRecoverySource) async throws {
         let clock = ApplicationIconRetryClock()
-        var availableIcon: NSImage?
+        let availableIcon = OSAllocatedUnfairLock<NSImage?>(uncheckedState: nil)
         let cache = ApplicationIconDataCache(
             genericIcons: [],
             waitForRetry: { try await clock.wait() },
             applicationURL: { _ in URL(fileURLWithPath: "/test/player.app") },
-            fileIcon: { _ in availableIcon },
-            runningApplication: { _ in ("com.example.player", availableIcon) }
+            fileIcon: { _ in availableIcon.withLockUnchecked { $0 } },
+            runningApplication: { _ in ("com.example.player", availableIcon.withLockUnchecked { $0 }) }
         )
         let bundleIdentifier = sourceKind == .pidOnly || sourceKind == .frameworkPID
             ? nil : "com.example.player"
@@ -49,12 +50,13 @@ struct NowPlayingMetadataStalenessTests {
         service.resolveSnapshot(from: sources)
         let previous = try #require(service.snapshot)
         await clock.scheduled(1)
-        var notifications = NotificationCenter.default.notifications(
+        let notifications = NotificationCenter.default.notifications(
             named: ApplicationIconDataCache.didCacheIconNotification,
             object: cache
         ).makeAsyncIterator()
 
-        availableIcon = iconImage()
+        let nextIcon = iconImage()
+        availableIcon.withLockUnchecked { $0 = nextIcon }
         try clock.advance()
         _ = try #require(await notifications.next())
         let icon = try #require(cache.data(
@@ -188,12 +190,12 @@ struct NowPlayingMetadataStalenessTests {
     @Test(arguments: MediaClearAction.allCases)
     func clearingMediaCancelsPendingIconRecoveryEvenWhenTheDependencyCompletesLate(action: MediaClearAction) async throws {
         let clock = ApplicationIconRetryClock(honorsCancellation: false)
-        var availableIcon: NSImage?
+        let availableIcon = OSAllocatedUnfairLock<NSImage?>(uncheckedState: nil)
         let cache = ApplicationIconDataCache(
             genericIcons: [],
             waitForRetry: { try await clock.wait() },
             applicationURL: { _ in URL(fileURLWithPath: "/test/player.app") },
-            fileIcon: { _ in availableIcon },
+            fileIcon: { _ in availableIcon.withLockUnchecked { $0 } },
             runningApplication: { _ in nil }
         )
         let remote = snapshot(
@@ -235,7 +237,8 @@ struct NowPlayingMetadataStalenessTests {
             let empty = try #require(MediaRemoteAdapterClient.decodeNowPlayingInfo(Data("{}".utf8)))
             service.consumeAdapterPayload(empty, from: [])
         }
-        availableIcon = iconImage()
+        let nextIcon = iconImage()
+        availableIcon.withLockUnchecked { $0 = nextIcon }
         try clock.advance()
         await clock.completed(1)
 

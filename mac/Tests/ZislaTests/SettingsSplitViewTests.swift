@@ -465,7 +465,7 @@ struct SettingsSplitViewTests {
         let fixture = Fixture()
         defer { fixture.close() }
         await fixture.layout()
-        weak var split = try fixture.controller()
+        weak let split = try fixture.controller()
         let firstWindow = fixture.window
         let oldToolbar = try #require(firstWindow.toolbar)
         firstWindow.contentViewController = nil

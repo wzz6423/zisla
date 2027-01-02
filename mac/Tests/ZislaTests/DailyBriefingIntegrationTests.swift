@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 import Testing
 import ZislaCore
 import ZislaKit
@@ -238,17 +239,17 @@ struct DailyBriefingIntegrationTests {
     func cancellingExportObservationStopsNoticesAndReleasesController() async throws {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        var failExport = false
+        let failExport = OSAllocatedUnfairLock(initialState: false)
         var controller: DailyBriefingController? = DailyBriefingController(
             store: DailyBriefingStore(fileURL: directory.appendingPathComponent("history.json")),
             observation: { .init(date: $0, applicationID: "fixture", applicationName: "Fixture", category: .work, isActive: false, isListening: nil) },
             typing: { _ in nil }, readScreenTime: { _ in .init() },
             export: { _, _, _, folder in
-                if failExport { throw CocoaError(.fileWriteNoPermission) }
+                if failExport.withLock({ $0 }) { throw CocoaError(.fileWriteNoPermission) }
                 return folder.appendingPathComponent("briefing.png")
             }
         )
-        weak var weakController = controller
+        weak let weakController = controller
         var messages: [String] = []
         let observation = AppModel.observeDailyBriefingExports(controller!) { messages.append($0) }
         defer { observation.cancel() }
@@ -259,7 +260,7 @@ struct DailyBriefingIntegrationTests {
         observation.cancel()
 
         await controller?.exportToday(at: date)
-        failExport = true
+        failExport.withLock { $0 = true }
         await controller?.exportToday(at: date)
         #expect(controller?.errorMessage != nil)
         controller = nil

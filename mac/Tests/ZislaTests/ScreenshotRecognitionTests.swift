@@ -834,7 +834,8 @@ struct ScreenshotRecognitionTests {
         body.layoutSubtreeIfNeeded()
         let scroll = body.scrollView
         let textView = try #require(scroll.documentView as? NSTextView)
-        #expect(!(body is NSVisualEffectView), "The result must use the surrounding dialog background")
+        let bodyView: NSView = body
+        #expect(!(bodyView is NSVisualEffectView), "The result must use the surrounding dialog background")
         #expect(body.appearance == nil && scroll.appearance == nil && textView.appearance == nil)
         #expect(!scroll.drawsBackground && !scroll.contentView.drawsBackground && !textView.drawsBackground)
         #expect(textView.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == appearanceName)

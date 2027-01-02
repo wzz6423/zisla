@@ -729,7 +729,7 @@ private final class MeetingCalendarFixture {
             }, reminders: { [self] interval, calendar, completion in
                 await MainActor.run {
                     let predicate = store.predicateForReminders(in: nil)
-                    store.fetchReminders(matching: predicate) { reminders in
+                    _ = store.fetchReminders(matching: predicate) { reminders in
                         completion(CalendarService.makeReminderSnapshots(from: reminders ?? [], calendar: calendar, dueWithin: interval))
                     }
                 }

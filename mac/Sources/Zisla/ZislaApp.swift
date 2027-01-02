@@ -1,4 +1,6 @@
 import AppKit
+// Ensure AppDelegate's NSApplicationDelegate conformance resolves CKShareMetadata from CloudKit rather than CoreData.
+import CloudKit
 import Combine
 import ObjectiveC.runtime
 import ZislaCore

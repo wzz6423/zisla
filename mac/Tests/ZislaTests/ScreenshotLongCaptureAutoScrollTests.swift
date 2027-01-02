@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 import SwiftUI
 import Testing
 import ZislaCore
@@ -320,7 +321,8 @@ struct ScreenshotLongCaptureAutoScrollTests {
         let previousWork: DispatchWorkItem?
         let capture: Task<Void, Never>?
         if timing == "in flight" {
-            capture = try #require(controller.captureLongCaptureScreen(on: screen, sessionID: 0))
+            let inFlightCapture = try #require(controller.captureLongCaptureScreen(on: screen, sessionID: 0))
+            capture = inFlightCapture
             var entering = entered.stream.makeAsyncIterator()
             try #require(await entering.next())
             previousWork = nil
@@ -366,8 +368,8 @@ struct ScreenshotLongCaptureAutoScrollTests {
         var offset = 0
         var posted = 0
         var scheduled: [(delay: TimeInterval, work: DispatchWorkItem)] = []
-        var repainting = false
-        var inputAccess = true
+        let repainting = OSAllocatedUnfairLock(initialState: false)
+        let inputAccess = OSAllocatedUnfairLock(initialState: true)
         let captureQueue = AsyncStream<Void>.makeStream()
         let controller = ScreenshotEditorWindowController(
             image: image, screenImage: image, screenCGImage: first, screen: screen,
@@ -382,11 +384,11 @@ struct ScreenshotLongCaptureAutoScrollTests {
                 scheduled.append((delay, work))
                 captureQueue.continuation.yield()
             },
-            hasLongCaptureInputAccess: { inputAccess }, postLongCaptureEvent: { event, _ in
-                guard inputAccess else { return false }
+            hasLongCaptureInputAccess: { inputAccess.withLock { $0 } }, postLongCaptureEvent: { event, _ in
+                guard inputAccess.withLock({ $0 }) else { return false }
                 posted += 1
                 #expect(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1) == -32)
-                if !repainting { offset = min(64, offset + 32) }
+                if !repainting.withLock({ $0 }) { offset = min(64, offset + 32) }
                 return true
             }, onClose: {}
         )
@@ -396,7 +398,7 @@ struct ScreenshotLongCaptureAutoScrollTests {
         let model = host.rootView.content.model
         model.beginLongCapturePreview()
         model.longCaptureAutoScroll.start()
-        if scenario == "repaint" { repainting = true }
+        if scenario == "repaint" { repainting.withLock { $0 = true } }
         let baseline = try #require(controller.captureLongCaptureScreen(on: screen, sessionID: 0))
         await baseline.value
         var queue = captureQueue.stream.makeAsyncIterator()
@@ -406,7 +408,7 @@ struct ScreenshotLongCaptureAutoScrollTests {
         #expect(model.image.size.height == 160)
         #expect(scheduled.last?.delay == ScreenshotLongCaptureAutoScroll.settleDelay)
 
-        if scenario == "permission revoked" { inputAccess = false }
+        if scenario == "permission revoked" { inputAccess.withLock { $0 = false } }
         if scenario == "repaint" {
             for _ in 0..<2 {
                 pending.1.perform()
@@ -415,7 +417,7 @@ struct ScreenshotLongCaptureAutoScrollTests {
                 #expect(posted == 1, "An unchanged repaint must not permit another wheel event")
                 #expect(model.image.size.height == 160)
             }
-            repainting = false
+            repainting.withLock { $0 = false }
             offset = 32
         }
         pending.1.perform()
@@ -431,7 +433,7 @@ struct ScreenshotLongCaptureAutoScrollTests {
             #expect(model.statusMessage == AppLocalization.text("无法自动滚动，请手动滚动页面"),
                     "An idle capture must preserve the delivery failure")
             model.longCaptureAutoScroll.start()
-            inputAccess = true
+            inputAccess.withLock { $0 = true }
             pending.1.perform()
             try #require(await queue.next())
             pending = try #require(scheduled.last)
@@ -476,14 +478,14 @@ struct ScreenshotLongCaptureAutoScrollTests {
         let pixels = try #require(Self.page(width: 48, height: 160))
         let image = NSImage(cgImage: pixels, size: CGSize(width: 48, height: 160))
         var scheduled: [(delay: TimeInterval, work: DispatchWorkItem)] = []
-        var inputAccess = false
+        let inputAccess = OSAllocatedUnfairLock(initialState: false)
         let controller = ScreenshotEditorWindowController(
             image: image, screenImage: image, screenCGImage: pixels, screen: screen,
             captureRect: CGRect(x: 0, y: 0, width: 48, height: 160), capturedApplication: nil,
             settingsStore: settings, onStash: { _, _, _ in }, writeImageToPasteboard: { _ in false },
             presentSavePanel: { _, _ in }, captureScreen: { _, _ in (image, pixels, nil) },
             scheduleLongCaptureWork: { delay, work in scheduled.append((delay, work)) },
-            hasLongCaptureInputAccess: { inputAccess }, postLongCaptureEvent: { _, _ in false }, onClose: {}
+            hasLongCaptureInputAccess: { inputAccess.withLock { $0 } }, postLongCaptureEvent: { _, _ in false }, onClose: {}
         )
         defer { controller.close() }
         controller.window?.alphaValue = 0
@@ -495,7 +497,7 @@ struct ScreenshotLongCaptureAutoScrollTests {
         controller.captureNextScreen()
         #expect(!model.longCaptureAutoScroll.isRunning)
         #expect(model.statusMessage == AppLocalization.text("自动滚动需要在系统设置中允许辅助功能"))
-        inputAccess = true
+        inputAccess.withLock { $0 = true }
         controller.captureNextScreen()
         #expect(model.longCaptureAutoScroll.isRunning)
         #expect(scheduled.last?.delay == ScreenshotLongCaptureAutoScroll.settleDelay)

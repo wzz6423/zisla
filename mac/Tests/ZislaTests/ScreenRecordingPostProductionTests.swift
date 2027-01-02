@@ -112,7 +112,8 @@ struct ScreenRecordingPostProductionTests {
                 kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
             ]
         )
-        output.videoComposition = try #require(item.videoComposition)
+        let videoComposition = try #require(item.videoComposition)
+        output.videoComposition = videoComposition
         reader.add(output)
         try #require(reader.startReading(), "Continuous edited playback must start decoding")
         let context = CIContext()

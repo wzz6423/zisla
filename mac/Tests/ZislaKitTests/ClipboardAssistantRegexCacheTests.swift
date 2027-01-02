@@ -12,21 +12,17 @@ struct ClipboardAssistantRegexCacheTests {
 
     @Test
     func ordinaryTextsDoNotRecompileRegexesAfterColdPass() {
-        ClipboardAssistantRegexCache.resetCompileCount()
         let probePattern = "^(?:zisla-regex-cache-probe-\(UUID().uuidString))$"
-        #expect(ClipboardAssistantRegexCache.regex(probePattern) != nil)
-        #expect(ClipboardAssistantRegexCache.currentCompileCount == 1, "Cold lookup must compile a new pattern once")
-        #expect(ClipboardAssistantRegexCache.regex(probePattern) != nil)
-        #expect(ClipboardAssistantRegexCache.currentCompileCount == 1, "Repeat lookup must reuse the cached regex")
-
-        _ = ClipboardAssistantDetector.detect(
-            text: "hello world",
-            enabledKinds: allKinds,
-            now: now,
-            timeZone: utc,
-            locale: Locale(identifier: "en_US")
-        )
-        let afterCold = ClipboardAssistantRegexCache.currentCompileCount
+        let coldProbe = ClipboardAssistantRegexCache.measureCompiles {
+            ClipboardAssistantRegexCache.regex(probePattern)
+        }
+        #expect(coldProbe.result != nil)
+        #expect(coldProbe.count == 1, "Cold lookup must compile a new pattern once")
+        let warmProbe = ClipboardAssistantRegexCache.measureCompiles {
+            ClipboardAssistantRegexCache.regex(probePattern)
+        }
+        #expect(warmProbe.result != nil)
+        #expect(warmProbe.count == 0, "Repeat lookup must reuse the cached regex")
 
         let ordinaryInputs = [
             "good morning team",
@@ -52,7 +48,8 @@ struct ClipboardAssistantRegexCacheTests {
         ]
         #expect(ordinaryInputs.count == 20)
 
-        for input in ordinaryInputs {
+        // Warm all conditional parser branches exercised by ordinary prose, including connectors like "in" and "to".
+        for input in ["hello world"] + ordinaryInputs {
             _ = ClipboardAssistantDetector.detect(
                 text: input,
                 enabledKinds: allKinds,
@@ -62,8 +59,20 @@ struct ClipboardAssistantRegexCacheTests {
             )
         }
 
+        let warmOrdinary = ClipboardAssistantRegexCache.measureCompiles {
+            for input in ordinaryInputs {
+                _ = ClipboardAssistantDetector.detect(
+                    text: input,
+                    enabledKinds: allKinds,
+                    now: now,
+                    timeZone: utc,
+                    locale: Locale(identifier: "en_US")
+                )
+            }
+        }
+
         #expect(
-            ClipboardAssistantRegexCache.currentCompileCount == afterCold,
+            warmOrdinary.count == 0,
             "Expected zero new regex compilations across 20 warm ordinary inputs"
         )
     }
@@ -89,21 +98,22 @@ struct ClipboardAssistantRegexCacheTests {
             #expect(result?.kind == sample.kind, "Expected \(sample.text) to detect as \(sample.kind)")
         }
 
-        ClipboardAssistantRegexCache.resetCompileCount()
-        for sample in samples {
-            let result = ClipboardAssistantDetector.detect(
-                text: sample.text,
-                enabledKinds: allKinds,
-                now: now,
-                timeZone: utc,
-                locale: Locale(identifier: "en_US"),
-                countryCode: "CN"
-            )
-            #expect(result?.kind == sample.kind, "Expected repeat detection for \(sample.text) to remain \(sample.kind)")
+        let repeatPass = ClipboardAssistantRegexCache.measureCompiles {
+            for sample in samples {
+                let result = ClipboardAssistantDetector.detect(
+                    text: sample.text,
+                    enabledKinds: allKinds,
+                    now: now,
+                    timeZone: utc,
+                    locale: Locale(identifier: "en_US"),
+                    countryCode: "CN"
+                )
+                #expect(result?.kind == sample.kind, "Expected repeat detection for \(sample.text) to remain \(sample.kind)")
+            }
         }
 
         #expect(
-            ClipboardAssistantRegexCache.currentCompileCount == 0,
+            repeatPass.count == 0,
             "Expected zero regex recompilations when repeating structured detections"
         )
     }

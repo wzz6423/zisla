@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Foundation
+import os
 import SQLite3
 import Testing
 import ZislaCore
@@ -84,7 +85,7 @@ struct ImmediateCleanupTests {
         let center = NotificationCenter()
         var opened: [URL] = []
         var timers: [(Timer, @Sendable (Timer) -> Void)] = []
-        var uptime: TimeInterval = 0
+        let uptime = OSAllocatedUnfairLock<TimeInterval>(initialState: 0)
         let assistant = PermissionSettingsAssistant(applicationURL: applicationURL, openURL: { opened.append($0); return true },
                                                     icon: { _ in NSImage(size: CGSize(width: 32, height: 32)) },
                                                     placement: { (CGRect(x: 100, y: 100, width: 600, height: 600), CGRect(x: 0, y: 0, width: 1600, height: 1000)) },
@@ -92,7 +93,7 @@ struct ImmediateCleanupTests {
                                                         let timer = Timer(timeInterval: interval, repeats: true, block: callback)
                                                         timers.append((timer, callback))
                                                         return timer
-                                                    }, uptime: { uptime }, workspaceNotificationCenter: center)
+                                                    }, uptime: { uptime.withLock { $0 } }, workspaceNotificationCenter: center)
         defer { assistant.dismiss() }
         let permissions = OnboardingPermissionCoordinator(dependencies: .init(read: { _, reply in reply(.unknown) },
                                                                               request: { _, _ in Issue.record("Full Disk Access uses System Settings") }, cancel: {}, openSettings: { assistant.openSettings($0) }))
@@ -104,7 +105,7 @@ struct ImmediateCleanupTests {
         #expect(opened == [OnboardingPermissionID.fullDiskAccess.settingsURL])
         let (timer, callback) = try #require(timers.first)
         callback(timer)
-        uptime = 0.5
+        uptime.withLock { $0 = 0.5 }
         callback(timer)
         let panel = try #require(assistant.panel)
         let stack = try #require(panel.contentView?.subviews.compactMap { $0 as? NSStackView }.first)

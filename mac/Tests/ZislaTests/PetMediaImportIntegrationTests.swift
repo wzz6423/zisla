@@ -181,7 +181,7 @@ struct PetMediaImportIntegrationTests {
     }
 }
 
-private final class PetRemovalFileManager: FileManager, @unchecked Sendable {
+private final class PetRemovalFileManager: FileManager {
     override func trashItem(at url: URL, resultingItemURL _: AutoreleasingUnsafeMutablePointer<NSURL?>?) throws {
         let trash = url.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("trash", isDirectory: true)
         try createDirectory(at: trash, withIntermediateDirectories: true)

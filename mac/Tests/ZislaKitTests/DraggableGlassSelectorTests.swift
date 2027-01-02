@@ -1,5 +1,6 @@
 import AppKit
 import CoreGraphics
+import ScreenCaptureKit
 import SwiftUI
 import Testing
 @testable import ZislaKit
@@ -94,9 +95,16 @@ struct DraggableGlassSelectorTests {
             window.displayIfNeeded()
             CATransaction.flush()
             try await Task.sleep(for: .milliseconds(150))
-            let image = try #require(CGWindowListCreateImage(
-                .null, .optionIncludingWindow, CGWindowID(window.windowNumber), [.bestResolution, .nominalResolution]
-            ))
+            let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+            let owned = try #require(content.windows.first { $0.windowID == CGWindowID(window.windowNumber) })
+            let configuration = SCStreamConfiguration()
+            configuration.width = Int(host.bounds.width * window.backingScaleFactor)
+            configuration.height = Int(host.bounds.height * window.backingScaleFactor)
+            configuration.showsCursor = false
+            configuration.ignoreShadowsSingleWindow = true
+            let image = try await SCScreenshotManager.captureImage(
+                contentFilter: SCContentFilter(desktopIndependentWindow: owned), configuration: configuration
+            )
             return NSBitmapImageRep(cgImage: image)
         }
         @MainActor func send(_ type: NSEvent.EventType, _ x: CGFloat) throws {

@@ -228,7 +228,7 @@ struct KeepDisplayAwakeNoticeTests {
     @Test
     func cancellationStopsNoticesAndObservationDoesNotRetainTheController() {
         var controller: PowerAssertionController? = PowerAssertionController(manager: AssertionManager())
-        weak var weakController = controller
+        weak let weakController = controller
         var messages: [String] = []
         let observation = AppModel.observeDisplayAwakeErrors(controller!) { messages.append($0) }
         controller?.displayAwakeError = enableError
