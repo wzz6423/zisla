@@ -38,6 +38,9 @@ final class LipReadingPlugin: ObservableObject {
     private var downloads: [LipReadingLanguage: (id: UUID, task: Task<Void, Never>)] = [:]
     private var lifecycles: [LipReadingLanguage: LipReadingModelLifecycle] = [:]
     private var settingsCancellable: AnyCancellable?
+    #if DEBUG
+        var installSessionConfigurationForTesting: URLSessionConfiguration?
+    #endif
 
     init(
         settingsStore: FeatureSettingsStore,
@@ -181,7 +184,12 @@ final class LipReadingPlugin: ObservableObject {
         updateErrors[language] = nil
         downloadStates[language] = .downloading(0)
         let directory = modelDirectory
-        let configuration = NetworkProxy.sessionConfiguration(from: proxyURL, enabled: proxyEnabled)
+        #if DEBUG
+            let configuration = installSessionConfigurationForTesting
+                ?? NetworkProxy.sessionConfiguration(from: proxyURL, enabled: proxyEnabled)
+        #else
+            let configuration = NetworkProxy.sessionConfiguration(from: proxyURL, enabled: proxyEnabled)
+        #endif
         let downloadTask = Task { [weak self] in
             do {
                 _ = try await LipReadingModelStore.install(
@@ -199,14 +207,15 @@ final class LipReadingPlugin: ObservableObject {
                     }
                 }
                 guard let self, self.downloads[language]?.id == id else { return }
-                let oldLifecycle = self.lifecycles[language]
-                self.lifecycles[language] = nil
-                if let oldLifecycle {
-                    await oldLifecycle.unloadNow()
-                }
+                let oldLifecycle = self.lifecycles.removeValue(forKey: language)
+                // Commit installed state before awaiting unload so concurrent delete or
+                // cancel+restart calls during unload cannot be overwritten afterward.
                 self.downloads[language] = nil
                 self.downloadStates[language] = .installed
                 self.updateErrors[language] = nil
+                if let oldLifecycle {
+                    await oldLifecycle.unloadNow()
+                }
             } catch {
                 guard let self, self.downloads[language]?.id == id else { return }
                 self.downloads[language] = nil
@@ -270,9 +279,19 @@ final class LipReadingPlugin: ObservableObject {
     }
 
     func unloadModelImmediately(_ language: LipReadingLanguage) {
-        guard let activeLifecycle = lifecycles[language] else { return }
+        guard let activeLifecycle = lifecycles.removeValue(forKey: language) else { return }
         Task { await activeLifecycle.unloadNow() }
     }
+
+    #if DEBUG
+        func installLifecycleForTesting(_ lifecycle: LipReadingModelLifecycle, for language: LipReadingLanguage) {
+            lifecycles[language] = lifecycle
+        }
+
+        func lifecycleForTesting(_ language: LipReadingLanguage) -> LipReadingModelLifecycle? {
+            lifecycles[language]
+        }
+    #endif
 
     func unloadModelImmediately() {
         for language in LipReadingLanguage.allCases { unloadModelImmediately(language) }

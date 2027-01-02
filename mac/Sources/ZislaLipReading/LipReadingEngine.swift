@@ -24,12 +24,22 @@ public enum LipReadingError: LocalizedError, Equatable, Sendable {
 
 public protocol LipReadingInferenceSession: Sendable {
     func recognize(crops: [UInt8]) throws -> String
+    func recognize(crops: [UInt8], runID: UInt64) throws -> String
     func cancelCurrentInference()
+    func cancelInference(runID: UInt64)
     func unload()
 }
 
 public extension LipReadingInferenceSession {
+    func recognize(crops: [UInt8], runID _: UInt64) throws -> String {
+        try recognize(crops: crops)
+    }
+
     func cancelCurrentInference() {}
+
+    func cancelInference(runID _: UInt64) {
+        cancelCurrentInference()
+    }
 }
 
 public final class LipReadingONNXSession: LipReadingInferenceSession, @unchecked Sendable {
@@ -41,6 +51,8 @@ public final class LipReadingONNXSession: LipReadingInferenceSession, @unchecked
     private let runLock = NSLock()
     private var handle: UnsafeMutableRawPointer?
     private var isUnloading = false
+    private var activeRunID: UInt64 = 0
+    private var nextRunID: UInt64 = 0
     private let tokens: Tokens
 
     public static func recommendedIntraThreads() -> Int32 {
@@ -96,14 +108,33 @@ public final class LipReadingONNXSession: LipReadingInferenceSession, @unchecked
         unload()
     }
 
+    private func allocateRunID() -> UInt64 {
+        stateLock.withLock {
+            nextRunID &+= 1
+            if nextRunID == 0 { nextRunID = 1 }
+            return nextRunID
+        }
+    }
+
     public func cancelCurrentInference() {
         stateLock.withLock {
+            guard let handle, activeRunID != 0 else { return }
+            zisla_lip_ort_cancel(handle, activeRunID)
+        }
+    }
+
+    public func cancelInference(runID: UInt64) {
+        stateLock.withLock {
             guard let handle else { return }
-            zisla_lip_ort_cancel(handle)
+            zisla_lip_ort_cancel(handle, runID)
         }
     }
 
     public func recognize(crops: [UInt8]) throws -> String {
+        try recognize(crops: crops, runID: allocateRunID())
+    }
+
+    public func recognize(crops: [UInt8], runID: UInt64) throws -> String {
         let frameStride = MouthCrops.crop * MouthCrops.crop
         let frameCount = crops.count / frameStride
         guard (Self.minimumFrames...Self.maximumFrames).contains(frameCount),
@@ -116,13 +147,23 @@ public final class LipReadingONNXSession: LipReadingInferenceSession, @unchecked
 
         let status: Int32 = runLock.withLock {
             let activeHandle: UnsafeMutableRawPointer? = stateLock.withLock {
-                isUnloading ? nil : handle
+                guard !isUnloading, let handle else { return nil }
+                activeRunID = runID
+                return handle
             }
             guard let activeHandle else { return -100 }
+            defer {
+                stateLock.withLock {
+                    if activeRunID == runID {
+                        activeRunID = 0
+                    }
+                }
+            }
             return video.withUnsafeBufferPointer { videoPointer in
                 tokenIDs.withUnsafeMutableBufferPointer { idsPointer in
                     zisla_lip_ort_run(
                         activeHandle,
+                        runID,
                         videoPointer.baseAddress,
                         Int64(frameCount),
                         idsPointer.baseAddress,
@@ -144,14 +185,15 @@ public final class LipReadingONNXSession: LipReadingInferenceSession, @unchecked
     public func unload() {
         stateLock.withLock {
             isUnloading = true
-            if let handle {
-                zisla_lip_ort_cancel(handle)
+            if let handle, activeRunID != 0 {
+                zisla_lip_ort_cancel(handle, activeRunID)
             }
         }
         let takenHandle: UnsafeMutableRawPointer? = runLock.withLock {
             stateLock.withLock {
                 let current = handle
                 handle = nil
+                activeRunID = 0
                 return current
             }
         }
@@ -187,6 +229,10 @@ public actor LipReadingModelLifecycle {
     private var lastReleasedAt: Date?
     private var loadGeneration: UInt64 = 0
     private var unloadGeneration: UInt64 = 0
+    private var nextRunID: UInt64 = 0
+    #if DEBUG
+        private var beforeReturningRecognitionResultForTesting: (@Sendable () async -> Void)?
+    #endif
 
     deinit {
         unloadTask?.cancel()
@@ -249,15 +295,47 @@ public actor LipReadingModelLifecycle {
         acquiredSession = true
         try Task.checkCancellation()
         updateDelayForUse(at: startedAt, wasLoaded: wasLoaded)
+        let runID = allocateRunID()
+        let runState = RecognitionRunState()
+        #if DEBUG
+            let beforeReturn = beforeReturningRecognitionResultForTesting
+        #endif
         let recognitionTask = Task.detached(priority: .userInitiated) {
-            try activeSession.recognize(crops: crops)
+            let result: String
+            do {
+                result = try activeSession.recognize(crops: crops, runID: runID)
+            } catch {
+                runState.markCompleted()
+                throw error
+            }
+            // Mark completed before returning so late cancellation cannot target this or a later run.
+            runState.markCompleted()
+            #if DEBUG
+                if let beforeReturn {
+                    await beforeReturn()
+                }
+            #endif
+            return result
         }
         return try await withTaskCancellationHandler {
             try await recognitionTask.value
         } onCancel: {
+            guard runState.shouldCancel() else { return }
             recognitionTask.cancel()
-            activeSession.cancelCurrentInference()
+            activeSession.cancelInference(runID: runID)
         }
+    }
+
+    #if DEBUG
+        func setBeforeReturningRecognitionResultForTesting(_ hook: (@Sendable () async -> Void)?) {
+            beforeReturningRecognitionResultForTesting = hook
+        }
+    #endif
+
+    private func allocateRunID() -> UInt64 {
+        nextRunID &+= 1
+        if nextRunID == 0 { nextRunID = 1 }
+        return nextRunID
     }
 
     public func unloadNow() async {
@@ -331,6 +409,10 @@ public actor LipReadingModelLifecycle {
         }
         session = created
         notifyState()
+        // A sole caller cancelled while loading never reaches its post-load scheduleIdleUnload().
+        if activeOperations == 0 {
+            scheduleIdleUnload()
+        }
         return created
     }
 
@@ -403,6 +485,19 @@ public actor LipReadingModelLifecycle {
 
     private func notifyState() {
         onStateChange?(session != nil, currentIdleUnloadDelay)
+    }
+}
+
+private final class RecognitionRunState: @unchecked Sendable {
+    private let lock = NSLock()
+    private var completed = false
+
+    func markCompleted() {
+        lock.withLock { completed = true }
+    }
+
+    func shouldCancel() -> Bool {
+        lock.withLock { !completed }
     }
 }
 
