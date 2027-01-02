@@ -303,10 +303,11 @@ public struct PDFProcessingService: Sendable {
         outputURL: URL
     ) throws {
         let document = try openDocument(at: inputURL)
-        guard document.isLocked else {
+        guard document.isEncrypted else {
             throw PDFProcessingError.invalidDocument(inputURL)
         }
-        guard document.unlock(withPassword: password) else {
+        let wasLocked = document.isLocked
+        guard document.unlock(withPassword: password), wasLocked || document.permissionsStatus == .owner else {
             throw PDFProcessingError.incorrectPassword
         }
         let output = try copiedPages(from: document, pageIndexes: Array(0..<document.pageCount))

@@ -248,6 +248,36 @@ struct PDFProcessingServiceTests {
     }
 
     @Test
+    func ownerOnlyEncryptedPDFRejectsWrongPasswordAndUnlocksWithOwnerPassword() throws {
+        let directory = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let source = directory.appendingPathComponent("source.pdf")
+        let protected = directory.appendingPathComponent("owner-protected.pdf")
+        let unlocked = directory.appendingPathComponent("unlocked.pdf")
+        try writePDF(to: source, pageCount: 1)
+        let service = PDFProcessingService()
+
+        try service.protect(
+            source,
+            with: PDFPasswordProtection(userPassword: "", ownerPassword: "owner-secret"),
+            outputURL: protected
+        )
+
+        let protectedDocument = try #require(PDFDocument(url: protected))
+        #expect(protectedDocument.isEncrypted)
+        #expect(!protectedDocument.isLocked)
+        #expect(throws: PDFProcessingError.incorrectPassword) {
+            try service.unlock(protected, password: "wrong-password", outputURL: unlocked)
+        }
+        #expect(!FileManager.default.fileExists(atPath: unlocked.path))
+
+        try service.unlock(protected, password: "owner-secret", outputURL: unlocked)
+        let unlockedSummary = try service.inspect(unlocked)
+        #expect(unlockedSummary.pageCount == 1)
+        #expect(!unlockedSummary.isEncrypted)
+    }
+
+    @Test
     func updatesStandardMetadataWithoutChangingTheInput() throws {
         let directory = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
