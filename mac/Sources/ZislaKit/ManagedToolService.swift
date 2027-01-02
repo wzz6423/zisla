@@ -11,6 +11,8 @@ public final class ManagedToolService: ObservableObject {
     private let applicationsDirectory: URL
     private let bundleURL: URL
     private var session: URLSession
+    private var ownsSession = false
+    var sessionFactory: (URLSessionConfiguration) -> URLSession = { URLSession(configuration: $0) }
     private var releaseLoader: (String) async throws -> Data
     private let usesDefaultReleaseLoader: Bool
     private var networkProxyURL = ""
@@ -88,8 +90,11 @@ public final class ManagedToolService: ObservableObject {
         #endif
     }
 
-    deinit {
+    isolated deinit {
         automaticUpdateTask?.cancel()
+        if ownsSession && session !== URLSession.shared {
+            session.finishTasksAndInvalidate()
+        }
     }
 
     public func setAutomaticUpdatesEnabled(recommendedTools: Bool, dependencyTools: Bool) {
@@ -121,10 +126,15 @@ public final class ManagedToolService: ObservableObject {
     }
 
     public func setNetworkProxy(url: String, enabled: Bool) {
+        guard (url, enabled) != (networkProxyURL, networkProxyEnabled) else { return }
         networkProxyURL = url
         networkProxyEnabled = enabled
         guard usesDefaultReleaseLoader else { return }
-        session = URLSession(configuration: NetworkProxy.sessionConfiguration(from: url, enabled: enabled))
+        if ownsSession && session !== URLSession.shared {
+            session.finishTasksAndInvalidate()
+        }
+        session = sessionFactory(NetworkProxy.sessionConfiguration(from: url, enabled: enabled))
+        ownsSession = true
         releaseLoader = Self.makeReleaseLoader(session: session)
     }
 

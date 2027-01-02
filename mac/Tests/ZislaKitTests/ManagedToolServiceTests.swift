@@ -1,6 +1,8 @@
 import Combine
 import Foundation
+import os
 import Testing
+import XCTest
 import ZislaCore
 
 @testable import ZislaKit
@@ -874,6 +876,108 @@ struct ManagedToolServiceTests {
 
         state.latestVersion = "7.1.0"
         #expect(state.hasUpdate)
+
+        state.installedVersion = "7.2.0"
+        state.latestVersion = "7.1.0"
+        #expect(state.hasUpdate == false)
+
+        state.installedVersion = "7.10.0"
+        state.latestVersion = "7.2.0"
+        #expect(state.hasUpdate == false)
+
+        state.installedVersion = "7.2.0"
+        state.latestVersion = "7.10.0"
+        #expect(state.hasUpdate)
+    }
+
+    @Test
+    func setNetworkProxyDeduplicatesAndInvalidatesOnlyOwnedSessions() async throws {
+        let queue = OperationQueue()
+        queue.maxConcurrentOperationCount = 1
+        let injectedSpy = SessionInvalidationSpy()
+        let injectedConfiguration = URLSessionConfiguration.ephemeral
+        injectedConfiguration.protocolClasses = [StaticOKURLProtocol.self]
+        let injectedSession = URLSession(configuration: injectedConfiguration, delegate: injectedSpy, delegateQueue: queue)
+        defer { injectedSession.invalidateAndCancel() }
+
+        var createdSpies: [SessionInvalidationSpy] = []
+        var createdSessions: [URLSession] = []
+        defer {
+            for session in createdSessions { session.invalidateAndCancel() }
+        }
+
+        do {
+            let service = ManagedToolService(
+                toolsDirectory: FileManager.default.temporaryDirectory
+                    .appendingPathComponent("zisla-managed-tool-proxy-\(UUID().uuidString)", isDirectory: true),
+                session: injectedSession
+            )
+            service.sessionFactory = { configuration in
+                let spy = SessionInvalidationSpy()
+                let session = URLSession(configuration: configuration, delegate: spy, delegateQueue: queue)
+                createdSpies.append(spy)
+                createdSessions.append(session)
+                return session
+            }
+
+            service.setNetworkProxy(url: "", enabled: false)
+            #expect(createdSessions.isEmpty)
+            #expect(injectedSpy.invalidationCount == 0)
+
+            service.setNetworkProxy(url: "http://127.0.0.1:7890", enabled: true)
+            #expect(createdSessions.count == 1)
+            #expect(createdSpies[0].invalidationCount == 0)
+
+            service.setNetworkProxy(url: "http://127.0.0.1:7890", enabled: true)
+            #expect(createdSessions.count == 1)
+            #expect(createdSpies[0].invalidationCount == 0)
+
+            service.setNetworkProxy(url: "http://127.0.0.1:8080", enabled: true)
+            #expect(createdSessions.count == 2)
+            #expect(await XCTWaiter.fulfillment(of: [createdSpies[0].invalidated], timeout: 3) == .completed)
+            #expect(createdSpies[1].invalidationCount == 0)
+            #expect(injectedSpy.invalidationCount == 0)
+        }
+
+        #expect(createdSpies.count == 2)
+        #expect(await XCTWaiter.fulfillment(of: [createdSpies[1].invalidated], timeout: 3) == .completed)
+        #expect(injectedSpy.invalidationCount == 0)
+
+        let url = try #require(URL(string: "https://example.invalid/alive"))
+        let (_, response) = try await injectedSession.data(from: url)
+        #expect((response as? HTTPURLResponse)?.statusCode == 200)
+
+        do {
+            _ = ManagedToolService(
+                toolsDirectory: FileManager.default.temporaryDirectory
+                    .appendingPathComponent("zisla-managed-tool-injected-\(UUID().uuidString)", isDirectory: true),
+                session: injectedSession
+            )
+        }
+        #expect(injectedSpy.invalidationCount == 0)
+        let (_, afterDeinitResponse) = try await injectedSession.data(from: url)
+        #expect((afterDeinitResponse as? HTTPURLResponse)?.statusCode == 200)
+    }
+
+    @Test
+    func defaultSharedSessionIsNotInvalidatedWhenServiceDeallocates() async throws {
+        var createdSpies: [SessionInvalidationSpy] = []
+        let queue = OperationQueue()
+        queue.maxConcurrentOperationCount = 1
+        do {
+            let service = ManagedToolService(
+                toolsDirectory: FileManager.default.temporaryDirectory
+                    .appendingPathComponent("zisla-managed-tool-shared-\(UUID().uuidString)", isDirectory: true)
+            )
+            service.sessionFactory = { configuration in
+                let spy = SessionInvalidationSpy()
+                createdSpies.append(spy)
+                return URLSession(configuration: configuration, delegate: spy, delegateQueue: queue)
+            }
+            service.setNetworkProxy(url: "", enabled: false)
+            #expect(createdSpies.isEmpty)
+        }
+        #expect(createdSpies.isEmpty)
     }
 
     @Test
@@ -1289,6 +1393,35 @@ struct ManagedToolServiceTests {
             }
         }
     }
+}
+
+private final class SessionInvalidationSpy: NSObject, URLSessionDelegate, @unchecked Sendable {
+    let invalidated = XCTestExpectation(description: "URLSession invalidated")
+    private let count = OSAllocatedUnfairLock(initialState: 0)
+
+    var invalidationCount: Int {
+        count.withLock { $0 }
+    }
+
+    func urlSession(_ session: URLSession, didBecomeInvalidWithError error: Error?) {
+        count.withLock { $0 += 1 }
+        invalidated.fulfill()
+    }
+}
+
+private final class StaticOKURLProtocol: URLProtocol, @unchecked Sendable {
+    nonisolated override class func canInit(with request: URLRequest) -> Bool { true }
+    nonisolated override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    nonisolated override func startLoading() {
+        let response = HTTPURLResponse(
+            url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil
+        )!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    nonisolated override func stopLoading() {}
 }
 
 private final class ManagedToolDownloadURLProtocol: URLProtocol, @unchecked Sendable {

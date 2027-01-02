@@ -1883,6 +1883,156 @@ struct BrowserDownloadMonitorLifecycleTests {
         #expect(released == nil)
         #expect(await XCTWaiter.fulfillment(of: [holdCancelled], timeout: 3) == .completed)
     }
+
+    @Test
+    @MainActor
+    func idleAndUnrelatedNonTempEventsSkipUnnecessaryFileStats() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        var eventIdentityCalls = 0
+        var urlIdentityCalls = 0
+        let monitor = BrowserDownloadMonitor(
+            directories: [root],
+            eventPaths: [],
+            fileNameResolver: { _ in [:] },
+            eventFileIdentityResolver: { url, fileID in
+                eventIdentityCalls += 1
+                guard fileID > 0 else { return nil }
+                var metadata = stat()
+                guard lstat(url.deletingLastPathComponent().path, &metadata) == 0 else { return nil }
+                return BrowserDownloadFileIdentity(device: metadata.st_dev, inode: fileID)
+            },
+            urlFileIdentityResolver: { url in
+                urlIdentityCalls += 1
+                return BrowserDownloadFileIdentity(url: url)
+            }
+        )
+        var transfers: [BrowserCompletedTransfer] = []
+        monitor.onCompletedTransfer = { transfers.append($0) }
+        monitor.start()
+        defer { monitor.stop() }
+
+        let unrelated = root.appendingPathComponent("notes.txt")
+        let temporary = root.appendingPathComponent("report.pdf.crdownload")
+        let completed = root.appendingPathComponent("report.pdf")
+        try Data("notes".utf8).write(to: unrelated)
+        try Data("download".utf8).write(to: temporary)
+        let unrelatedIdentity = try #require(BrowserDownloadFileIdentity(url: unrelated))
+        let downloadIdentity = try #require(BrowserDownloadFileIdentity(url: temporary))
+
+        monitor.handleFileEvent(at: unrelated, fileID: unrelatedIdentity.inode, renamed: false)
+        monitor.handleFileEvent(at: unrelated, fileID: unrelatedIdentity.inode, renamed: true)
+        #expect(eventIdentityCalls == 0)
+        #expect(urlIdentityCalls == 0)
+
+        monitor.handleFileEvent(
+            at: temporary, fileID: downloadIdentity.inode, renamed: false,
+            runningBundleIdentifiers: ["com.google.Chrome"]
+        )
+        #expect(eventIdentityCalls == 1)
+        #expect(monitor.snapshot?.agent == .chrome)
+
+        monitor.handleFileEvent(at: unrelated, fileID: unrelatedIdentity.inode, renamed: false)
+        #expect(eventIdentityCalls == 1)
+        #expect(urlIdentityCalls == 0)
+
+        monitor.handleFileEvent(at: unrelated, fileID: unrelatedIdentity.inode, renamed: true)
+        #expect(eventIdentityCalls == 2)
+        #expect(urlIdentityCalls == 0)
+
+        try FileManager.default.moveItem(at: temporary, to: completed)
+        monitor.handleFileEvent(at: completed, fileID: downloadIdentity.inode, renamed: true)
+        #expect(eventIdentityCalls == 3)
+        #expect(urlIdentityCalls == 1)
+        #expect(transfers.map(\.fileName) == ["report.pdf"])
+    }
+
+    @Test
+    @MainActor
+    func activeFileWriterLookupSkipsUnrelatedRenamesAndCapturesMatchingFinalURL() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let lookupStarted = XCTestExpectation(description: "Writer lookup started")
+        let gate = OSAllocatedUnfairLock<CheckedContinuation<BrowserDownloadFileWriters, Never>?>(initialState: nil)
+        let eventIdentityCalls = OSAllocatedUnfairLock(initialState: 0)
+        let urlIdentityCalls = OSAllocatedUnfairLock(initialState: 0)
+
+        let monitor = BrowserDownloadMonitor(
+            directories: [root],
+            eventPaths: [],
+            fileNameResolver: { _ in [:] },
+            fileWriterResolver: { _ in
+                await withCheckedContinuation { continuation in
+                    gate.withLock { $0 = continuation }
+                    lookupStarted.fulfill()
+                }
+            },
+            eventFileIdentityResolver: { url, fileID in
+                eventIdentityCalls.withLock { $0 += 1 }
+                guard fileID > 0 else { return nil }
+                var metadata = stat()
+                guard lstat(url.deletingLastPathComponent().path, &metadata) == 0 else { return nil }
+                return BrowserDownloadFileIdentity(device: metadata.st_dev, inode: fileID)
+            },
+            urlFileIdentityResolver: { url in
+                urlIdentityCalls.withLock { $0 += 1 }
+                return BrowserDownloadFileIdentity(url: url)
+            }
+        )
+        let completedTransfer = XCTestExpectation(description: "Completed matching part download")
+        var transfers: [BrowserCompletedTransfer] = []
+        monitor.onCompletedTransfer = { transfer in
+            transfers.append(transfer)
+            completedTransfer.fulfill()
+        }
+        monitor.start()
+        defer {
+            gate.withLock { continuation in
+                continuation?.resume(returning: .unknown)
+                continuation = nil
+            }
+            monitor.stop()
+        }
+
+        let unrelated = root.appendingPathComponent("notes.txt")
+        let temporary = root.appendingPathComponent("video.mp4.part")
+        let completed = root.appendingPathComponent("video.mp4")
+        try Data("notes".utf8).write(to: unrelated)
+        try Data("partial".utf8).write(to: temporary)
+        let unrelatedIdentity = try #require(BrowserDownloadFileIdentity(url: unrelated))
+        let partIdentity = try #require(BrowserDownloadFileIdentity(url: temporary))
+
+        monitor.handleFileEvent(
+            at: temporary, fileID: partIdentity.inode, renamed: false,
+            runningBundleIdentifiers: ["org.mozilla.firefox"],
+            writers: nil
+        )
+        #expect(await XCTWaiter.fulfillment(of: [lookupStarted], timeout: 3) == .completed)
+        let baselineEventCalls = eventIdentityCalls.withLock { $0 }
+        let baselineURLCalls = urlIdentityCalls.withLock { $0 }
+
+        monitor.handleFileEvent(at: unrelated, fileID: unrelatedIdentity.inode, renamed: true)
+        #expect(eventIdentityCalls.withLock { $0 } == baselineEventCalls + 1)
+        #expect(urlIdentityCalls.withLock { $0 } == baselineURLCalls)
+
+        try FileManager.default.moveItem(at: temporary, to: completed)
+        monitor.handleFileEvent(at: completed, fileID: partIdentity.inode, renamed: true)
+        #expect(eventIdentityCalls.withLock { $0 } == baselineEventCalls + 2)
+        #expect(urlIdentityCalls.withLock { $0 } == baselineURLCalls + 1)
+
+        gate.withLock { continuation in
+            continuation?.resume(
+                returning: .inspected(browserBundleIdentifiers: ["org.mozilla.firefox"], hasOtherProcess: false)
+            )
+            continuation = nil
+        }
+        #expect(await XCTWaiter.fulfillment(of: [completedTransfer], timeout: 3) == .completed)
+        #expect(transfers.map(\.fileName) == ["video.mp4"])
+    }
 }
 
 struct BrowserDownloadFileNameMonitorTests {

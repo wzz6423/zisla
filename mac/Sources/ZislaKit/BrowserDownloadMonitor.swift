@@ -773,6 +773,8 @@ public final class BrowserDownloadMonitor: ObservableObject {
     private let holdSleeper: @Sendable (Duration) async throws -> Void
     private let fileNameResolver: @Sendable ([URL: BrowserDownloadAgent]) async -> [URL: String]
     private let fileWriterResolver: @Sendable (URL) async -> BrowserDownloadFileWriters
+    private let eventFileIdentityResolver: ((URL, ino_t) -> BrowserDownloadFileIdentity?)?
+    private let urlFileIdentityResolver: ((URL) -> BrowserDownloadFileIdentity?)?
 
     public convenience init() {
         self.init(
@@ -800,7 +802,9 @@ public final class BrowserDownloadMonitor: ObservableObject {
         },
         fileWriterResolver: @escaping @Sendable (URL) async -> BrowserDownloadFileWriters = {
             await BrowserDownloadFileOpener.writersInBackground(ofFileAt: $0)
-        }
+        },
+        eventFileIdentityResolver: ((URL, ino_t) -> BrowserDownloadFileIdentity?)? = nil,
+        urlFileIdentityResolver: ((URL) -> BrowserDownloadFileIdentity?)? = nil
     ) {
         self.directories = directories
         self.eventPaths = eventPaths
@@ -810,6 +814,8 @@ public final class BrowserDownloadMonitor: ObservableObject {
         self.holdSleeper = holdSleeper
         self.fileNameResolver = fileNameResolver
         self.fileWriterResolver = fileWriterResolver
+        self.eventFileIdentityResolver = eventFileIdentityResolver
+        self.urlFileIdentityResolver = urlFileIdentityResolver
     }
 
     isolated deinit { stopObserving() }
@@ -1000,9 +1006,14 @@ public final class BrowserDownloadMonitor: ObservableObject {
         runningBundleIdentifiers: Set<String>? = nil,
         writers: BrowserDownloadFileWriters? = nil
     ) {
-        guard isRunning, let identity = fileIdentity(forEventAt: fileURL, fileID: fileID) else { return }
-        let directory = fileURL.deletingLastPathComponent().standardizedFileURL.resolvingSymlinksInPath()
-        if BrowserDownloadTempExtension(rawValue: fileURL.pathExtension.lowercased()) != nil {
+        guard isRunning else { return }
+        let isTemporary = BrowserDownloadTempExtension(rawValue: fileURL.pathExtension.lowercased()) != nil
+        if !isTemporary && (!renamed || (observedDownloads.isEmpty && fileWriterTasks.isEmpty)) {
+            return
+        }
+        guard let identity = fileIdentity(forEventAt: fileURL, fileID: fileID) else { return }
+        if isTemporary {
+            let directory = fileURL.deletingLastPathComponent().standardizedFileURL.resolvingSymlinksInPath()
             if removed && !renamed {
                 if let observed = observedDownloads[identity], observed.temporaryURL == fileURL {
                     observedDownloads.removeValue(forKey: identity)
@@ -1117,32 +1128,38 @@ public final class BrowserDownloadMonitor: ObservableObject {
             refresh()
             return
         }
-        if renamed, observedDownloads[identity] == nil,
-           BrowserDownloadFileIdentity(url: fileURL) == identity,
-           fileWriterTasks.keys.contains(where: { $0.identity == identity }) {
-            fileWriterFinalURLs[identity] = fileURL
+        if let observed = observedDownloads[identity] {
+            guard fileIdentity(for: fileURL) == identity else { return }
+            let directory = fileURL.deletingLastPathComponent().standardizedFileURL.resolvingSymlinksInPath()
+            observedDownloads.removeValue(forKey: identity)
+            tracker.update(token: observed.token, fileURL: fileURL, fileName: fileURL.lastPathComponent)
+            if tracker.finish(token: observed.token, succeeded: true) { scheduleFinishedClear() }
+            resolveCompletedTransfers()
+            emitCompletedTransfer(BrowserCompletedTransfer(
+                id: observed.token,
+                fileName: fileURL.lastPathComponent,
+                directoryURL: directory
+            ))
+            releaseUnusedSubscription(for: observed.temporaryURL.deletingLastPathComponent())
+            refresh()
             return
         }
-        guard renamed, let observed = observedDownloads[identity],
-              BrowserDownloadFileIdentity(url: fileURL) == identity else { return }
-        observedDownloads.removeValue(forKey: identity)
-        tracker.update(token: observed.token, fileURL: fileURL, fileName: fileURL.lastPathComponent)
-        if tracker.finish(token: observed.token, succeeded: true) { scheduleFinishedClear() }
-        resolveCompletedTransfers()
-        emitCompletedTransfer(BrowserCompletedTransfer(
-            id: observed.token,
-            fileName: fileURL.lastPathComponent,
-            directoryURL: directory
-        ))
-        releaseUnusedSubscription(for: observed.temporaryURL.deletingLastPathComponent())
-        refresh()
+        guard fileWriterTasks.keys.contains(where: { $0.identity == identity }),
+              fileIdentity(for: fileURL) == identity else { return }
+        fileWriterFinalURLs[identity] = fileURL
     }
 
     private func fileIdentity(forEventAt url: URL, fileID: ino_t) -> BrowserDownloadFileIdentity? {
+        if let eventFileIdentityResolver { return eventFileIdentityResolver(url, fileID) }
         guard fileID > 0 else { return nil }
         var metadata = stat()
         guard lstat(url.deletingLastPathComponent().path, &metadata) == 0 else { return nil }
         return BrowserDownloadFileIdentity(device: metadata.st_dev, inode: fileID)
+    }
+
+    private func fileIdentity(for url: URL) -> BrowserDownloadFileIdentity? {
+        if let urlFileIdentityResolver { return urlFileIdentityResolver(url) }
+        return BrowserDownloadFileIdentity(url: url)
     }
 
     private func releaseUnusedSubscription(for directory: URL) {
