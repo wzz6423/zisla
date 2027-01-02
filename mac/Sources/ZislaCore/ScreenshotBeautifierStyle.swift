@@ -64,11 +64,8 @@ public enum ScreenshotMacDeviceModel: String, Codable, CaseIterable, Equatable, 
     }
 
     public var screenAspectRange: ClosedRange<CGFloat> {
-        switch self {
-        case .macBookPro, .macBookProDynamicIsland, .macBookAir: 1.50...1.62
-        case .macBookNeo: 1.52...1.64
-        case .iMac, .studioDisplay: 1.65...1.80
-        }
+        // Widen across standard portrait-square to ultrawide captures; clamp only extreme slivers.
+        0.75...2.35
     }
 
     public var availableFinishes: [ScreenshotMacDeviceFinish] {

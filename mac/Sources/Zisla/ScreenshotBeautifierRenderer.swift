@@ -19,6 +19,7 @@ enum ScreenshotBeautifierRenderer {
         let pixelWidth: Int
         let pixelHeight: Int
         let quantizedViewportRatio: Int
+        let quantizedScreenLongEdge: Int
     }
 
     private final class PreviewLayerCache: @unchecked Sendable {
@@ -166,6 +167,8 @@ enum ScreenshotBeautifierRenderer {
             screenH = imageSize.height
         }
 
+        // Derive bezel and hardware scale from geometric mean so square and widescreen frames stay balanced.
+        let ref = sqrt(screenW * screenH)
         let bezelSide: CGFloat
         let bezelTop: CGFloat
         let bezelBottom: CGFloat
@@ -182,89 +185,89 @@ enum ScreenshotBeautifierRenderer {
 
         switch model {
         case .macBookPro:
-            bezelSide = screenW * 0.015
-            bezelTop = screenW * 0.016
-            bezelBottom = screenW * 0.026
-            shellRim = max(2, screenW * 0.0055)
-            lidCornerRadius = max(6, screenW * 0.026)
-            screenCornerRadius = max(3, screenW * 0.010)
+            bezelSide = ref * 0.021
+            bezelTop = ref * 0.021
+            bezelBottom = ref * 0.042
+            shellRim = max(1.5, ref * 0.007)
+            lidCornerRadius = max(5, ref * 0.034)
+            screenCornerRadius = max(2, ref * 0.013)
             chinHeight = 0
-            baseOverhang = screenW * 0.048
-            baseHeight = max(8, screenW * 0.036)
+            baseOverhang = min(screenW * 0.056, ref * 0.068)
+            baseHeight = max(6, ref * 0.048)
             standWidth = 0
             standHeight = 0
             footWidth = 0
             footHeight = 0
         case .macBookProDynamicIsland:
-            bezelSide = screenW * 0.013
-            bezelTop = screenW * 0.014
-            bezelBottom = screenW * 0.022
-            shellRim = max(2, screenW * 0.0055)
-            lidCornerRadius = max(6, screenW * 0.028)
-            screenCornerRadius = max(3, screenW * 0.012)
+            bezelSide = ref * 0.017
+            bezelTop = ref * 0.018
+            bezelBottom = ref * 0.036
+            shellRim = max(1.5, ref * 0.0068)
+            lidCornerRadius = max(5, ref * 0.035)
+            screenCornerRadius = max(2.5, ref * 0.016)
             chinHeight = 0
-            baseOverhang = screenW * 0.048
-            baseHeight = max(8, screenW * 0.036)
+            baseOverhang = min(screenW * 0.056, ref * 0.068)
+            baseHeight = max(6, ref * 0.046)
             standWidth = 0
             standHeight = 0
             footWidth = 0
             footHeight = 0
         case .macBookAir:
-            bezelSide = screenW * 0.015
-            bezelTop = screenW * 0.016
-            bezelBottom = screenW * 0.022
-            shellRim = max(1.5, screenW * 0.0045)
-            lidCornerRadius = max(6, screenW * 0.028)
-            screenCornerRadius = max(3, screenW * 0.010)
+            bezelSide = ref * 0.022
+            bezelTop = ref * 0.022
+            bezelBottom = ref * 0.038
+            shellRim = max(1.2, ref * 0.0055)
+            lidCornerRadius = max(5, ref * 0.036)
+            screenCornerRadius = max(2, ref * 0.013)
             chinHeight = 0
-            baseOverhang = screenW * 0.040
-            baseHeight = max(6, screenW * 0.023)
+            baseOverhang = min(screenW * 0.048, ref * 0.058)
+            baseHeight = max(5, ref * 0.033)
             standWidth = 0
             standHeight = 0
             footWidth = 0
             footHeight = 0
         case .macBookNeo:
-            bezelSide = screenW * 0.026
-            bezelTop = screenW * 0.028
-            bezelBottom = screenW * 0.030
-            shellRim = max(2, screenW * 0.005)
-            lidCornerRadius = max(8, screenW * 0.034)
-            screenCornerRadius = max(4, screenW * 0.014)
+            bezelSide = ref * 0.035
+            bezelTop = ref * 0.038
+            bezelBottom = ref * 0.044
+            shellRim = max(1.5, ref * 0.0065)
+            lidCornerRadius = max(7, ref * 0.044)
+            screenCornerRadius = max(3, ref * 0.018)
             chinHeight = 0
-            baseOverhang = screenW * 0.042
-            baseHeight = max(7, screenW * 0.030)
+            baseOverhang = min(screenW * 0.050, ref * 0.060)
+            baseHeight = max(6, ref * 0.038)
             standWidth = 0
             standHeight = 0
             footWidth = 0
             footHeight = 0
         case .iMac:
-            bezelSide = screenW * 0.025
-            bezelTop = screenW * 0.028
-            bezelBottom = screenW * 0.022
-            shellRim = max(1.5, screenW * 0.004)
-            lidCornerRadius = max(8, screenW * 0.024)
-            screenCornerRadius = max(2, screenW * 0.004)
-            chinHeight = screenW * 0.095
+            bezelSide = ref * 0.032
+            bezelTop = ref * 0.035
+            bezelBottom = ref * 0.026
+            shellRim = max(1.5, ref * 0.0055)
+            lidCornerRadius = max(6, ref * 0.032)
+            screenCornerRadius = max(2, ref * 0.006)
+            chinHeight = min(screenH * 0.15, ref * 0.115)
             baseOverhang = 0
             baseHeight = 0
-            standWidth = screenW * 0.165
-            standHeight = screenW * 0.125
-            footWidth = screenW * 0.265
-            footHeight = max(4, screenW * 0.015)
+            standWidth = min(screenW * 0.20, ref * 0.21)
+            standHeight = min(screenH * 0.20, ref * 0.155)
+            footWidth = min(screenW * 0.34, ref * 0.34)
+            footHeight = max(4, ref * 0.018)
         case .studioDisplay:
-            bezelSide = screenW * 0.022
-            bezelTop = screenW * 0.022
-            bezelBottom = screenW * 0.022
-            shellRim = max(2, screenW * 0.006)
-            lidCornerRadius = max(6, screenW * 0.018)
-            screenCornerRadius = max(1, screenW * 0.003)
+            bezelSide = ref * 0.028
+            bezelTop = ref * 0.028
+            bezelBottom = ref * 0.028
+            shellRim = max(1.5, ref * 0.0075)
+            lidCornerRadius = max(5, ref * 0.024)
+            screenCornerRadius = max(1, ref * 0.004)
             chinHeight = 0
             baseOverhang = 0
             baseHeight = 0
-            standWidth = screenW * 0.160
-            standHeight = screenW * 0.135
-            footWidth = screenW * 0.270
-            footHeight = max(5, screenW * 0.017)
+            standWidth = min(screenW * 0.20, ref * 0.21)
+            standHeight = min(screenH * 0.21, ref * 0.165)
+            footWidth = min(screenW * 0.35, ref * 0.35)
+            footHeight = max(4.5, ref * 0.020)
         }
 
         let bezelWidth = screenW + bezelSide * 2
@@ -319,8 +322,8 @@ enum ScreenshotBeautifierRenderer {
         let cameraDotRadius: CGFloat
         switch model {
         case .macBookPro:
-            let notchWidth = screenW * 0.145
-            let notchHeight = min(screenH * 0.048, max(8, screenW * 0.022))
+            let notchWidth = min(screenW * 0.145, ref * 0.165)
+            let notchHeight = min(screenH * 0.042, max(6, ref * 0.032))
             notchRect = CGRect(
                 x: screenViewportRect.midX - notchWidth / 2,
                 y: screenViewportRect.maxY - notchHeight,
@@ -329,10 +332,10 @@ enum ScreenshotBeautifierRenderer {
             )
             dynamicIslandRect = nil
             cameraDotCenter = CGPoint(x: screenViewportRect.midX, y: screenViewportRect.maxY - notchHeight * 0.48)
-            cameraDotRadius = max(1.6, min(notchHeight * 0.24, screenW * 0.0042))
+            cameraDotRadius = max(1.5, min(notchHeight * 0.24, ref * 0.0054))
         case .macBookAir:
-            let notchWidth = screenW * 0.140
-            let notchHeight = min(screenH * 0.046, max(7.5, screenW * 0.021))
+            let notchWidth = min(screenW * 0.140, ref * 0.160)
+            let notchHeight = min(screenH * 0.040, max(5.5, ref * 0.030))
             notchRect = CGRect(
                 x: screenViewportRect.midX - notchWidth / 2,
                 y: screenViewportRect.maxY - notchHeight,
@@ -341,11 +344,12 @@ enum ScreenshotBeautifierRenderer {
             )
             dynamicIslandRect = nil
             cameraDotCenter = CGPoint(x: screenViewportRect.midX, y: screenViewportRect.maxY - notchHeight * 0.48)
-            cameraDotRadius = max(1.5, min(notchHeight * 0.23, screenW * 0.0040))
+            cameraDotRadius = max(1.4, min(notchHeight * 0.23, ref * 0.0052))
         case .macBookProDynamicIsland:
-            let islandWidth = screenW * 0.115
-            let islandHeight = min(screenH * 0.036, max(7, screenW * 0.018))
-            let topInset = max(3, screenW * 0.008)
+            // Compact hole-punch Dynamic Island sized for the single FaceTime camera in the menu bar.
+            let islandHeight = min(screenH * 0.030, max(5.5, ref * 0.023))
+            let islandWidth = min(screenW * 0.066, max(islandHeight * 2.25, min(islandHeight * 2.65, ref * 0.058)))
+            let topInset = max(2, islandHeight * 0.24)
             let pillRect = CGRect(
                 x: screenViewportRect.midX - islandWidth / 2,
                 y: screenViewportRect.maxY - topInset - islandHeight,
@@ -355,12 +359,12 @@ enum ScreenshotBeautifierRenderer {
             notchRect = nil
             dynamicIslandRect = pillRect
             cameraDotCenter = CGPoint(x: pillRect.midX, y: pillRect.midY)
-            cameraDotRadius = max(1.5, min(islandHeight * 0.26, screenW * 0.0040))
+            cameraDotRadius = max(1.4, min(islandHeight * 0.26, ref * 0.0052))
         case .macBookNeo, .iMac, .studioDisplay:
             notchRect = nil
             dynamicIslandRect = nil
             cameraDotCenter = CGPoint(x: bezelRect.midX, y: screenViewportRect.maxY + bezelTop * 0.5)
-            cameraDotRadius = max(1.4, min(bezelTop * 0.24, screenW * 0.0038))
+            cameraDotRadius = max(1.3, min(bezelTop * 0.24, ref * 0.0048))
         }
 
         let baseRect: CGRect?
@@ -508,13 +512,15 @@ enum ScreenshotBeautifierRenderer {
         else { return nil }
         let sanitized = style.sanitized()
         let viewportRatio = layout.screenViewportRect.width / layout.screenViewportRect.height
+        let screenLongEdge = max(layout.screenViewportRect.width, layout.screenViewportRect.height)
         let key = PreviewCacheKey(
             layer: layer,
             deviceModel: sanitized.deviceModel,
             finish: sanitized.finish,
             pixelWidth: pixelSize.width,
             pixelHeight: pixelSize.height,
-            quantizedViewportRatio: Int((viewportRatio * 1_000).rounded())
+            quantizedViewportRatio: Int((viewportRatio * 1_000).rounded()),
+            quantizedScreenLongEdge: Int(screenLongEdge.rounded())
         )
         if let cached = previewCache.image(for: key) {
             return cached
@@ -546,6 +552,8 @@ enum ScreenshotBeautifierRenderer {
         )
         // Translate deviceBounds to origin so cached chassis pixels stay invariant to padding and backdrop.
         context.translateBy(x: -layout.deviceBounds.minX, y: -layout.deviceBounds.minY)
+        context.setAllowsAntialiasing(true)
+        context.setShouldAntialias(true)
         context.interpolationQuality = .high
         renderChassis(layout: layout, style: style.sanitized(), context: context)
         return context.makeImage()
@@ -565,6 +573,8 @@ enum ScreenshotBeautifierRenderer {
             y: CGFloat(pixelSize.height) / layout.deviceBounds.height
         )
         context.translateBy(x: -layout.deviceBounds.minX, y: -layout.deviceBounds.minY)
+        context.setAllowsAntialiasing(true)
+        context.setShouldAntialias(true)
         context.interpolationQuality = .high
         renderScreenForegroundOverlay(layout: layout, style: style.sanitized(), context: context)
         return context.makeImage()
@@ -1130,7 +1140,7 @@ enum ScreenshotBeautifierRenderer {
         )
         context.saveGState()
         context.addPath(path)
-        context.setFillColor(sRGBColor(red: 0.025, green: 0.028, blue: 0.036, alpha: 1))
+        context.setFillColor(sRGBColor(red: 0.015, green: 0.016, blue: 0.020, alpha: 1))
         context.fillPath()
 
         let rimWidth = max(0.5, rect.height * 0.06)
@@ -1142,7 +1152,7 @@ enum ScreenshotBeautifierRenderer {
             transform: nil
         )
         context.addPath(rimPath)
-        context.setStrokeColor(sRGBColor(red: 1, green: 1, blue: 1, alpha: 0.16))
+        context.setStrokeColor(sRGBColor(red: 1, green: 1, blue: 1, alpha: 0.10))
         context.setLineWidth(rimWidth)
         context.strokePath()
         context.restoreGState()

@@ -57,9 +57,10 @@ struct ScreenshotBeautifierTests {
             || device == .macBookAir
             || device == .macBookNeo
         let sizes: [(name: String, size: CGSize, expectsEdgeToEdge: Bool)] = [
-            ("16:10", CGSize(width: 1_600, height: 1_000), isMacBook),
-            ("16:9", CGSize(width: 1_600, height: 900), !isMacBook),
-            ("1:1", CGSize(width: 600, height: 600), false),
+            ("16:10", CGSize(width: 1_600, height: 1_000), true),
+            ("16:9", CGSize(width: 1_600, height: 900), true),
+            ("1:1", CGSize(width: 600, height: 600), true),
+            ("230x238", CGSize(width: 230, height: 238), true),
             ("ultraWide", CGSize(width: 2_400, height: 600), false),
             ("ultraTall", CGSize(width: 500, height: 1_600), false),
         ]
@@ -83,10 +84,10 @@ struct ScreenshotBeautifierTests {
             #expect(viewportRatio >= device.screenAspectRange.lowerBound - 0.001)
             #expect(viewportRatio <= device.screenAspectRange.upperBound + 0.001)
 
-            if isMacBook {
+            if isMacBook, sample.name == "16:10" {
                 let deviceRatio = layout.deviceBounds.width / layout.deviceBounds.height
                 #expect(
-                    deviceRatio >= 1.48 && deviceRatio <= 1.65,
+                    deviceRatio >= 1.42 && deviceRatio <= 1.65,
                     "Expected compact MacBook proportions for \(device.rawValue) \(sample.name), got \(deviceRatio)"
                 )
             }
@@ -118,9 +119,20 @@ struct ScreenshotBeautifierTests {
             case .macBookProDynamicIsland:
                 let pill = try #require(layout.dynamicIslandRect)
                 let base = try #require(layout.baseRect)
+                let proLayout = try #require(ScreenshotBeautifierRenderer.layout(
+                    imageSize: sample.size,
+                    pixelWidth: Int(sample.size.width),
+                    pixelHeight: Int(sample.size.height),
+                    style: ScreenshotBeautifierStyle(isEnabled: true, deviceModel: .macBookPro, padding: 48)
+                ))
+                let proNotch = try #require(proLayout.notchRect)
+                let pillRatio = pill.width / pill.height
                 #expect(layout.notchRect == nil)
                 #expect(rectContains(layout.screenViewportRect, pill))
-                #expect(pill.maxY < layout.screenViewportRect.maxY - 2, "Dynamic Island pill must float below top edge")
+                #expect(pill.maxY < layout.screenViewportRect.maxY - 1.5, "Dynamic Island pill must float below top edge")
+                #expect(pillRatio >= 2.2 && pillRatio <= 2.8, "Expected compact pill ratio for \(sample.name), got \(pillRatio)")
+                #expect(pill.width < layout.screenViewportRect.width * 0.075, "Dynamic Island too wide for \(sample.name): \(pill.width)")
+                #expect(pill.width < proNotch.width * 0.55, "Dynamic Island should stay much narrower than classic notch")
                 #expect(abs(pill.midX - layout.screenViewportRect.midX) < 0.001)
                 #expect(rectContains(layout.deviceBounds, base))
                 #expect(layout.chinRect == nil && layout.standRect == nil && layout.footRect == nil)
@@ -181,7 +193,7 @@ struct ScreenshotBeautifierTests {
         let neoBottom = neo.screenViewportRect.minY - neo.bezelRect.minY
         #expect(neoSide > airSide + 10)
         #expect(neoTop > airTop + 10)
-        #expect(neoBottom > airBottom + 8)
+        #expect(neoBottom > airBottom + 6)
         #expect(air.notchRect != nil && neo.notchRect == nil && neo.dynamicIslandRect == nil)
     }
 
@@ -492,12 +504,12 @@ struct ScreenshotBeautifierTests {
                 style: style
             ))
             let brightBitmap = NSBitmapImageRep(cgImage: brightOutput.image)
-            let islandWingX = Int((island.minX + island.width * 0.20).rounded())
+            let islandWingX = Int((island.minX + island.width * 0.22).rounded())
             let islandY = Int((layout.canvasSize.height - island.midY).rounded())
             let pillPixel = try rgb(brightBitmap, x: islandWingX, y: islandY)
             #expect(pillPixel.a > 0.95 && pillPixel.r < 0.2 && pillPixel.g < 0.2 && pillPixel.b < 0.25, "Expected dark Dynamic Island pill")
 
-            let abovePillY = Int((layout.canvasSize.height - (island.maxY + 2)).rounded())
+            let abovePillY = Int((layout.canvasSize.height - (island.maxY + 1.5)).rounded())
             let abovePill = try rgb(brightBitmap, x: islandWingX, y: abovePillY)
             #expect(abovePill.r > 0.85 && abovePill.g > 0.85 && abovePill.b > 0.85, "Expected bright screenshot pixels above floating Dynamic Island")
         }
@@ -1005,13 +1017,30 @@ struct ScreenshotBeautifierTests {
         let notchPixel = try rgb(overlayBitmap, x: notchX, y: notchY)
         #expect(notchPixel.a > 0.95 && notchPixel.r < 0.25)
 
-        // Bucketed device preview cache hits across padding changes and stays bounded to 16 entries.
+        // Resting preview renders at exact 1:1 native physical pixels; drag preview buckets at >= 1024px.
+        let exactNativeRect = CGRect(x: 0, y: 0, width: 317, height: 211)
+        let restingSize = ScreenshotBeautifierCanvasMath.previewDevicePixelSize(
+            deviceRect: exactNativeRect,
+            backingScale: 2,
+            isAdjusting: false
+        )
+        #expect(restingSize.width == 634 && restingSize.height == 422)
+
+        let adjustingSize = ScreenshotBeautifierCanvasMath.previewDevicePixelSize(
+            deviceRect: exactNativeRect,
+            backingScale: 2,
+            isAdjusting: true
+        )
+        #expect(max(adjustingSize.width, adjustingSize.height) == 1_024)
+
+        // Bucketed device preview cache hits across padding changes, distinguishes screen size, and caps at 16 entries.
         ScreenshotBeautifierRenderer.clearPreviewCache()
         let pixelSize = ScreenshotBeautifierCanvasMath.previewDevicePixelSize(
             deviceRect: preview.deviceRect,
-            backingScale: 2
+            backingScale: 2,
+            isAdjusting: true
         )
-        #expect(max(pixelSize.width, pixelSize.height) <= Int(ScreenshotBeautifierCanvasMath.maxPreviewPixelDimension))
+        #expect(max(pixelSize.width, pixelSize.height) <= Int(ScreenshotBeautifierCanvasMath.adjustingMaxPreviewPixelDimension))
         let cachedFirst = try #require(ScreenshotBeautifierRenderer.cachedPreviewLayerImage(
             layer: .chassis,
             layout: preview.layout,
@@ -1026,6 +1055,21 @@ struct ScreenshotBeautifierTests {
         ))
         #expect(cachedFirst === cachedSecond)
         #expect(ScreenshotBeautifierRenderer.previewCacheCount == 1)
+
+        let largerSameRatioLayout = try #require(ScreenshotBeautifierRenderer.layout(
+            imageSize: CGSize(width: 1_280, height: 800),
+            pixelWidth: 1_280,
+            pixelHeight: 800,
+            style: style
+        ))
+        let cachedLarger = try #require(ScreenshotBeautifierRenderer.cachedPreviewLayerImage(
+            layer: .chassis,
+            layout: largerSameRatioLayout,
+            style: style,
+            pixelSize: pixelSize
+        ))
+        #expect(cachedLarger !== cachedFirst)
+        #expect(ScreenshotBeautifierRenderer.previewCacheCount == 2)
 
         for index in 0..<20 {
             _ = ScreenshotBeautifierRenderer.cachedPreviewLayerImage(
@@ -1072,10 +1116,17 @@ struct ScreenshotBeautifierTests {
             padding: 96
         )
         model.beginBeautifierAdjustment()
+        #expect(model.isAdjustingBeautifier)
         model.setBeautifierStyle(customized)
         model.resetBeautifier()
+        #expect(!model.isAdjustingBeautifier)
         #expect(model.beautifierStyle == ScreenshotBeautifierStyle(isEnabled: true))
         #expect(model.beautifierStyle.isEnabled)
+
+        model.beginBeautifierAdjustment()
+        #expect(model.isAdjustingBeautifier)
+        model.endBeautifierAdjustment()
+        #expect(!model.isAdjustingBeautifier)
 
         model.undo()
         #expect(model.beautifierStyle == customized)
@@ -1101,31 +1152,48 @@ struct ScreenshotBeautifierTests {
             size: CGSize(width: 320, height: 200)
         )
         let model = ScreenshotEditorModel(image: source)
-        model.setBeautifierStyle(ScreenshotBeautifierStyle(isEnabled: true, deviceModel: .iMac, finish: .blue))
+        let backdrops: [ScreenshotBeautifierBackdrop] = [
+            .solid(ScreenshotRGB(red: 0.23, green: 0.43, blue: 0.94)),
+            .gradient(.aurora),
+        ]
 
-        for (language, visualStyle) in [
-            (AppLanguage.simplifiedChinese, IslandVisualStyle.frosted),
-            (AppLanguage.english, IslandVisualStyle.transparent),
-            (AppLanguage.german, IslandVisualStyle.frosted),
-            (AppLanguage.russian, IslandVisualStyle.frosted),
-            (AppLanguage.arabic, IslandVisualStyle.transparent),
-        ] {
-            let rootView = ScreenshotBeautifierPopoverView(model: model)
-                .environment(\.islandVisualStyle, visualStyle)
-                .environment(\.locale, language.locale)
-                .environment(\.layoutDirection, language == .arabic ? .rightToLeft : .leftToRight)
-            let host = NSHostingView(rootView: rootView)
-            host.layoutSubtreeIfNeeded()
-            let fitting = host.fittingSize
-            #expect(fitting.width > 0 && fitting.height > 0, "Zero fitting size for \(language.rawValue)")
-            #expect(
-                fitting.width <= 324.5,
-                "Popover width overflowed 324pt for \(language.rawValue): \(fitting.width)"
-            )
-            host.frame = CGRect(origin: .zero, size: CGSize(width: 324, height: fitting.height))
-            host.layoutSubtreeIfNeeded()
-            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        for backdrop in backdrops {
+            model.setBeautifierStyle(ScreenshotBeautifierStyle(
+                isEnabled: true,
+                deviceModel: .iMac,
+                finish: .blue,
+                backdrop: backdrop
+            ))
+            for (language, visualStyle) in [
+                (AppLanguage.simplifiedChinese, IslandVisualStyle.frosted),
+                (AppLanguage.english, IslandVisualStyle.transparent),
+                (AppLanguage.german, IslandVisualStyle.frosted),
+                (AppLanguage.russian, IslandVisualStyle.frosted),
+                (AppLanguage.arabic, IslandVisualStyle.transparent),
+            ] {
+                let rootView = ScreenshotBeautifierPopoverView(model: model)
+                    .environment(\.islandVisualStyle, visualStyle)
+                    .environment(\.locale, language.locale)
+                    .environment(\.layoutDirection, language == .arabic ? .rightToLeft : .leftToRight)
+                let host = NSHostingView(rootView: rootView)
+                host.layoutSubtreeIfNeeded()
+                let fitting = host.fittingSize
+                #expect(fitting.width > 0 && fitting.height > 0, "Zero fitting size for \(language.rawValue)")
+                #expect(
+                    fitting.width <= 324.5,
+                    "Popover width overflowed 324pt for \(language.rawValue): \(fitting.width)"
+                )
+                host.frame = CGRect(origin: .zero, size: CGSize(width: 324, height: fitting.height))
+                host.layoutSubtreeIfNeeded()
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+                #expect(!containsNSColorWell(in: host), "Unexpected NSColorWell oval preview in beautifier popover")
+            }
         }
+    }
+
+    private func containsNSColorWell(in view: NSView) -> Bool {
+        if view is NSColorWell { return true }
+        return view.subviews.contains(where: containsNSColorWell(in:))
     }
 
     @Test

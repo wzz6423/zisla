@@ -1155,6 +1155,7 @@ final class ScreenshotEditorModel: ObservableObject {
     @Published var highlighterShowsMarkers = true
     @Published private(set) var cornerRadius: CGFloat = 0
     @Published private(set) var beautifierStyle: ScreenshotBeautifierStyle = .default
+    @Published private(set) var isAdjustingBeautifier = false
     @Published var arrowStyle: ScreenshotArrowStyle = .tapered
     @Published var fontSize: CGFloat = ScreenshotTextRendering.defaultFontSize
     @Published var obscureShape: ScreenshotObscureShape = .rectangle
@@ -1366,6 +1367,7 @@ final class ScreenshotEditorModel: ObservableObject {
         beautifierDebouncedEndTask?.cancel()
         beautifierDebouncedEndTask = nil
         beautifierAdjustmentHasUndoPoint = false
+        isAdjustingBeautifier = true
     }
 
     func setBeautifierStyle(_ style: ScreenshotBeautifierStyle) {
@@ -1406,6 +1408,7 @@ final class ScreenshotEditorModel: ObservableObject {
         beautifierDebouncedEndTask?.cancel()
         beautifierDebouncedEndTask = nil
         beautifierAdjustmentHasUndoPoint = nil
+        isAdjustingBeautifier = false
     }
 
     func activateBeautifier() {
@@ -4421,7 +4424,8 @@ struct ScreenshotEditorView: View {
                             layout: beautifierPreview.layout,
                             style: model.beautifierStyle,
                             deviceRect: beautifierPreview.deviceRect,
-                            backingScale: displayScale
+                            backingScale: displayScale,
+                            isAdjusting: model.isAdjustingBeautifier
                         )
                         .equatable()
                         .transition(beautifierVisibilityTransition)
@@ -4511,7 +4515,8 @@ struct ScreenshotEditorView: View {
                             layout: beautifierPreview.layout,
                             style: model.beautifierStyle,
                             deviceRect: beautifierPreview.deviceRect,
-                            backingScale: displayScale
+                            backingScale: displayScale,
+                            isAdjusting: model.isAdjustingBeautifier
                         )
                         .equatable()
                         .transition(beautifierVisibilityTransition)

@@ -4,8 +4,10 @@ import ZislaCore
 import ZislaKit
 
 enum ScreenshotBeautifierCanvasMath {
-    static let maxPreviewPixelDimension: CGFloat = 2_400
-    // Bucket device layer bitmaps so continuous padding drags reuse cached renders.
+    static let maxPreviewPixelDimension: CGFloat = 4_096
+    static let adjustingMaxPreviewPixelDimension: CGFloat = 3_072
+    static let adjustingMinPreviewPixelDimension: CGFloat = 1_024
+    // Bucket device layer bitmaps during continuous drags so padding slides reuse cached renders.
     static let previewPixelBucket: CGFloat = 512
 
     struct PreviewFrame {
@@ -20,25 +22,36 @@ enum ScreenshotBeautifierCanvasMath {
 
     static func previewDevicePixelSize(
         deviceRect: CGRect,
-        backingScale: CGFloat = 2
+        backingScale: CGFloat = 2,
+        isAdjusting: Bool = false
     ) -> (width: Int, height: Int) {
         let scale = max(1, backingScale)
         let rawWidth = max(1, deviceRect.width * scale)
         let rawHeight = max(1, deviceRect.height * scale)
         let rawLong = max(rawWidth, rawHeight)
-        let bucketedLong = min(
-            maxPreviewPixelDimension,
-            max(previewPixelBucket, (rawLong / previewPixelBucket).rounded(.up) * previewPixelBucket)
-        )
+        if !isAdjusting, rawLong <= maxPreviewPixelDimension {
+            return (
+                max(1, Int(rawWidth.rounded())),
+                max(1, Int(rawHeight.rounded()))
+            )
+        }
+        let targetLong: CGFloat = if isAdjusting {
+            min(
+                adjustingMaxPreviewPixelDimension,
+                max(adjustingMinPreviewPixelDimension, (rawLong / previewPixelBucket).rounded(.up) * previewPixelBucket)
+            )
+        } else {
+            min(maxPreviewPixelDimension, rawLong)
+        }
         let ratio = rawWidth / rawHeight
         let width: CGFloat
         let height: CGFloat
         if ratio >= 1 {
-            width = bucketedLong
-            height = max(1, bucketedLong / ratio)
+            width = targetLong
+            height = max(1, targetLong / ratio)
         } else {
-            height = bucketedLong
-            width = max(1, bucketedLong * ratio)
+            height = targetLong
+            width = max(1, targetLong * ratio)
         }
         return (
             max(1, Int(width.rounded())),
@@ -142,11 +155,14 @@ struct ScreenshotBeautifierDeviceLayerView: View, Equatable {
     let style: ScreenshotBeautifierStyle
     let deviceRect: CGRect
     let backingScale: CGFloat
+    let isAdjusting: Bool
 
     var body: some View {
+        let effectiveScale = max(1, backingScale)
         let pixelSize = ScreenshotBeautifierCanvasMath.previewDevicePixelSize(
             deviceRect: deviceRect,
-            backingScale: backingScale
+            backingScale: effectiveScale,
+            isAdjusting: isAdjusting
         )
         let cgImage = ScreenshotBeautifierRenderer.cachedPreviewLayerImage(
             layer: layer,
@@ -157,7 +173,7 @@ struct ScreenshotBeautifierDeviceLayerView: View, Equatable {
 
         Group {
             if let cgImage {
-                Image(decorative: cgImage, scale: 1)
+                Image(decorative: cgImage, scale: effectiveScale)
                     .resizable()
                     .interpolation(.high)
             } else {
@@ -201,6 +217,7 @@ struct ScreenshotBeautifierPopoverView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @State private var isSolidPalettePresented = false
 
     private static let solidPresets: [ScreenshotRGB] = [
         ScreenshotRGB(red: 0.96, green: 0.96, blue: 0.97),
@@ -287,40 +304,61 @@ struct ScreenshotBeautifierPopoverView: View {
                 switch style.backdrop {
                 case .transparent:
                     EmptyView()
-                case .solid:
-                    HStack(spacing: 8) {
+                case .solid(let activeRGB):
+                    let customSelected = !Self.solidPresets.contains(activeRGB)
+                    let activeRGBA = ScreenshotRGBA(red: activeRGB.red, green: activeRGB.green, blue: activeRGB.blue)
+                    HStack(spacing: 10) {
                         ForEach(Self.solidPresets.indices, id: \.self) { index in
                             let rgb = Self.solidPresets[index]
-                            solidSwatch(rgb, isSelected: style.backdrop == .solid(rgb))
+                            solidSwatch(rgb, isSelected: activeRGB == rgb)
                         }
-                        ColorPicker(
-                            AppLocalization.text("纯色"),
-                            selection: Binding(
-                                get: {
-                                    if case .solid(let rgb) = model.beautifierStyle.backdrop {
-                                        return Color(red: rgb.red, green: rgb.green, blue: rgb.blue)
+                        Button { isSolidPalettePresented.toggle() } label: {
+                            Image(systemName: "paintpalette.fill")
+                                .symbolRenderingMode(.multicolor)
+                                .font(.system(size: 14))
+                                .frame(width: 24, height: 24)
+                                .background(customSelected ? Color.accentColor.opacity(0.18) : .clear, in: Circle())
+                                .overlay(Circle().stroke(customSelected ? Color.accentColor : .clear, lineWidth: 1.25))
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(AppLocalization.text("色板"))
+                        .accessibilityLabel(AppLocalization.text("色板"))
+                        .popover(isPresented: $isSolidPalettePresented) {
+                            LazyVGrid(columns: Array(repeating: GridItem(.fixed(20), spacing: 2), count: 12), spacing: 2) {
+                                ForEach(Array(ScreenshotEditorView.paletteColors.enumerated()), id: \.offset) { _, color in
+                                    Button {
+                                        var next = model.beautifierStyle
+                                        next.isEnabled = true
+                                        next.backdrop = .solid(ScreenshotRGB(
+                                            red: Double(color.red),
+                                            green: Double(color.green),
+                                            blue: Double(color.blue)
+                                        ).clamped())
+                                        updateStyle(next)
+                                        isSolidPalettePresented = false
+                                    } label: {
+                                        RoundedRectangle(cornerRadius: 3)
+                                            .fill(color.swiftUIColor)
+                                            .frame(width: 20, height: 20)
+                                            .overlay {
+                                                if color == activeRGBA {
+                                                    Image(systemName: "checkmark")
+                                                        .font(.system(size: 10, weight: .bold))
+                                                        .foregroundStyle(ScreenshotRGBA.contrastingTextColor(for: color).swiftUIColor)
+                                                }
+                                            }
                                     }
-                                    return Color(red: 0.23, green: 0.43, blue: 0.94)
-                                },
-                                set: { color in
-                                    guard let sRGB = NSColor(color).usingColorSpace(.sRGB) else { return }
-                                    var next = model.beautifierStyle
-                                    next.isEnabled = true
-                                    next.backdrop = .solid(ScreenshotRGB(
-                                        red: Double(sRGB.redComponent),
-                                        green: Double(sRGB.greenComponent),
-                                        blue: Double(sRGB.blueComponent)
-                                    ))
-                                    model.setBeautifierStyleDebounced(next)
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(color.hex)
+                                    .help(color.hex)
                                 }
-                            ),
-                            supportsOpacity: false
-                        )
-                        .labelsHidden()
-                        .accessibilityLabel(AppLocalization.text("纯色"))
+                            }
+                            .padding(10)
+                        }
                     }
                 case .gradient:
-                    HStack(spacing: 8) {
+                    HStack(spacing: 10) {
                         ForEach(ScreenshotBeautifierGradientPreset.allCases) { preset in
                             gradientSwatch(preset, isSelected: style.backdrop == .gradient(preset))
                         }
@@ -429,7 +467,7 @@ struct ScreenshotBeautifierPopoverView: View {
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 ))
-                .frame(width: 26, height: 26)
+                .frame(width: 24, height: 24)
                 .overlay {
                     Circle().strokeBorder(
                         isSelected ? Color.accentColor : Color.primary.opacity(0.22),
@@ -457,7 +495,7 @@ struct ScreenshotBeautifierPopoverView: View {
             next.backdrop = .gradient(preset)
             updateStyle(next)
         } label: {
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            Circle()
                 .fill(LinearGradient(
                     stops: preset.stops.map {
                         Gradient.Stop(
@@ -468,15 +506,15 @@ struct ScreenshotBeautifierPopoverView: View {
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 ))
-                .frame(width: 34, height: 24)
+                .frame(width: 24, height: 24)
                 .overlay {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    Circle()
                         .strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(0.18), lineWidth: isSelected ? 2 : 0.75)
                 }
                 .overlay {
                     if isSelected {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 9, weight: .bold))
+                            .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(preset == .porcelain ? Color.black : Color.white)
                     }
                 }
@@ -488,7 +526,8 @@ struct ScreenshotBeautifierPopoverView: View {
     }
 
     private func solidSwatch(_ rgb: ScreenshotRGB, isSelected: Bool) -> some View {
-        Button {
+        let swatchRGBA = ScreenshotRGBA(red: rgb.red, green: rgb.green, blue: rgb.blue)
+        return Button {
             var next = model.beautifierStyle
             next.isEnabled = true
             next.backdrop = .solid(rgb)
@@ -496,12 +535,19 @@ struct ScreenshotBeautifierPopoverView: View {
         } label: {
             Circle()
                 .fill(Color(red: rgb.red, green: rgb.green, blue: rgb.blue))
-                .frame(width: 22, height: 22)
+                .frame(width: 24, height: 24)
                 .overlay {
                     Circle().strokeBorder(
                         isSelected ? Color.accentColor : Color.primary.opacity(0.22),
                         lineWidth: isSelected ? 2 : 0.75
                     )
+                }
+                .overlay {
+                    if isSelected {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(ScreenshotRGBA.contrastingTextColor(for: swatchRGBA).swiftUIColor)
+                    }
                 }
         }
         .buttonStyle(.plain)
