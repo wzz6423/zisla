@@ -359,6 +359,30 @@ struct ShelfDropPresetTests {
     }
 
     @Test
+    func collidingMaxLengthDottedFilenameSavesWithinByteLimit() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let longName = "a." + String(repeating: "x", count: 253)
+        #expect(longName.utf8.count == 255)
+        let source = try fixture.file(longName, text: "payload")
+        let preset = try fixture.preset(.copy)
+
+        let first = try await fixture.runner.run(preset, inputs: [.file(source)], failures: [])
+        #expect(first.saved == 1 && first.failures.isEmpty)
+        let second = try await fixture.runner.run(preset, inputs: [.file(source)], failures: [])
+        #expect(second.saved == 1 && second.failures.isEmpty)
+
+        let contents = try fixture.contents()
+        #expect(contents.count == 2)
+        #expect(contents.contains(longName))
+        #expect(contents.contains { $0 != longName && $0.hasSuffix("-2") })
+        #expect(contents.allSatisfy { $0.utf8.count <= 255 })
+        for name in contents {
+            #expect(try fixture.read(name) == "payload")
+        }
+    }
+
+    @Test
     func destinationErrorsAreSafeAndRecursiveCopiesAreRejected() async throws {
         let fixture = try Fixture()
         defer { fixture.remove() }

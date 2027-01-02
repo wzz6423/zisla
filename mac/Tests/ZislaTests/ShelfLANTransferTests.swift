@@ -3,6 +3,7 @@ import Combine
 import Darwin
 import Foundation
 import Network
+import os
 import SwiftUI
 import Testing
 import Vision
@@ -264,6 +265,73 @@ struct ShelfLANTransferTests {
         var completions = finished.makeAsyncIterator()
         _ = await completions.next()
         #expect(transfer.state == .idle && !window.isVisible)
+    }
+
+    @Test @MainActor
+    func prepareFileDeferRemovesStagingDirectoryAfterEagerCleanupFails() async throws {
+        let root = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let settings = try Self.settings()
+        let folder = root.appendingPathComponent("folder", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let shelf = FileShelfStore(storageURL: root.appendingPathComponent("shelf.json"))
+        try #require(shelf.add([folder]) == 1)
+
+        let (entered, workStarted) = AsyncStream.makeStream(of: URL.self)
+        let (finished, workFinished) = AsyncStream.makeStream(of: Void.self)
+        let gateState = OSAllocatedUnfairLock<(released: Bool, continuation: CheckedContinuation<Void, Never>?)>(
+            initialState: (false, nil)
+        )
+        let release: @Sendable () -> Void = {
+            let continuation = gateState.withLock { state -> CheckedContinuation<Void, Never>? in
+                state.released = true
+                defer { state.continuation = nil }
+                return state.continuation
+            }
+            continuation?.resume()
+        }
+        let transfer = ShelfLANTransfer(
+            shelf: shelf,
+            settings: settings,
+            address: { Self.loopback },
+            temporaryDirectory: root,
+            archive: { _, output in
+                let directory = output.deletingLastPathComponent()
+                defer {
+                    try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
+                    workFinished.yield(())
+                }
+                try Data([7]).write(to: output)
+                try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
+                workStarted.yield(directory)
+                await withCheckedContinuation { continuation in
+                    let shouldResume = gateState.withLock { state -> Bool in
+                        if !state.released { state.continuation = continuation }
+                        return state.released
+                    }
+                    if shouldResume { continuation.resume() }
+                }
+            }
+        )
+        defer { release(); transfer.stop() }
+
+        transfer.start(shelf.items, language: .english)
+        var inputs = entered.makeAsyncIterator()
+        let directory = try #require(await inputs.next())
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path) }
+
+        transfer.stop()
+        #expect(FileManager.default.fileExists(atPath: directory.path))
+
+        release()
+        var completions = finished.makeAsyncIterator()
+        _ = await completions.next()
+
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while FileManager.default.fileExists(atPath: directory.path), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(!FileManager.default.fileExists(atPath: directory.path))
     }
 
     @Test(arguments: [false, true]) @MainActor

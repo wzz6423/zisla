@@ -61,7 +61,7 @@ final class CloudSharePlugin: NSObject, ObservableObject, NSWindowDelegate {
     private var settingsCancellable: AnyCancellable?
     private var uploadTask: Task<Void, Never>?
     private var uploadID: UUID?
-    private let activeStagingDirectoryLock = OSAllocatedUnfairLock<URL?>(initialState: nil)
+    private let activeStagingDirectoriesLock = OSAllocatedUnfairLock<[UUID: URL]>(initialState: [:])
     private var connectionTestTask: Task<Void, Never>?
     private var connectionTestGeneration = 0
     private var configPersistTask: Task<Void, Never>?
@@ -321,7 +321,7 @@ final class CloudSharePlugin: NSObject, ObservableObject, NSWindowDelegate {
         let s3Provider = self.s3Provider
         let tempDir = temporaryDirectory
         let archive = self.archive
-        let stagingLock = activeStagingDirectoryLock
+        let stagingLock = activeStagingDirectoriesLock
         let onProgress: @Sendable (Double) -> Void = { [weak self] progress in
             Task { @MainActor in
                 guard let self, self.uploadID == id else { return }
@@ -347,7 +347,7 @@ final class CloudSharePlugin: NSObject, ObservableObject, NSWindowDelegate {
                     temporaryDirectory: tempDir,
                     archive: archive,
                     onStagingDirectoryChange: { dir in
-                        stagingLock.withLock { $0 = dir }
+                        stagingLock.withLock { $0[id] = dir }
                     }
                 ) { preparedURL, displayName in
                     try Task.checkCancellation()
@@ -496,11 +496,12 @@ final class CloudSharePlugin: NSObject, ObservableObject, NSWindowDelegate {
         flushConfiguration()
         invalidateConnectionTest()
         closeWindowAndCancel()
-        if let stagingDirectory = activeStagingDirectoryLock.withLock({ dir -> URL? in
-            let current = dir
-            dir = nil
+        let stagingDirectories = activeStagingDirectoriesLock.withLock { directories -> [URL] in
+            let current = Array(directories.values)
+            directories.removeAll()
             return current
-        }) {
+        }
+        for stagingDirectory in stagingDirectories {
             try? FileManager.default.removeItem(at: stagingDirectory)
         }
         uploadState = .idle

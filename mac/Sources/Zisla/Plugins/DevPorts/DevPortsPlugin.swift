@@ -159,6 +159,7 @@ final class DevPortsPlugin: ObservableObject {
 
     @discardableResult
     func stopProcess(_ entry: DevPortEntry) async -> DevPortTerminationResult {
+        guard isEnabled else { return .rejected(.signalFailed) }
         let generation = lifecycleGeneration
         let guardService = terminationGuard
         let activeSleeper = sleeper

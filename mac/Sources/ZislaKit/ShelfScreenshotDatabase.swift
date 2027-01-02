@@ -271,7 +271,9 @@ final class ShelfScreenshotDatabase {
             try action()
             try execute("COMMIT", on: database)
         } catch {
-            try execute("ROLLBACK", on: database)
+            if sqlite3_get_autocommit(database) == 0 {
+                _ = sqlite3_exec(database, "ROLLBACK", nil, nil, nil)
+            }
             throw error
         }
     }
