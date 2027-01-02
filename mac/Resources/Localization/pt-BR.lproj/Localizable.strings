@@ -4604,7 +4604,7 @@
 "边距" = "Margem";
 "输出尺寸 %ld × %ld" = "Saída %ld × %ld";
 "套壳" = "Moldura";
-"开启 Mac 套壳" = "Ativar moldura Mac";
+"关闭套壳" = "Desativar moldura";
 "深空黑" = "Preto-espacial";
 "银色" = "Prateado";
 "午夜色" = "Meia-noite";

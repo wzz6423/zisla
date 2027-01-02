@@ -109,13 +109,13 @@ enum ScreenshotBeautifierRenderer {
         case .macBookPro:
             bezelSide = screenW * 0.015
             bezelTop = screenW * 0.016
-            bezelBottom = screenW * 0.030
+            bezelBottom = screenW * 0.026
             shellRim = max(2, screenW * 0.0055)
             lidCornerRadius = max(6, screenW * 0.026)
             screenCornerRadius = max(3, screenW * 0.010)
             chinHeight = 0
-            baseOverhang = screenW * 0.088
-            baseHeight = max(8, screenW * 0.034)
+            baseOverhang = screenW * 0.048
+            baseHeight = max(8, screenW * 0.036)
             standWidth = 0
             standHeight = 0
             footWidth = 0
@@ -123,12 +123,12 @@ enum ScreenshotBeautifierRenderer {
         case .macBookAir:
             bezelSide = screenW * 0.016
             bezelTop = screenW * 0.019
-            bezelBottom = screenW * 0.026
+            bezelBottom = screenW * 0.022
             shellRim = max(1.5, screenW * 0.0045)
             lidCornerRadius = max(6, screenW * 0.028)
             screenCornerRadius = max(3, screenW * 0.010)
             chinHeight = 0
-            baseOverhang = screenW * 0.072
+            baseOverhang = screenW * 0.040
             baseHeight = max(6, screenW * 0.024)
             standWidth = 0
             standHeight = 0
@@ -408,9 +408,6 @@ enum ScreenshotBeautifierRenderer {
         drawBackdrop(sanitized.backdrop, in: canvasBounds, context: context)
 
         let palette = sanitized.finish.palette
-        if sanitized.shadowIntensity > 0 {
-            drawDeviceShadows(layout: layout, padding: sanitized.padding, intensity: sanitized.shadowIntensity, context: context)
-        }
 
         switch sanitized.deviceModel {
         case .macBookPro, .macBookAir:
@@ -505,77 +502,6 @@ enum ScreenshotBeautifierRenderer {
                 options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
             )
             context.restoreGState()
-        }
-    }
-
-    private static func drawDeviceShadows(
-        layout: Layout,
-        padding: CGFloat,
-        intensity: Double,
-        context: CGContext
-    ) {
-        let strength = CGFloat(intensity)
-
-        // Ambient shadow stays strictly inside the outer margin so transparent exports keep alpha == 0 corners.
-        let ambientBlur = min(min(layout.deviceBounds.width, layout.deviceBounds.height) * 0.032, padding * 0.40)
-        let ambientOffsetY = -min(ambientBlur * 0.35, padding * 0.16)
-        let ambientColor = sRGBColor(red: 0, green: 0, blue: 0, alpha: Double(0.10 + 0.24 * strength))
-        // CGContext.setShadow interprets offset and blur in base/device space rather than CTM-scaled user space.
-        let shadowScale = context.ctm.d
-        context.saveGState()
-        context.setShadow(
-            offset: CGSize(width: 0, height: ambientOffsetY * shadowScale),
-            blur: ambientBlur * shadowScale,
-            color: ambientColor
-        )
-        context.setFillColor(sRGBColor(red: 0, green: 0, blue: 0, alpha: 1))
-        let lidPath = CGPath(
-            roundedRect: layout.lidRect,
-            cornerWidth: layout.lidCornerRadius,
-            cornerHeight: layout.lidCornerRadius,
-            transform: nil
-        )
-        context.addPath(lidPath)
-        if let baseRect = layout.baseRect {
-            let shadowBase = baseRect.insetBy(dx: baseRect.width * 0.01, dy: baseRect.height * 0.14)
-            let radius = min(shadowBase.height * 0.45, shadowBase.width * 0.03)
-            context.addPath(CGPath(roundedRect: shadowBase, cornerWidth: radius, cornerHeight: radius, transform: nil))
-        }
-        if let standRect = layout.standRect, let footRect = layout.footRect {
-            context.addPath(displayStandNeckPath(standRect: standRect, footRect: footRect, topEdgeY: layout.lidRect.minY))
-            context.addPath(displayStandFootPath(footRect: footRect))
-        }
-        context.fillPath()
-        context.restoreGState()
-
-        // Grounded contact shadow anchors the Mac chassis directly under the base deck or stand foot.
-        if let anchor = layout.baseRect ?? layout.footRect {
-            let contactHeight = max(2, anchor.height * (layout.baseRect != nil ? 0.50 : 0.90))
-            let spread = min(padding * 0.35, anchor.width * 0.04)
-            let shadowRect = CGRect(
-                x: anchor.minX - spread,
-                y: anchor.minY - contactHeight * 0.45,
-                width: anchor.width + spread * 2,
-                height: contactHeight
-            )
-            let colors = [
-                sRGBColor(red: 0, green: 0, blue: 0, alpha: Double(0.18 + 0.34 * strength)),
-                sRGBColor(red: 0, green: 0, blue: 0, alpha: 0),
-            ] as CFArray
-            if let radial = CGGradient(colorsSpace: sRGBColorSpace, colors: colors, locations: [0, 1]) {
-                context.saveGState()
-                context.translateBy(x: shadowRect.midX, y: shadowRect.midY)
-                context.scaleBy(x: shadowRect.width / 2, y: shadowRect.height / 2)
-                context.drawRadialGradient(
-                    radial,
-                    startCenter: .zero,
-                    startRadius: 0,
-                    endCenter: .zero,
-                    endRadius: 1,
-                    options: []
-                )
-                context.restoreGState()
-            }
         }
     }
 

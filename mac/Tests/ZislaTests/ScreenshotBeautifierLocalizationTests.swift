@@ -29,7 +29,12 @@ struct ScreenshotBeautifierLocalizationTests {
 
         #expect(AppLocalization.string("套壳", language: .english) == "Frame")
         #expect(AppLocalization.string("套壳", language: .arabic) == "إطار")
-        #expect(AppLocalization.string("开启 Mac 套壳", language: .english) == "Enable Mac Frame")
+        #expect(AppLocalization.string("关闭套壳", language: .english) == "Turn Off Frame")
+        #expect(AppLocalization.string("关闭套壳", language: .arabic) == "إيقاف الإطار")
+        for language in AppLanguage.allCases {
+            let table = try #require(Self.stringsTable(for: language))
+            #expect(table["开启 Mac 套壳"] == nil, "Legacy toggle key should be removed from \(language.rawValue)")
+        }
         #expect(AppLocalization.string("深空黑", language: .japanese) == "スペースブラック")
         #expect(AppLocalization.string("银色", language: .german) == "Silber")
         #expect(AppLocalization.string("午夜色", language: .french) == "Minuit")

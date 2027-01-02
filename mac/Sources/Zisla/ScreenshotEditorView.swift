@@ -1408,6 +1408,27 @@ final class ScreenshotEditorModel: ObservableObject {
         beautifierAdjustmentHasUndoPoint = nil
     }
 
+    func activateBeautifier() {
+        endBeautifierAdjustment()
+        var next = beautifierStyle
+        next.isEnabled = true
+        setBeautifierStyle(next)
+    }
+
+    func resetBeautifier() {
+        endBeautifierAdjustment()
+        var next = ScreenshotBeautifierStyle.default
+        next.isEnabled = true
+        setBeautifierStyle(next)
+    }
+
+    func disableBeautifier() {
+        endBeautifierAdjustment()
+        var next = beautifierStyle
+        next.isEnabled = false
+        setBeautifierStyle(next)
+    }
+
     func beginAnnotationCornerRadiusAdjustment() {
         annotationCornerRadiusAdjustmentHasUndoPoint = false
     }
@@ -6537,6 +6558,7 @@ struct ScreenshotEditorView: View {
             commitInlineText()
             activeToolMenuID = nil
             isCornerRadiusPopoverPresented = false
+            model.activateBeautifier()
             isBeautifierPopoverPresented = true
         } label: {
             toolbarControlLabel(symbol: "laptopcomputer", title: "套壳", selected: model.beautifierStyle.isEnabled)
@@ -6547,6 +6569,7 @@ struct ScreenshotEditorView: View {
         .accessibilityValue(AppLocalization.text(model.beautifierStyle.isEnabled ? "已开启" : "已关闭"))
         .popover(isPresented: $isBeautifierPopoverPresented, arrowEdge: popoverEdge) {
             ScreenshotBeautifierPopoverView(model: model)
+                .environment(\.islandVisualStyle, shortcutSettings.settings.islandVisualStyle)
         }
     }
 

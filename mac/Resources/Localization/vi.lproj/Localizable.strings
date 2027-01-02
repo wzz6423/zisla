@@ -4604,7 +4604,7 @@
 "边距" = "Lề";
 "输出尺寸 %ld × %ld" = "Đầu ra %ld × %ld";
 "套壳" = "Khung";
-"开启 Mac 套壳" = "Bật khung Mac";
+"关闭套壳" = "Tắt khung";
 "深空黑" = "Đen không gian";
 "银色" = "Bạc";
 "午夜色" = "Đêm xanh thẳm";

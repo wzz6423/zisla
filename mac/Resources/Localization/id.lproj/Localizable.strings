@@ -4604,7 +4604,7 @@
 "边距" = "Padding";
 "输出尺寸 %ld × %ld" = "Keluaran %ld × %ld";
 "套壳" = "Bingkai";
-"开启 Mac 套壳" = "Aktifkan Bingkai Mac";
+"关闭套壳" = "Matikan Bingkai";
 "深空黑" = "Hitam Kosmik";
 "银色" = "Perak";
 "午夜色" = "Midnight";

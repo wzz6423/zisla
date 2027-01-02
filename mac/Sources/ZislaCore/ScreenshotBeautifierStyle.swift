@@ -54,8 +54,8 @@ public enum ScreenshotMacDeviceModel: String, Codable, CaseIterable, Equatable, 
 
     public var screenAspectRange: ClosedRange<CGFloat> {
         switch self {
-        case .macBookPro, .macBookAir: 1.35...2.0
-        case .iMac, .studioDisplay: 1.45...1.95
+        case .macBookPro, .macBookAir: 1.50...1.62
+        case .iMac, .studioDisplay: 1.65...1.80
         }
     }
 }
@@ -285,7 +285,6 @@ public enum ScreenshotBeautifierBackdrop: Codable, Equatable, Sendable {
 
 public struct ScreenshotBeautifierStyle: Codable, Equatable, Sendable {
     public static let paddingRange: ClosedRange<CGFloat> = 0...160
-    public static let shadowRange: ClosedRange<Double> = 0...1
 
     public static let `default` = ScreenshotBeautifierStyle()
 
@@ -294,22 +293,19 @@ public struct ScreenshotBeautifierStyle: Codable, Equatable, Sendable {
     public var finish: ScreenshotMacDeviceFinish
     public var backdrop: ScreenshotBeautifierBackdrop
     public var padding: CGFloat
-    public var shadowIntensity: Double
 
     public init(
         isEnabled: Bool = false,
         deviceModel: ScreenshotMacDeviceModel = .macBookPro,
         finish: ScreenshotMacDeviceFinish = .spaceBlack,
         backdrop: ScreenshotBeautifierBackdrop = .transparent,
-        padding: CGFloat = 48,
-        shadowIntensity: Double = 0.45
+        padding: CGFloat = 48
     ) {
         self.isEnabled = isEnabled
         self.deviceModel = deviceModel
         self.finish = finish
         self.backdrop = backdrop
         self.padding = padding
-        self.shadowIntensity = shadowIntensity
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -318,10 +314,10 @@ public struct ScreenshotBeautifierStyle: Codable, Equatable, Sendable {
         case finish
         case backdrop
         case padding
-        case shadowIntensity
     }
 
     public init(from decoder: Decoder) throws {
+        // Legacy persisted JSON may include removed keys (such as `shadowIntensity`); CodingKeys ignores them.
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? Self.default.isEnabled
         let deviceRaw = try container.decodeIfPresent(String.self, forKey: .deviceModel)
@@ -330,14 +326,12 @@ public struct ScreenshotBeautifierStyle: Codable, Equatable, Sendable {
         let finish = finishRaw.flatMap(ScreenshotMacDeviceFinish.init(rawValue:)) ?? Self.default.finish
         let backdrop = try container.decodeIfPresent(ScreenshotBeautifierBackdrop.self, forKey: .backdrop) ?? Self.default.backdrop
         let padding = try container.decodeIfPresent(CGFloat.self, forKey: .padding) ?? Self.default.padding
-        let shadowIntensity = try container.decodeIfPresent(Double.self, forKey: .shadowIntensity) ?? Self.default.shadowIntensity
         self.init(
             isEnabled: isEnabled,
             deviceModel: deviceModel,
             finish: finish,
             backdrop: backdrop,
-            padding: padding,
-            shadowIntensity: shadowIntensity
+            padding: padding
         )
     }
 
@@ -351,8 +345,7 @@ public struct ScreenshotBeautifierStyle: Codable, Equatable, Sendable {
             deviceModel: deviceModel,
             finish: finish,
             backdrop: clampedBackdrop,
-            padding: Self.clamp(padding, to: Self.paddingRange, fallback: Self.default.padding),
-            shadowIntensity: Self.clamp(shadowIntensity, to: Self.shadowRange, fallback: Self.default.shadowIntensity)
+            padding: Self.clamp(padding, to: Self.paddingRange, fallback: Self.default.padding)
         )
     }
 

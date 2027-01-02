@@ -4604,7 +4604,7 @@
 "边距" = "Relleno";
 "输出尺寸 %ld × %ld" = "Salida %ld × %ld";
 "套壳" = "Marco";
-"开启 Mac 套壳" = "Activar marco Mac";
+"关闭套壳" = "Desactivar marco";
 "深空黑" = "Negro espacial";
 "银色" = "Plata";
 "午夜色" = "Medianoche";

@@ -4604,7 +4604,7 @@
 "边距" = "Padding";
 "输出尺寸 %ld × %ld" = "Output %ld × %ld";
 "套壳" = "Frame";
-"开启 Mac 套壳" = "Enable Mac Frame";
+"关闭套壳" = "Turn Off Frame";
 "深空黑" = "Space Black";
 "银色" = "Silver";
 "午夜色" = "Midnight";

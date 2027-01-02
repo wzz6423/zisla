@@ -186,6 +186,7 @@ private enum BackdropMode: String, CaseIterable, Identifiable {
 struct ScreenshotBeautifierPopoverView: View {
     @ObservedObject var model: ScreenshotEditorModel
 
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -207,31 +208,26 @@ struct ScreenshotBeautifierPopoverView: View {
             style: style
         )
         let activeBackdropMode = BackdropMode.mode(for: style.backdrop)
+        let backdropModeBinding = Binding<BackdropMode>(
+            get: { activeBackdropMode },
+            set: { mode in
+                var next = model.beautifierStyle
+                next.isEnabled = true
+                switch mode {
+                case .transparent:
+                    next.backdrop = .transparent
+                case .solid:
+                    if case .solid = next.backdrop { break }
+                    next.backdrop = .solid(Self.solidPresets[0])
+                case .gradient:
+                    if case .gradient = next.backdrop { break }
+                    next.backdrop = .gradient(.aurora)
+                }
+                updateStyle(next)
+            }
+        )
 
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                AppLocalizedText("开启 Mac 套壳")
-                    .font(.system(size: 13, weight: .semibold))
-                Spacer()
-                Toggle(isOn: Binding(
-                    get: { style.isEnabled },
-                    set: { enabled in
-                        var next = model.beautifierStyle
-                        next.isEnabled = enabled
-                        updateStyle(next)
-                    }
-                )) {
-                    EmptyView()
-                }
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .labelsHidden()
-                .accessibilityLabel(AppLocalization.text("开启 Mac 套壳"))
-                .accessibilityValue(AppLocalization.text(style.isEnabled ? "已开启" : "已关闭"))
-            }
-
-            Divider()
-
             VStack(alignment: .leading, spacing: 8) {
                 AppLocalizedText("设备")
                     .font(.system(size: 11, weight: .medium))
@@ -263,33 +259,16 @@ struct ScreenshotBeautifierPopoverView: View {
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
 
-                Picker(
-                    AppLocalization.text("背景"),
-                    selection: Binding(
-                        get: { activeBackdropMode },
-                        set: { mode in
-                            var next = model.beautifierStyle
-                            next.isEnabled = true
-                            switch mode {
-                            case .transparent:
-                                next.backdrop = .transparent
-                            case .solid:
-                                if case .solid = next.backdrop { break }
-                                next.backdrop = .solid(Self.solidPresets[0])
-                            case .gradient:
-                                if case .gradient = next.backdrop { break }
-                                next.backdrop = .gradient(.aurora)
-                            }
-                            updateStyle(next)
-                        }
-                    )
-                ) {
-                    ForEach(BackdropMode.allCases) { mode in
-                        AppLocalizedText(mode.titleKey).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+                IslandOutlinedPicker(
+                    selection: backdropModeBinding,
+                    options: BackdropMode.allCases,
+                    title: { $0.titleKey },
+                    selectionID: "screenshot-beautifier-backdrop-mode",
+                    fontSize: 11,
+                    height: 28,
+                    keepsIntrinsicWidth: false,
+                    trackStyle: .toolbar
+                )
 
                 switch style.backdrop {
                 case .transparent:
@@ -352,36 +331,29 @@ struct ScreenshotBeautifierPopoverView: View {
                     range: ScreenshotBeautifierStyle.paddingRange,
                     readout: "\(Int(style.padding.rounded()))"
                 )
-                sliderRow(
-                    titleKey: "阴影",
-                    value: Binding(
-                        get: { CGFloat(model.beautifierStyle.shadowIntensity) },
-                        set: { value in
-                            var next = model.beautifierStyle
-                            next.isEnabled = true
-                            next.shadowIntensity = Double(value)
-                            model.setBeautifierStyle(next)
-                        }
-                    ),
-                    range: CGFloat(ScreenshotBeautifierStyle.shadowRange.lowerBound)...CGFloat(ScreenshotBeautifierStyle.shadowRange.upperBound),
-                    readout: "\(Int((style.shadowIntensity * 100).rounded()))%"
-                )
             }
 
             Divider()
 
-            HStack {
+            VStack(alignment: .leading, spacing: 8) {
                 if let outputSize {
                     AppLocalizedFormatText("输出尺寸 %ld × %ld", outputSize.width, outputSize.height)
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.secondary)
                 }
-                Spacer()
-                Button(AppLocalization.text("重置")) {
-                    updateStyle(.default)
+                HStack {
+                    Button(AppLocalization.text("关闭套壳")) {
+                        model.disableBeautifier()
+                        dismiss()
+                    }
+                    .controlSize(.small)
+                    Spacer()
+                    Button(AppLocalization.text("重置")) {
+                        resetStyle()
+                    }
+                    .controlSize(.small)
+                    .disabled(style == ScreenshotBeautifierStyle(isEnabled: true))
                 }
-                .controlSize(.small)
-                .disabled(style == .default)
             }
         }
         .padding(14)
@@ -555,6 +527,16 @@ struct ScreenshotBeautifierPopoverView: View {
         } else {
             withAnimation(ZislaMotion.selection) {
                 model.setBeautifierStyle(style)
+            }
+        }
+    }
+
+    private func resetStyle() {
+        if reduceMotion {
+            model.resetBeautifier()
+        } else {
+            withAnimation(ZislaMotion.selection) {
+                model.resetBeautifier()
             }
         }
     }
