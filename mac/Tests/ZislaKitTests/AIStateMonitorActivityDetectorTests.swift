@@ -522,7 +522,8 @@ struct AIStateMonitorActivityDetectorTests {
         timer.fire()
         let repository = AIStateRepository(directoryURL: directory)
         #expect(await waitForMonitorState {
-            (try? repository.load().usageSamples.reduce(0) { $0 + $1.totalTokens }) == 15
+            usage.persistedCount == 1
+                && (try? repository.load().usageSamples.reduce(0) { $0 + $1.totalTokens }) == 15
         })
         #expect(usage.callCount == 1)
         #expect(usage.persistedCount == 1)
