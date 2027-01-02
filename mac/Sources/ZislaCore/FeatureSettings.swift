@@ -1335,7 +1335,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         voiceCombinedHotkey: VoiceInputHotkeyPreset? = .rightOptionLM,
         voiceAudioOnlyHotkey: VoiceInputHotkeyPreset? = .rightOptionM,
         voiceLipOnlyHotkey: VoiceInputHotkeyPreset? = .rightOptionL,
-        voiceTranslationEnabled: Bool = false,
+        voiceTranslationEnabled: Bool = true,
         voiceTranslationTargetLanguage: VoiceTranslationTargetLanguage = .english,
         voiceTranslationHotkey: VoiceInputHotkeyPreset? = .optionT,
         voiceAppStyleEnabled: Bool = false,

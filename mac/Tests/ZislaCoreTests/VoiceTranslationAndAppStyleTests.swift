@@ -57,17 +57,32 @@ struct VoiceTranslationAndAppStyleTests {
     }
 
     @Test
-    func legacySettingsDecodeSafelyWithTranslationAndAppStyleDisabled() throws {
+    func legacySettingsDefaultTranslationOnAndPreserveExplicitOptOut() throws {
+        #expect(FeatureSettings.default.voiceTranslationEnabled)
+        #expect(!FeatureSettings.default.voiceAppStyleEnabled)
         #expect(FeatureSettings.default.voiceTranslationHotkey == .optionT)
         #expect(VoiceInputHotkeyPreset.optionT == VoiceInputHotkeyPreset(keyCode: 17, carbonModifiers: 0x0800, keyDisplayName: "T"))
+        #expect(FeatureSettings.default.activeVoiceInputBindings.count == 2)
+        #expect(FeatureSettings.default.activeVoiceInputBindings.contains { $0.translates && $0.hotkey == .optionT })
 
-        let legacyPayloads = [
+        let missingFlagPayloads = [
             "{}",
             #"{"voiceInputEnabled":true,"voiceTranslationTargetLanguage":"unknown-lang"}"#,
+        ]
+        for json in missingFlagPayloads {
+            let settings = try JSONDecoder().decode(FeatureSettings.self, from: Data(json.utf8))
+            #expect(settings.voiceTranslationEnabled)
+            #expect(settings.voiceTranslationTargetLanguage == .english)
+            #expect(settings.voiceTranslationHotkey == .optionT)
+            #expect(!settings.voiceAppStyleEnabled)
+            #expect(settings.voiceAppStyleRules.isEmpty)
+        }
+
+        let explicitOptOutPayloads = [
             #"{"voiceTranslationEnabled":false,"voiceTranslationHotkey":null}"#,
             #"{"voiceHotkeyDefaultsVersion":1,"voiceTranslationEnabled":false,"voiceTranslationHotkey":null}"#,
         ]
-        for json in legacyPayloads {
+        for json in explicitOptOutPayloads {
             let settings = try JSONDecoder().decode(FeatureSettings.self, from: Data(json.utf8))
             #expect(!settings.voiceTranslationEnabled)
             #expect(settings.voiceTranslationTargetLanguage == .english)
@@ -79,6 +94,7 @@ struct VoiceTranslationAndAppStyleTests {
         // Version 2 respects an explicit clear (nil) across reloads.
         let clearedV2 = #"{"voiceHotkeyDefaultsVersion":2,"voiceTranslationEnabled":false,"voiceTranslationHotkey":null}"#
         let decodedClearedV2 = try JSONDecoder().decode(FeatureSettings.self, from: Data(clearedV2.utf8))
+        #expect(!decodedClearedV2.voiceTranslationEnabled)
         #expect(decodedClearedV2.voiceTranslationHotkey == nil)
 
         var migratedThenCleared = try JSONDecoder().decode(FeatureSettings.self, from: Data("{}".utf8))

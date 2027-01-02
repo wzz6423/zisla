@@ -9,15 +9,17 @@ struct FeatureSettingsCompatibilityTests {
             #expect(settings.voiceLipReadingDefaultMode == .voiceOnly)
             #expect(settings.voiceInputHotkeyPreset.modifierSides == [.rightOption])
             #expect(settings.voiceInputHotkeyPreset.isModifierOnly)
-            #expect(settings.activeVoiceInputHotkeys.count == 1)
+            #expect(settings.voiceTranslationEnabled)
+            #expect(settings.voiceTranslationHotkey == .optionT)
+            #expect(settings.activeVoiceInputHotkeys.count == 2)
         }
         var settings = FeatureSettings.default
         settings.voiceLipReadingEnabled = true
-        #expect(settings.activeVoiceInputHotkeys.map(\.hotkey.keyDisplayName) == ["R⌥", "L + M", "L"])
+        #expect(settings.activeVoiceInputHotkeys.map(\.hotkey.keyDisplayName) == ["R⌥", "L + M", "L", "T"])
         settings.voiceLipReadingDefaultMode = .lipOnly
-        #expect(settings.activeVoiceInputHotkeys.map(\.hotkey.keyDisplayName) == ["R⌥", "L + M", "M"])
+        #expect(settings.activeVoiceInputHotkeys.map(\.hotkey.keyDisplayName) == ["R⌥", "L + M", "M", "T"])
         settings.voiceLipReadingDefaultMode = .audioAndLip
-        #expect(settings.activeVoiceInputHotkeys.map(\.hotkey.keyDisplayName) == ["R⌥", "M", "L"])
+        #expect(settings.activeVoiceInputHotkeys.map(\.hotkey.keyDisplayName) == ["R⌥", "M", "L", "T"])
         settings.voiceInputHotkeyPreset = .optionSpace
         settings.voiceLipOnlyHotkey = nil
         settings.voiceAudioOnlyHotkey = .commandShiftV
