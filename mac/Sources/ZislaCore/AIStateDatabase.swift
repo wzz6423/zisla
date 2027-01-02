@@ -419,6 +419,10 @@ final class AIStateDatabase {
         since: Date? = nil
     ) throws -> AITaskResponse? {
         guard taskID != nil || provider != nil else { throw AIStateRepositoryError.corruptedState }
+        // Avoid acquiring a WAL write lock on empty polls; re-query inside the transaction for atomic consumption.
+        guard try !queryTaskResponses(taskID: taskID, provider: provider, since: since, limit: 1).isEmpty else {
+            return nil
+        }
         return try transaction {
             guard let match = try queryTaskResponses(taskID: taskID, provider: provider, since: since, limit: 1).first else {
                 return nil

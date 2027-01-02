@@ -326,6 +326,76 @@ struct BilibiliDirectDownloaderLifecycleTests {
             atPath: directory.appendingPathComponent("Tasks").path
         ).isEmpty)
     }
+
+    @Test
+    func cjkTitleIsTruncatedByUTF8BytesWhilePreservingBVID() async throws {
+        let directory = lifecycleTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let bvid = "BV1d2N16KEh6"
+        let client = LifecycleBilibiliHTTPClient(
+            pausesDownloads: false,
+            videoTitle: String(repeating: "测", count: 80)
+        )
+
+        let components = try await BilibiliDirectDownloader(httpClient: client).downloadComponents(
+            from: lifecycleVideoURL, to: directory
+        )
+
+        #expect(components.map(\.kind) == [.video, .audio])
+        #expect(components.map(\.fileURL.pathExtension) == ["mp4", "m4a"])
+        for component in components {
+            #expect(FileManager.default.fileExists(atPath: component.fileURL.path))
+            let filename = component.fileURL.lastPathComponent
+            let suffix = ".\(component.formatID).\(component.fileURL.pathExtension)"
+            #expect(filename.utf8.count <= 255)
+            #expect(filename.hasSuffix(suffix))
+            let stem = String(filename.dropLast(suffix.count))
+            #expect(stem.utf8.count <= 200)
+            #expect(stem.hasSuffix(" [\(bvid)]"))
+            let titlePrefix = String(stem.dropLast(" [\(bvid)]".count))
+            #expect(!titlePrefix.isEmpty)
+            #expect(titlePrefix.allSatisfy { $0 == "测" })
+        }
+    }
+
+    @Test
+    func emptyTitleAndExtremeBVIDFilenamesStayBounded() async throws {
+        let directory = lifecycleTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let emptyTitleClient = LifecycleBilibiliHTTPClient(
+            pausesDownloads: false,
+            videoTitle: "   "
+        )
+        let emptyTitleComponents = try await BilibiliDirectDownloader(httpClient: emptyTitleClient)
+            .downloadComponents(
+                from: lifecycleVideoURL,
+                to: directory.appendingPathComponent("EmptyTitle", isDirectory: true)
+            )
+        for component in emptyTitleComponents {
+            #expect(FileManager.default.fileExists(atPath: component.fileURL.path))
+            let suffix = ".\(component.formatID).\(component.fileURL.pathExtension)"
+            #expect(component.fileURL.lastPathComponent == "Bilibili Video [BV1d2N16KEh6]\(suffix)")
+        }
+
+        let extremeBVID = "BV" + String(repeating: "a", count: 210)
+        let extremeBVIDClient = LifecycleBilibiliHTTPClient(
+            pausesDownloads: false,
+            videoTitle: String(repeating: "测", count: 10)
+        )
+        let extremeComponents = try await BilibiliDirectDownloader(httpClient: extremeBVIDClient)
+            .downloadComponents(
+                from: "https://www.bilibili.com/video/\(extremeBVID)/",
+                to: directory.appendingPathComponent("ExtremeBVID", isDirectory: true)
+            )
+        for component in extremeComponents {
+            #expect(FileManager.default.fileExists(atPath: component.fileURL.path))
+            let filename = component.fileURL.lastPathComponent
+            let suffix = ".\(component.formatID).\(component.fileURL.pathExtension)"
+            #expect(filename.utf8.count <= 255)
+            #expect(String(filename.dropLast(suffix.count)).utf8.count <= 200)
+        }
+    }
 }
 
 private let lifecycleVideoURL = "https://www.bilibili.com/video/BV1d2N16KEh6/"
@@ -403,6 +473,7 @@ private actor LifecycleBilibiliHTTPClient: BilibiliHTTPClient {
     private let backupTrack: LifecycleTrack?
     private let ignoresCancellation: Bool
     private var pausesDownloads: Bool
+    private let videoTitle: String
     private var cleanupTaskCompleted = false
     private var pending: [UUID: (LifecycleTrack, CheckedContinuation<Void, Error>)] = [:]
     private(set) var requestedMediaURLs: [URL] = []
@@ -441,24 +512,27 @@ private actor LifecycleBilibiliHTTPClient: BilibiliHTTPClient {
         transportFailure: Bool = false,
         backupTrack: LifecycleTrack? = nil,
         pausesDownloads: Bool = true,
-        ignoresCancellation: Bool = false
+        ignoresCancellation: Bool = false,
+        videoTitle: String = "Lifecycle"
     ) {
         self.failingTrack = failingTrack
         self.transportFailure = transportFailure
         self.backupTrack = backupTrack
         self.pausesDownloads = pausesDownloads
         self.ignoresCancellation = ignoresCancellation
+        self.videoTitle = videoTitle
     }
 
     func data(for request: URLRequest) async throws -> BilibiliHTTPDataResponse {
         let url = try #require(request.url)
-        var json: String
         if url.path == "/x/web-interface/view" {
-            json = #"{"code":0,"data":{"title":"Lifecycle","cid":111}}"#
-        } else {
-            #expect(url.path == "/x/player/playurl")
-            json = #"{"code":0,"data":{"dash":{"video":[{"id":32,"baseUrl":"https://cdn.example/video.mp4","codecs":"avc1","mimeType":"video/mp4"}],"audio":[{"id":30280,"baseUrl":"https://cdn.example/audio.m4a"}]}}}"#
+            let data = try JSONSerialization.data(
+                withJSONObject: ["code": 0, "data": ["title": videoTitle, "cid": 111]]
+            )
+            return BilibiliHTTPDataResponse(data: data, statusCode: 200)
         }
+        #expect(url.path == "/x/player/playurl")
+        var json = #"{"code":0,"data":{"dash":{"video":[{"id":32,"baseUrl":"https://cdn.example/video.mp4","codecs":"avc1","mimeType":"video/mp4"}],"audio":[{"id":30280,"baseUrl":"https://cdn.example/audio.m4a"}]}}}"#
         if let backupTrack {
             let suffix = backupTrack == .video ? "mp4" : "m4a"
             let base = "\"baseUrl\":\"https://cdn.example/\(backupTrack.rawValue).\(suffix)\""

@@ -53,6 +53,18 @@ public struct AIStateRepository: Sendable {
         return try database.load(includeUsageSamples: includeUsageSamples)
     }
 
+    public func loadStateAndTaskResponses(
+        includeUsageSamples: Bool = true
+    ) throws -> (state: AIState, taskResponses: [AITaskResponse], token: AIStateStorageChangeToken) {
+        let database = try openDatabase()
+        try database.trimUsageIfNeeded()
+        // Capture after self-trim and before reads so concurrent external writes still trigger another reload.
+        let token = storageChangeToken()
+        let state = try database.load(includeUsageSamples: includeUsageSamples)
+        let taskResponses = try database.loadTaskResponses()
+        return (state, taskResponses, token)
+    }
+
     public func loadUsageSamples(startingAt startDate: Date? = nil) throws -> [AIUsageSample] {
         let database = try openDatabase()
         try database.trimUsageIfNeeded()
@@ -172,8 +184,9 @@ public struct AIStateRepository: Sendable {
             throw AIStateRepositoryError.corruptedState
         }
         let deadline = now().addingTimeInterval(max(0, timeout))
+        let database = try openDatabase()
         while true {
-            if let response = try takeNextTaskResponse(taskID: taskID, provider: provider, since: since) {
+            if let response = try database.takeNextTaskResponse(taskID: taskID, provider: provider, since: since) {
                 return response
             }
             let remaining = deadline.timeIntervalSince(now())

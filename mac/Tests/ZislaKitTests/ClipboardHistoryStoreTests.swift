@@ -6,6 +6,7 @@ import ZislaCore
 
 @testable import ZislaKit
 
+@Suite(.serialized)
 @MainActor
 struct ClipboardHistoryStoreTests {
     @Test

@@ -202,6 +202,7 @@ public final class MirroredNotificationInbox: ObservableObject {
     }
 
     func pruneExpired() {
+        guard !isExpiryPaused else { return }
         let current = now()
         entries.removeAll { $0.expiresAt <= current }
         pruneExpandedKeys()
@@ -239,6 +240,7 @@ public final class MirroredNotificationInbox: ObservableObject {
             } catch {
                 return
             }
+            guard !Task.isCancelled else { return }
             self?.pruneExpired()
         }
     }

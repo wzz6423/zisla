@@ -381,8 +381,11 @@ final class LidClosedDisplaySessionProcess: @unchecked Sendable {
             do {
                 return try PMSetLidClosedDisplaySession(pipe: pipe)
             } catch {
-                process.terminate()
-                _ = completed.wait(timeout: .now() + 1)
+                // Wait briefly for a helper that already exited before signaling its process group.
+                if completed.wait(timeout: .now() + 0.5) == .timedOut {
+                    process.terminate()
+                    _ = completed.wait(timeout: .now() + 1)
+                }
                 throw error
             }
         }

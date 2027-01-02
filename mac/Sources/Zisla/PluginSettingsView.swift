@@ -86,6 +86,8 @@ struct PluginSettingsView: View {
     @ObservedObject var agentChat: AgentChatPlugin
     @ObservedObject var orbit: AgentChatPlugin
     @ObservedObject var lipReading: LipReadingPlugin
+    @ObservedObject var devPorts: DevPortsPlugin
+    @ObservedObject var cloudShare: CloudSharePlugin
     var filter: PluginDirectoryFilter = .all
     @Binding var query: String
     var liveActivityEnabled: Binding<Bool> = .constant(false)
@@ -190,6 +192,8 @@ struct PluginSettingsView: View {
         case .glide: $glide.options.enabled
         case .orbit: $orbit.options.enabled
         case .lipReading: Binding(get: { lipReading.isEnabled }, set: { lipReading.isEnabled = $0 })
+        case .devPorts: Binding(get: { devPorts.isEnabled }, set: { devPorts.isEnabled = $0 })
+        case .cloudShare: Binding(get: { cloudShare.isEnabled }, set: { cloudShare.isEnabled = $0 })
         case .liveActivity: liveActivityEnabled
         default: $agentChat.options.enabled
         }

@@ -161,6 +161,7 @@ applyTheme();
 let currentLocale = readInitialLocale();
 let hasRenderedPage = false;
 let revealObserver: IntersectionObserver | undefined;
+let revealFrame: number | undefined;
 let layoutExtensions: (() => void) | undefined;
 let toastTimer: number | undefined;
 let sectionProgressItems: { section: HTMLElement; link: HTMLAnchorElement }[] = [];
@@ -318,6 +319,10 @@ const createExtensionLayout = () => {
 };
 
 const bindReveals = () => {
+  if (revealFrame !== undefined) {
+    window.cancelAnimationFrame(revealFrame);
+    revealFrame = undefined;
+  }
   revealObserver?.disconnect();
   revealObserver = undefined;
   const revealItems = document.querySelectorAll<HTMLElement>('.reveal, .reveal-sequence');
@@ -338,10 +343,13 @@ const bindReveals = () => {
         }
       });
     },
-    { threshold: 0.08, rootMargin: '0px 0px -60px 0px' },
+    // Tall containers may stay below a non-zero threshold on short viewports.
+    { threshold: 0, rootMargin: '0px 0px -60px 0px' },
   );
-  window.requestAnimationFrame(() => {
+  revealFrame = window.requestAnimationFrame(() => {
+    revealFrame = undefined;
     revealItems.forEach((element) => {
+      if (!element.isConnected) return;
       if (element.getBoundingClientRect().top < window.innerHeight) {
         element.classList.add('visible');
       } else {
@@ -759,7 +767,16 @@ window.addEventListener('resize', () => {
   layoutExtensions?.();
   updateScrollProgress();
 });
-window.addEventListener('popstate', () => redirectLegacyHelp() ? undefined : showLocale(readInitialLocale()));
+window.addEventListener('popstate', () => {
+  if (redirectLegacyHelp()) return undefined;
+  const nextLocale = readInitialLocale();
+  if (!hasRenderedPage || nextLocale !== currentLocale) return showLocale(nextLocale);
+  if (window.location.hash) {
+    document.getElementById(window.location.hash.substring(1))?.scrollIntoView({ behavior: 'instant' });
+  }
+  updateScrollProgress();
+  return undefined;
+});
 window.addEventListener('hashchange', redirectLegacyHelp);
 desktopQuery.addEventListener?.('change', () => setMenuOpen(false));
 reducedMotionQuery.addEventListener?.('change', bindReveals);

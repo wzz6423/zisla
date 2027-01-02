@@ -68,7 +68,7 @@ Vink op dezelfde Qoder-regel ‘Internationaal’ en ‘China’ afzonderlijk aa
 
 ## Mediadetectie
 
-MediaRemote levert titel, hoes, voortgang en bediening. Procesobjecteigenschappen van Core Audio 14.4+ bevestigen een actieve uitvoerstroom en vinden de bronapp wanneer metadata ontbreken. Proceslijsten en uitvoerstatus gebruiken eigenschapslisteners met begrensde periodieke controle; audio-inhoud wordt niet vastgelegd en Schermopname of Toegankelijkheid wordt niet gevraagd. Gepauzeerde, gestopte en gedempte bronnen blijven niet in het mediagebied staan. Core Audio-listeners voor de proceslijst en uitvoer worden buiten de hoofdthread na elkaar geregistreerd en verwijderd, en resultaten van verouderde sessies worden genegeerd.
+MediaRemote levert titel, hoes, voortgang en bediening. Procesobjecteigenschappen van Core Audio 14.4+ bevestigen een actieve uitvoerstroom en vinden de bronapp wanneer metadata ontbreken. Proceslijsten en uitvoerstatus gebruiken eigenschapslisteners met begrensde periodieke controle; audio-inhoud wordt niet vastgelegd en Schermopname of Toegankelijkheid wordt niet gevraagd. Gepauzeerde, gestopte en gedempte bronnen blijven niet in het mediagebied staan. Core Audio-listeners voor de proceslijst en uitvoer worden buiten de hoofdthread na elkaar geregistreerd en verwijderd, en resultaten van verouderde sessies worden genegeerd. In ingeklapte weergave valt de detailmodus automatisch terug op de compacte modus zonder gesynchroniseerde songtekst of bij video. Als globale MediaRemote-metadata ontbreken of naar een andere app verwijzen, bevraagt zisla de actieve audio-app op bundel-ID om de titel van de afgespeelde inhoud te tonen voordat naar de appnaam wordt teruggevallen.
 
 ## Opnemen en applicaties mixen
 

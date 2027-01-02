@@ -238,7 +238,7 @@ export const de: SiteContent = {
       media: {
         title: 'Medien und Systemklänge',
         description:
-          'Steuere die laufende Wiedergabe oben in der Island oder wähle einen Hintergrundklang von macOS. Beim Sperren, beim Bildschirmschoner oder im Ruhezustand des Displays kann er sich automatisch beenden. Wählen Sie Wellenform oder Cover-Leuchten; der Wiedergabefortschritt erscheint auch in kompakten und schwebenden Ansichten. Sieh alle beteiligten Künstler und lies den Liedtext im Takt der Musik mit.',
+          'Steuere die laufende Wiedergabe oben in der Island oder wähle einen Hintergrundklang von macOS. Beim Sperren, beim Bildschirmschoner oder im Ruhezustand des Displays kann er sich automatisch beenden. Wählen Sie Wellenform oder Cover-Leuchten; der Wiedergabefortschritt erscheint auch in kompakten und schwebenden Ansichten. Sieh alle beteiligten Künstler und lies den Liedtext im Takt der Musik mit. Im eingeklappten Detailmodus wird ohne synchronisierten Liedtext (einschließlich Videos) automatisch in den Kompaktmodus gewechselt. Fehlen globale MediaRemote-Metadaten oder stammen sie von einer anderen App, fragt zisla die aktive Audio-App per Bundle-ID ab, um den Titel des abgespielten Inhalts vor dem Rückfall auf den App-Namen anzuzeigen.',
         detail: 'Wiedergabesteuerung · Songtexte synchron · Klang endet automatisch',
       },
       browserDownloads: {

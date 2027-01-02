@@ -511,9 +511,7 @@ final class AppModel: ObservableObject {
         }
         plugin.onAutomation = { [weak self, weak plugin] automation, chat in
             guard let self, let plugin else { return }
-            if chat.model == nil {
-                chat.model = plugin.resolveAutomationModel(automation.model, in: self.aiAgent.store.state)
-            }
+            chat.model = plugin.resolveAutomationModel(automation.model, in: self.aiAgent.store.state)
             chat.permissionMode = automation.permissionMode
             chat.draft = automation.prompt
             plugin.send(chat, using: self)
@@ -547,6 +545,8 @@ final class AppModel: ObservableObject {
         if orbit.options.enabled { sections.insert(.orbit) }
         if lipReading.isEnabled { sections.insert(.lipReading) }
         if settingsStore.settings.liveActivityEnabled { sections.insert(.liveActivity) }
+        if devPorts.isEnabled { sections.insert(.devPorts) }
+        if cloudShare.isEnabled { sections.insert(.cloudShare) }
         return sections
     }
 
@@ -554,6 +554,14 @@ final class AppModel: ObservableObject {
         store: aiAgent.store, language: languageStore, lipReading: lipReading, settingsStore: settingsStore
     )
     private(set) lazy var lipReading = LipReadingPlugin(settingsStore: settingsStore)
+    private(set) lazy var devPorts = DevPortsPlugin(
+        settingsStore: settingsStore,
+        notices: notices,
+        onTransientMessage: { [weak self] message in
+            self?.transientMessage = message
+        }
+    )
+    private(set) lazy var cloudShare = CloudSharePlugin(shelf: shelf, settingsStore: settingsStore)
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
     private(set) lazy var dailyBriefing = DailyBriefingController(
@@ -1419,8 +1427,10 @@ final class AppModel: ObservableObject {
         voiceInputTargetMouseLocation = nil
         voiceInput.cancel()
         lipReading.shutdown()
+        devPorts.shutdown()
         shelfContextActions.cancel()
         shelfLANTransfer.stop()
+        cloudShare.shutdown()
         backgroundSounds.cancelAllDownloads()
         backgroundSounds.stopLifecycleMonitoring()
         backgroundSounds.stop()
@@ -5240,7 +5250,13 @@ final class AppModel: ObservableObject {
             from: snapshot.artworkData,
             fallback: snapshot.sourceIconData
         )
-        let compactMetadata = ["compactLyric": MediaTextFormatting.lyricLine(snapshot, lyrics: snapshot.lyrics, date: .now)]
+        let hasSyncedLyrics = snapshot.hasSyncedLyrics
+        var compactMetadata = [
+            SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: hasSyncedLyrics ? "1" : "0",
+        ]
+        if hasSyncedLyrics {
+            compactMetadata["compactLyric"] = MediaTextFormatting.lyricLine(snapshot, lyrics: snapshot.lyrics, date: .now)
+        }
         let leftNotice = IslandNotice(
             id: "media-active-left",
             title: source,

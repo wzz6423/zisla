@@ -278,7 +278,8 @@ struct BuiltInOfficialPlugin: Equatable, Identifiable {
     var titleKey: String { section.title }
     var symbol: String { section.symbol }
     var hasSettingsPage: Bool {
-        section == .glide || section == .agentChat || section == .orbit || section == .liveActivity
+        section == .glide || section == .agentChat || section == .orbit
+            || section == .devPorts || section == .cloudShare || section == .liveActivity
     }
 
     static func ownsTask(_ task: AIProgressTask) -> Bool {
@@ -290,6 +291,8 @@ struct BuiltInOfficialPlugin: Equatable, Identifiable {
         Self(id: AgentChatPlugin.id, section: .agentChat, keywords: ["Agent Chat", "智能体对话"], category: .ai),
         Self(id: AgentChatPlugin.orbitID, section: .orbit, keywords: ["Grok Bot", "桌面助手"], category: .ai),
         Self(id: LipReadingPlugin.id, section: .lipReading, keywords: ["唇读增强", "Lip Reading Enhancement", "Lip Reading", "唇读", "语音识别", "ONNX"], category: .utilities),
+        Self(id: DevPortsPlugin.id, section: .devPorts, keywords: ["Harbor", "Dev Ports", "Local Ports", "本地端口", "本地开发服务器端口面板", "端口", "localhost", "server"], category: .developer),
+        Self(id: CloudSharePlugin.id, section: .cloudShare, keywords: ["Beam", "Cloud Share", "云端分享", "S3", "R2", "Cloudflare R2", "二维码", "QR", "对象存储", "分享链接"], category: .utilities),
         Self(
             id: Self.liveActivityID,
             section: .liveActivity,

@@ -4,7 +4,12 @@ import ZislaCore
 @MainActor
 protocol ClipboardStringReading: AnyObject {
     var changeCount: Int { get }
+    var types: [NSPasteboard.PasteboardType]? { get }
     func string(forType type: NSPasteboard.PasteboardType) -> String?
+}
+
+extension ClipboardStringReading {
+    var types: [NSPasteboard.PasteboardType]? { nil }
 }
 
 extension NSPasteboard: ClipboardStringReading {}
@@ -74,6 +79,7 @@ public final class ClipboardLinkMonitor {
         lastPasteboardChangeCount = changeCount
 
         guard shouldIgnoreChange?(changeCount) != true,
+              Set(source.types ?? []).isDisjoint(with: ClipboardHistoryPasteboard.ignoredTypes),
               let text = source.string(forType: .string),
               let url = detector.detect(changeCount: changeCount, string: text) else {
             return

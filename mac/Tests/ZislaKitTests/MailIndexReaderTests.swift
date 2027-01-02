@@ -83,19 +83,43 @@ struct MailIndexReaderTests {
         INSERT INTO mailboxes (ROWID, url) VALUES
             (1, 'imap://inbox-owner%40example.com@mail.example.com/Sent'),
             (2, 'imap://owner%40example.com@inbox.mail.example.com/Sent'),
-            (3, 'imap://owner%40example.com@mail.example.com/Archive%2FINBOX');
+            (3, 'imap://owner%40example.com@mail.example.com/Archive%2FINBOX'),
+            (4, 'imap://owner%40example.com@mail.example.com/Archive/INBOX');
         INSERT INTO subjects (ROWID, subject) VALUES
-            (1, 'Account match'), (2, 'Host match'), (3, 'Encoded mailbox name');
+            (1, 'Account match'), (2, 'Host match'), (3, 'Encoded mailbox name'), (4, 'Nested mailbox path');
         INSERT INTO messages (message_id, subject, date_received, display_date, mailbox, read, deleted)
         VALUES
             (301, 1, 1_000, 1_000, 1, 0, 0),
             (302, 2, 999, 999, 2, 0, 0),
-            (303, 3, 998, 998, 3, 0, 0);
+            (303, 3, 998, 998, 3, 0, 0),
+            (304, 4, 997, 997, 4, 0, 0);
         """, at: databaseURL)
 
         let snapshot = try MailIndexReader(databaseURL: databaseURL).snapshot(accountNames: [])
 
         #expect(snapshot.messages.isEmpty)
+    }
+
+    @Test
+    func matchesTopLevelInboxPathsCaseInsensitivelyAndWithTrailingSlash() throws {
+        let databaseURL = try makeMailIndex()
+        defer { try? FileManager.default.removeItem(at: databaseURL) }
+
+        try execute("""
+        INSERT INTO mailboxes (ROWID, url) VALUES
+            (1, 'imap://owner%40example.com@mail.example.com/INBOX'),
+            (2, 'imap://owner%40example.com@mail.example.com/inbox/');
+        INSERT INTO subjects (ROWID, subject) VALUES
+            (1, 'Uppercase inbox'), (2, 'Lowercase inbox with trailing slash');
+        INSERT INTO messages (message_id, subject, date_received, display_date, mailbox, read, deleted)
+        VALUES
+            (401, 1, 1_000, 1_000, 1, 0, 0),
+            (402, 2, 999, 999, 2, 0, 0);
+        """, at: databaseURL)
+
+        let snapshot = try MailIndexReader(databaseURL: databaseURL).snapshot(accountNames: [])
+
+        #expect(snapshot.messages.map(\.messageID) == ["401", "402"])
     }
 
     @Test
