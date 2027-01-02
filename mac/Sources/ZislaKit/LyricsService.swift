@@ -281,8 +281,31 @@ actor LyricsService {
             return cached
         }
         let waiterID = UUID()
-        return await withTaskCancellationHandler {
+        return await fetchUncachedLyrics(
+            key: cacheKey,
+            waiterID: waiterID,
+            title: title,
+            artist: artist,
+            duration: duration,
+            sourceBundleIdentifier: sourceBundleIdentifier
+        )
+    }
+
+    func fetchUncachedLyrics(
+        key cacheKey: String,
+        waiterID: UUID,
+        title: String,
+        artist: String,
+        duration: Double?,
+        sourceBundleIdentifier: String?
+    ) async -> LyricsSearchResult {
+        await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
+                // Cancellation can arrive during cache lookup before this handler registers the waiter.
+                guard !Task.isCancelled else {
+                    continuation.resume(returning: LyricsSearchResult(lyrics: nil, artistName: nil))
+                    return
+                }
                 if var pending = pendingRequests[cacheKey] {
                     pending.waiters[waiterID] = continuation
                     pendingRequests[cacheKey] = pending
