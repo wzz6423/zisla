@@ -719,8 +719,21 @@ final class AgentChatPlugin: ObservableObject {
                     onReasoningDelta: onReasoning,
                     onContentDelta: onContent
                 )
+            },
+            onMemoriesRecalled: { [weak self] recalledIDs, recalledAt in
+                self?.markSharedMemoriesRecalled(recalledIDs, at: recalledAt)
             }
         )
+    }
+
+    func markSharedMemoriesRecalled(_ recalledIDs: Set<UUID>, at recalledAt: Date) {
+        guard isOrbit, !recalledIDs.isEmpty else { return }
+        var touched = false
+        for index in sharedMemories.indices where recalledIDs.contains(sharedMemories[index].id) {
+            sharedMemories[index].lastRecalledAt = recalledAt
+            touched = true
+        }
+        if touched { scheduleSave() }
     }
 
     func skills(for chat: AgentChatSession) -> [OrbitSkill] {
@@ -1137,7 +1150,7 @@ final class AgentChatPlugin: ObservableObject {
         case "list":
             let pool: [OrbitMemoryEntry]
             switch requestedScope {
-            case .shared: pool = sharedMemories
+            case .shared: pool = bot.usesSharedMemory ? sharedMemories : []
             case .bot: pool = bot.memoryEntries.filter { $0.scope == .bot }
             case .daily: pool = bot.memoryEntries.filter { $0.scope == .daily }
             case nil: pool = bot.memoryEntries + (bot.usesSharedMemory ? sharedMemories : [])
@@ -1166,6 +1179,9 @@ final class AgentChatPlugin: ObservableObject {
             guard !bot.isPrivateMode else { return ("Private mode is active", true) }
             let rawContent = (json?["content"] as? String) ?? (json?["text"] as? String) ?? (json == nil ? input : "")
             let scope = requestedScope ?? .bot
+            if scope == .shared && !bot.usesSharedMemory {
+                return ("Shared memory is disabled for this bot", true)
+            }
             guard let saved = rememberMemory(
                 rawContent,
                 scope: scope,
@@ -1181,21 +1197,24 @@ final class AgentChatPlugin: ObservableObject {
 
         case "update", "edit":
             guard !bot.isPrivateMode else { return ("Private mode is active", true) }
+            if requestedScope == .shared && !bot.usesSharedMemory {
+                return ("Shared memory is disabled for this bot", true)
+            }
             let key = (json?["id"] as? String) ?? (json?["query"] as? String) ?? ""
             guard let newContent = (json?["content"] as? String) ?? (json?["text"] as? String) else {
                 return ("Expected content to update memory", true)
             }
             let updatedCategory = categoryRaw != nil ? category : nil
             if requestedScope != .shared,
-               let updated = OrbitMemory.update(identifierOrQuery: key, newContent: newContent, category: updatedCategory, in: &bot.memoryEntries, now: now) {
+               let updated = OrbitMemory.update(identifierOrQuery: key, newContent: newContent, category: updatedCategory, scope: requestedScope, in: &bot.memoryEntries, now: now) {
                 caller.bot = bot
                 objectWillChange.send()
                 scheduleSave()
                 return ("Updated memory [\(updated.shortID)]: \(updated.content)", false)
             }
-            if requestedScope != .bot && requestedScope != .daily {
+            if bot.usesSharedMemory && requestedScope != .bot && requestedScope != .daily {
                 var sharedCopy = sharedMemories
-                if let updated = OrbitMemory.update(identifierOrQuery: key, newContent: newContent, category: updatedCategory, in: &sharedCopy, now: now) {
+                if let updated = OrbitMemory.update(identifierOrQuery: key, newContent: newContent, category: updatedCategory, scope: requestedScope, in: &sharedCopy, now: now) {
                     sharedMemories = sharedCopy
                     objectWillChange.send()
                     scheduleSave()
@@ -1206,15 +1225,18 @@ final class AgentChatPlugin: ObservableObject {
 
         case "forget", "delete", "remove":
             guard !bot.isPrivateMode else { return ("Private mode is active", true) }
+            if requestedScope == .shared && !bot.usesSharedMemory {
+                return ("Shared memory is disabled for this bot", true)
+            }
             let key = (json?["id"] as? String) ?? (json?["query"] as? String) ?? (json?["content"] as? String) ?? ""
             var removed: [OrbitMemoryEntry] = []
             if requestedScope != .shared {
-                removed.append(contentsOf: OrbitMemory.forget(identifierOrQuery: key, from: &bot.memoryEntries))
+                removed.append(contentsOf: OrbitMemory.forget(identifierOrQuery: key, scope: requestedScope, from: &bot.memoryEntries))
                 if !removed.isEmpty { caller.bot = bot }
             }
-            if requestedScope != .bot && requestedScope != .daily {
+            if bot.usesSharedMemory && requestedScope != .bot && requestedScope != .daily {
                 var sharedCopy = sharedMemories
-                let sharedRemoved = OrbitMemory.forget(identifierOrQuery: key, from: &sharedCopy)
+                let sharedRemoved = OrbitMemory.forget(identifierOrQuery: key, scope: requestedScope, from: &sharedCopy)
                 if !sharedRemoved.isEmpty {
                     sharedMemories = sharedCopy
                     removed.append(contentsOf: sharedRemoved)
@@ -1390,6 +1412,8 @@ final class AgentChatPlugin: ObservableObject {
     func session(for automation: AgentChatAutomation, defaultModel: AgentChatModel?) -> AgentChatSession {
         if let existingID = automation.sessionID,
            let existing = sessions.first(where: { $0.id == existingID }) {
+            existing.permissionMode = automation.permissionMode
+            if let defaultModel { existing.model = defaultModel }
             return existing
         }
         let chat = AgentChatSession(model: defaultModel)
@@ -1459,20 +1483,26 @@ final class AgentChatPlugin: ObservableObject {
                 onRoutine(chat, job.input)
             }
         }
-        var changed = false
-        for index in automations.indices {
-            guard automations[index].isEnabled,
-                  let due = automations[index].nextRunAt,
-                  due <= now else { continue }
-            // Advance the schedule before dispatch so waking from sleep never bursts missed runs.
-            if case .once = automations[index].schedule {
-                automations[index].isEnabled = false
-                automations[index].nextRunAt = nil
-            } else {
-                automations[index].nextRunAt = automations[index].nextDate(after: now)
-            }
-            changed = true
-            if let onAutomation {
+        if let onAutomation {
+            var changed = false
+            for index in automations.indices {
+                guard automations[index].isEnabled,
+                      let due = automations[index].nextRunAt,
+                      due <= now else { continue }
+                if case .once = automations[index].schedule,
+                   let existingID = automations[index].sessionID,
+                   let existing = sessions.first(where: { $0.id == existingID }),
+                   existing.run != nil || !existing.draft.isEmpty || existing.attachment != nil {
+                    continue
+                }
+                // Advance the schedule before dispatch so waking from sleep never bursts missed runs.
+                if case .once = automations[index].schedule {
+                    automations[index].isEnabled = false
+                    automations[index].nextRunAt = nil
+                } else {
+                    automations[index].nextRunAt = automations[index].nextDate(after: now)
+                }
+                changed = true
                 let chat = session(for: automations[index], defaultModel: nil)
                 if chat.run == nil, chat.draft.isEmpty, chat.attachment == nil {
                     automations[index].sessionID = chat.id
@@ -1480,8 +1510,8 @@ final class AgentChatPlugin: ObservableObject {
                     onAutomation(automations[index], chat)
                 }
             }
+            if changed { scheduleSave() }
         }
-        if changed { scheduleSave() }
         scheduleRoutine()
     }
 

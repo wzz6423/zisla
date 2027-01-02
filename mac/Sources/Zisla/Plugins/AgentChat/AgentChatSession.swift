@@ -555,6 +555,13 @@ final class AgentChatSession: ObservableObject, Identifiable {
         return "\(prefix)：\n\(quote)\n\n"
     }
 
+    func requiresOrbitModelSwitchConfirmation(sharedMemories: [OrbitMemoryEntry]) -> Bool {
+        !turns.isEmpty
+            || !(bot?.memory?.isEmpty ?? true)
+            || !(bot?.memoryEntries.isEmpty ?? true)
+            || (bot?.isPrivateMode != true && bot?.usesSharedMemory == true && !sharedMemories.isEmpty)
+    }
+
     func send(
         locale: Locale,
         allowsMacControl: Bool = false,
@@ -566,7 +573,8 @@ final class AgentChatSession: ObservableObject, Identifiable {
         createNote: @escaping CreateNote,
         operateMac: @escaping OperateMac = { _, _ in (false, "") },
         botToolHandler: @escaping BotToolHandler = { _, _ in ("", false) },
-        streamComplete: StreamCompletion? = nil
+        streamComplete: StreamCompletion? = nil,
+        onMemoriesRecalled: (Set<UUID>, Date) -> Void = { _, _ in }
     ) {
         guard canSend, let model else { return }
         self.usesBuiltInComputerUse = usesBuiltInComputerUse
@@ -605,6 +613,7 @@ final class AgentChatSession: ObservableObject, Identifiable {
                     touched = true
                 }
                 if touched { bot = updatedBot }
+                onMemoriesRecalled(computed.recalledIDs, now)
             }
         } else {
             recall = nil
