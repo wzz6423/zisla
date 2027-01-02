@@ -31,16 +31,57 @@ enum GlideLaunchCommand: Equatable {
         fileURLWithPath: "/System/Volumes/Preboot/Cryptexes/App/System/Applications"
     )
 
+    private struct ExtraApplicationsCache {
+        let directory: URL
+        let modificationDate: Date
+        let applications: [InstalledApplication]
+    }
+
+    @MainActor private static var extraApplicationsCache: ExtraApplicationsCache?
+
+    @MainActor
+    static func invalidateExtraApplicationsCache() {
+        extraApplicationsCache = nil
+    }
+
     static func isBundleBlocked(_ bundleIdentifier: String?, in blocked: Set<String>) -> Bool {
         guard let bundleIdentifier,
               let normalized = GlideOptions.normalizedBundleIdentifier(bundleIdentifier) else { return false }
         return blocked.contains { $0.caseInsensitiveCompare(normalized) == .orderedSame }
     }
 
-    private static func extraApplications() -> [InstalledApplication] {
+    @MainActor
+    static func extraApplications(
+        in directory: URL = cryptexApplicationsDirectory,
+        modificationDate: (URL) -> Date? = {
+            (try? FileManager.default.attributesOfItem(atPath: $0.path)[.modificationDate]) as? Date
+        },
+        load: (URL) -> [InstalledApplication] = loadExtraApplications(in:)
+    ) -> [InstalledApplication] {
+        let currentDate = modificationDate(directory)
+        if let currentDate,
+           let cached = extraApplicationsCache,
+           cached.directory == directory,
+           cached.modificationDate == currentDate {
+            return cached.applications
+        }
+        let loaded = load(directory)
+        if let currentDate {
+            extraApplicationsCache = ExtraApplicationsCache(
+                directory: directory,
+                modificationDate: currentDate,
+                applications: loaded
+            )
+        } else {
+            extraApplicationsCache = nil
+        }
+        return loaded
+    }
+
+    private static func loadExtraApplications(in directory: URL) -> [InstalledApplication] {
         // InstalledApplicationCatalog skips symlinked system apps pointing into Cryptexes.
         let contents = (try? FileManager.default.contentsOfDirectory(
-            at: cryptexApplicationsDirectory,
+            at: directory,
             includingPropertiesForKeys: nil,
             options: [.skipsHiddenFiles, .skipsSubdirectoryDescendants]
         )) ?? []

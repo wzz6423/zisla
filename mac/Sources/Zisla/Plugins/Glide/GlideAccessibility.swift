@@ -51,6 +51,14 @@ final class GlideAccessibility {
         let secureRects: [CGRect]
         fileprivate var refs: [Int: AXUIElement]
 
+        init(appName: String, pid: pid_t, elements: [ElementInfo], secureRects: [CGRect], refs: [Int: AXUIElement]) {
+            self.appName = appName
+            self.pid = pid
+            self.elements = elements
+            self.secureRects = secureRects
+            self.refs = refs
+        }
+
         var promptSummary: String {
             GlideAccessibility.promptSummary(appName: appName, elements: elements)
         }
@@ -549,8 +557,24 @@ final class GlideAccessibility {
         )
     }
 
+    func setLatestForTesting(_ snapshot: Snapshot?) {
+        latest = snapshot
+    }
+
     /// Re-resolves a non-secure, non-review element once after a benign redraw when a unique match exists at roughly the same position.
-    func reResolve(id: Int, in window: GlideWindow, appName: String) throws -> GlideTarget {
+    func reResolve(
+        id: Int,
+        in window: GlideWindow,
+        appName: String,
+        scan: @escaping @Sendable (GlideWindow, String) async throws -> Snapshot = {
+            try await GlideAccessibility.scan(window: $0, name: $1)
+        },
+        validateCandidate: (AXUIElement, GlideWindow) -> (role: String, subrole: String?)? = { ref, window in
+            guard window.contains(ref),
+                  let role = GlideAccessibility.stringAttribute(kAXRoleAttribute, of: ref) else { return nil }
+            return (role, GlideAccessibility.stringAttribute(kAXSubroleAttribute, of: ref))
+        }
+    ) async throws -> GlideTarget {
         guard let entry = latest?.element(id: id), entry.info.pid == window.pid, !entry.info.isSecure else {
             throw GlideError.changed
         }
@@ -562,14 +586,15 @@ final class GlideAccessibility {
         guard !GlideInput.requiresReview(bundleIdentifier: bundleID), prevButton != .close else {
             throw GlideError.changed
         }
-        let fresh = try Self.scanSync(window: window, name: appName, checkCancellation: {})
+        let fresh = try await scan(window, appName)
+        try Task.checkCancellation()
         guard let matched = Self.matchingUniqueElement(previous: entry.info, in: fresh.elements),
               let ref = fresh.refs[matched.index],
-              window.contains(ref),
-              let role = Self.stringAttribute(kAXRoleAttribute, of: ref) else {
+              let attributes = validateCandidate(ref, window) else {
             throw GlideError.changed
         }
-        let subrole = Self.stringAttribute(kAXSubroleAttribute, of: ref)
+        let role = attributes.role
+        let subrole = attributes.subrole
         guard role != "AXSecureTextField", subrole != kAXSecureTextFieldSubrole else {
             throw GlideError.secure
         }

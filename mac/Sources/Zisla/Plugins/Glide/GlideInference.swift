@@ -140,7 +140,7 @@ extension GlideRuntime {
                 )
                 return try context.nextStep(response)
             },
-            target: { action in try screen.target(for: action, accessibility: accessibility) },
+            target: { action in try await screen.target(for: action, accessibility: accessibility) },
             perform: { action in
                 let target = try await screen.perform(action, accessibility: accessibility, replacing: context.replacement)
                 context.didPerform(action, target: target)

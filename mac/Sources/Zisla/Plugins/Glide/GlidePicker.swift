@@ -125,12 +125,84 @@ private extension CGFloat {
     }
 }
 
+struct GlidePickerHoverTarget: Sendable {
+    let rect: CGRect
+    let label: String
+    let targetWindow: GlideWindow
+}
+
+final class GlidePickerHoverCoalescer<Target: Sendable>: @unchecked Sendable {
+    private let queue: DispatchQueue
+    private let lock = NSLock()
+    private var pendingPoint: CGPoint?
+    private var isDraining = false
+    private var generation: UInt64 = 0
+    private let resolve: @Sendable (CGPoint) -> Target?
+    private let deliver: @Sendable (Target?, UInt64) -> Void
+
+    init(
+        queue: DispatchQueue = DispatchQueue(label: "\(GlidePlugin.id).picker.hover", qos: .userInteractive),
+        resolve: @escaping @Sendable (CGPoint) -> Target?,
+        deliver: @escaping @Sendable (Target?, UInt64) -> Void
+    ) {
+        self.queue = queue
+        self.resolve = resolve
+        self.deliver = deliver
+    }
+
+    func submit(_ point: CGPoint) {
+        let shouldStart = lock.withLock {
+            generation &+= 1
+            pendingPoint = point
+            guard !isDraining else { return false }
+            isDraining = true
+            return true
+        }
+        guard shouldStart else { return }
+        queue.async { [weak self] in
+            self?.drain()
+        }
+    }
+
+    func cancel() {
+        lock.withLock {
+            generation &+= 1
+            pendingPoint = nil
+        }
+    }
+
+    func isCurrent(_ candidate: UInt64) -> Bool {
+        lock.withLock { candidate == generation }
+    }
+
+    private func drain() {
+        while true {
+            let next: (point: CGPoint, generation: UInt64)? = lock.withLock {
+                guard let point = pendingPoint else {
+                    isDraining = false
+                    return nil
+                }
+                pendingPoint = nil
+                return (point, generation)
+            }
+            guard let next else { return }
+            let result = resolve(next.point)
+            guard isCurrent(next.generation) else { continue }
+            deliver(result, next.generation)
+        }
+    }
+}
+
 @MainActor
 final class GlidePicker {
     private var panels: [IslandPanel] = []
     private var keyMonitor: Any?
     private var globalKeyMonitor: Any?
+    private var didPushCursor = false
+    private var popCursor: () -> Void = { NSCursor.pop() }
     private var onComplete: ((GlideSelection?) -> Void)?
+
+    var hasKeyMonitors: Bool { keyMonitor != nil || globalKeyMonitor != nil }
 
     nonisolated static func isCancelKeyCode(_ keyCode: UInt16) -> Bool {
         keyCode == 53
@@ -163,13 +235,17 @@ final class GlidePicker {
     func begin(
         visualStyle: IslandVisualStyle = .frosted,
         surfaceTone: IslandSurfaceTone = .night,
+        screens: [NSScreen] = NSScreen.screens,
+        displayID: (NSScreen) -> CGDirectDisplayID? = { ScreenshotCaptureService.displayID(for: $0) },
+        pushCursor: () -> Void = { NSCursor.crosshair.push() },
+        popCursor: @escaping () -> Void = { NSCursor.pop() },
         onComplete: @escaping (GlideSelection?) -> Void
     ) {
         cancel(notify: false)
         self.onComplete = onComplete
         let hint = AppLocalization.text("悬停在任意内容上，点击即可选择")
-        for screen in NSScreen.screens {
-            guard let display = ScreenshotCaptureService.displayID(for: screen) else { continue }
+        for screen in screens {
+            guard let display = displayID(screen) else { continue }
             let view = GlidePickerView(
                 frame: CGRect(origin: .zero, size: screen.frame.size),
                 screenFrame: screen.frame,
@@ -198,6 +274,12 @@ final class GlidePicker {
             panel.orderFrontRegardless()
             panels.append(panel)
         }
+        guard !panels.isEmpty else {
+            self.onComplete = nil
+            onComplete(nil)
+            return
+        }
+        self.popCursor = popCursor
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             if Self.isCancelKeyCode(event.keyCode) {
                 self?.cancel(notify: true)
@@ -213,7 +295,8 @@ final class GlidePicker {
                 }
             }
         }
-        NSCursor.crosshair.push()
+        pushCursor()
+        didPushCursor = true
     }
 
     func cancel(notify: Bool = true) {
@@ -238,10 +321,12 @@ final class GlidePicker {
             NSEvent.removeMonitor(globalKeyMonitor)
             self.globalKeyMonitor = nil
         }
-        if !panels.isEmpty {
-            NSCursor.pop()
+        if didPushCursor {
+            didPushCursor = false
+            popCursor()
         }
         for panel in panels {
+            (panel.contentView as? GlidePickerView)?.cancelHover()
             panel.orderOut(nil)
             panel.close()
         }
@@ -274,10 +359,43 @@ final class GlidePicker {
         )
     }
 
-    fileprivate static func hitTarget(
+    nonisolated static func resolveHoverLabel<Node>(
+        element: Node,
+        fallback: String,
+        deadline: ContinuousClock.Instant,
+        now: () -> ContinuousClock.Instant = { .now },
+        directLabelOf: (Node) -> String?,
+        descendantTextOf: (Node) -> String,
+        parentOf: (Node) -> Node?,
+        ownLabelOf: (Node) -> String?
+    ) -> String {
+        guard now() < deadline else { return fallback }
+        if let direct = directLabelOf(element),
+           !direct.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return direct
+        }
+        guard now() < deadline else { return fallback }
+        let descendant = descendantTextOf(element).trimmingCharacters(in: .whitespacesAndNewlines)
+        if !descendant.isEmpty {
+            return descendant
+        }
+        var current: Node? = element
+        for _ in 0..<3 {
+            guard now() < deadline, let next = current.flatMap(parentOf) else { break }
+            current = next
+            guard now() < deadline else { break }
+            if let own = ownLabelOf(next),
+               !own.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return own
+            }
+        }
+        return fallback
+    }
+
+    nonisolated fileprivate static func hitTarget(
         at quartzPoint: CGPoint,
         display: CGDirectDisplayID
-    ) -> (rect: CGRect, label: String, targetWindow: GlideWindow)? {
+    ) -> GlidePickerHoverTarget? {
         let ownPID = getpid()
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         guard let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else {
@@ -307,46 +425,38 @@ final class GlidePicker {
             AXUIElementSetMessagingTimeout(element, 0.08)
             if let rect = elementRect(element),
                rect.width >= 6, rect.height >= 6 {
-                let directLabel = Self.directLabel(
-                    role: stringAttribute(kAXRoleAttribute, of: element),
-                    subrole: stringAttribute(kAXSubroleAttribute, of: element)
-                ) { stringAttribute($0, of: element) }
-                let resolvedLabel: String
-                if let directLabel {
-                    resolvedLabel = directLabel
-                } else {
-                    let descendant = GlideAccessibility.descendantText(of: element)
-                    if !descendant.isEmpty {
-                        resolvedLabel = descendant
-                    } else {
-                        let ancestor = GlideInput.ancestorLabel(
-                            of: element,
-                            maxHops: 3,
-                            parentOf: { GlideAccessibility.elementAttribute(kAXParentAttribute, of: $0) },
-                            labelOf: { node in
-                                let own = [kAXTitleAttribute, kAXDescriptionAttribute]
-                                    .compactMap { stringAttribute($0, of: node) }
-                                    .first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-                                if let own { return own }
-                                return GlideAccessibility.descendantText(of: node)
-                            }
-                        )
-                        resolvedLabel = ancestor.isEmpty ? ownerName : ancestor
+                let deadline = ContinuousClock.now + .milliseconds(80)
+                let resolvedLabel = resolveHoverLabel(
+                    element: element,
+                    fallback: ownerName,
+                    deadline: deadline,
+                    directLabelOf: { node in
+                        Self.directLabel(
+                            role: stringAttribute(kAXRoleAttribute, of: node),
+                            subrole: stringAttribute(kAXSubroleAttribute, of: node)
+                        ) { stringAttribute($0, of: node) }
+                    },
+                    descendantTextOf: { GlideAccessibility.descendantText(of: $0) },
+                    parentOf: { GlideAccessibility.elementAttribute(kAXParentAttribute, of: $0) },
+                    ownLabelOf: { node in
+                        [kAXTitleAttribute, kAXDescriptionAttribute]
+                            .compactMap { stringAttribute($0, of: node) }
+                            .first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
                     }
-                }
-                return (rect, resolvedLabel, targetWindow)
+                )
+                return GlidePickerHoverTarget(rect: rect, label: resolvedLabel, targetWindow: targetWindow)
             }
         }
-        return (windowBounds, ownerName, targetWindow)
+        return GlidePickerHoverTarget(rect: windowBounds, label: ownerName, targetWindow: targetWindow)
     }
 
-    private static func stringAttribute(_ name: String, of element: AXUIElement) -> String? {
+    nonisolated private static func stringAttribute(_ name: String, of element: AXUIElement) -> String? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else { return nil }
         return value as? String
     }
 
-    private static func elementRect(_ element: AXUIElement) -> CGRect? {
+    nonisolated private static func elementRect(_ element: AXUIElement) -> CGRect? {
         var posRef: CFTypeRef?
         var sizeRef: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &posRef) == .success,
@@ -462,11 +572,26 @@ private final class GlidePickerView: NSView {
     private let overlayState: GlidePickerOverlayState
     private let overlayHost: GlidePickerPassThroughHostingView<GlidePickerOverlayView>
 
-    private var hovered: (rect: CGRect, label: String, targetWindow: GlideWindow)?
+    private var hovered: GlidePickerHoverTarget?
     private var cursorLocation: CGPoint?
     private var dragOrigin: CGPoint?
     private var dragCurrent: CGPoint?
     private var tracking: NSTrackingArea?
+    private lazy var hoverCoalescer: GlidePickerHoverCoalescer<GlidePickerHoverTarget> = {
+        let display = self.display
+        return GlidePickerHoverCoalescer(
+            resolve: { point in
+                GlidePicker.hitTarget(at: point, display: display)
+            },
+            deliver: { [weak self] target, generation in
+                DispatchQueue.main.async {
+                    guard let self, self.hoverCoalescer.isCurrent(generation) else { return }
+                    self.hovered = target
+                    self.syncOverlay()
+                }
+            }
+        )
+    }()
 
     init(
         frame: CGRect,
@@ -538,16 +663,24 @@ private final class GlidePickerView: NSView {
         overlayState.cursorTopLeft = cursorLocation.map { CGPoint(x: $0.x, y: bounds.height - $0.y) }
     }
 
+    func cancelHover() {
+        hoverCoalescer.cancel()
+        cursorLocation = nil
+        hovered = nil
+        syncOverlay()
+    }
+
     override func mouseMoved(with event: NSEvent) {
         let local = convert(event.locationInWindow, from: nil)
         cursorLocation = local
         let screenPoint = CGPoint(x: screenFrame.minX + local.x, y: screenFrame.minY + local.y)
         let quartz = GlidePicker.quartzPoint(from: screenPoint)
-        hovered = GlidePicker.hitTarget(at: quartz, display: display)
         syncOverlay()
+        hoverCoalescer.submit(quartz)
     }
 
     override func mouseExited(with event: NSEvent) {
+        hoverCoalescer.cancel()
         cursorLocation = nil
         if dragOrigin == nil { hovered = nil }
         syncOverlay()
