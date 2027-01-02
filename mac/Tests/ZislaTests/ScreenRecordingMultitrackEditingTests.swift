@@ -181,7 +181,7 @@ struct ScreenRecordingMultitrackEditingTests {
         var result: Result<Void, Error>?
         #expect(try #require(model).importMedia([image], completion: { result = $0 }))
         let task = try #require(model?.operationTask)
-        weak var weakModel = model
+        weak let weakModel = model
         model = nil
         #expect(weakModel == nil)
         await task.value

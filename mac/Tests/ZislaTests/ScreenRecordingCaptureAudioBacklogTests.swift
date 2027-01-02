@@ -209,7 +209,8 @@ struct ScreenRecordingCaptureAudioBacklogTests {
                                         decodeTimeStamp: .invalid)
         var size = bytes
         var sample: CMSampleBuffer?
-        #expect(CMSampleBufferCreateReady(allocator: kCFAllocatorDefault, dataBuffer: try #require(block), formatDescription: nil,
+        let dataBuffer = try #require(block)
+        #expect(CMSampleBufferCreateReady(allocator: kCFAllocatorDefault, dataBuffer: dataBuffer, formatDescription: nil,
                                           sampleCount: 1, sampleTimingEntryCount: 1, sampleTimingArray: &timing,
                                           sampleSizeEntryCount: 1, sampleSizeArray: &size, sampleBufferOut: &sample) == noErr)
         return try #require(sample)

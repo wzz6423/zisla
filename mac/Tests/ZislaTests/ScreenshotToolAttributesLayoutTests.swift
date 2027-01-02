@@ -1,4 +1,5 @@
 import AppKit
+import ScreenCaptureKit
 import SwiftUI
 import Testing
 import ZislaCore
@@ -129,9 +130,16 @@ struct ScreenshotToolAttributesLayoutTests {
                         try #require(CGPreflightScreenCaptureAccess())
                         window.displayIfNeeded()
                         CATransaction.flush()
-                        let frame = try #require(CGWindowListCreateImage(
-                            .null, .optionIncludingWindow, CGWindowID(window.windowNumber), [.bestResolution, .boundsIgnoreFraming]
-                        ))
+                        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+                        let owned = try #require(content.windows.first { $0.windowID == CGWindowID(window.windowNumber) })
+                        let configuration = SCStreamConfiguration()
+                        configuration.width = Int(host.bounds.width * window.backingScaleFactor)
+                        configuration.height = Int(host.bounds.height * window.backingScaleFactor)
+                        configuration.showsCursor = false
+                        configuration.ignoreShadowsSingleWindow = true
+                        let frame = try await SCScreenshotManager.captureImage(
+                            contentFilter: SCContentFilter(desktopIndependentWindow: owned), configuration: configuration
+                        )
                         image = NSBitmapImageRep(cgImage: frame)
                     } else {
                         image = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))

@@ -173,10 +173,13 @@ struct ScreenRecordingMediaGroupingViewTests {
         guard let menu = notification.object as? NSMenu,
               let index = menu.items.firstIndex(where: { $0.title == title }) else { return }
         titles = menu.items.map(\.title)
+        nonisolated(unsafe) let trackedMenu = menu
         RunLoop.main.perform(inModes: [.eventTracking]) {
-            menu.cancelTrackingWithoutAnimation()
-            menu.performActionForItem(at: index)
-            self.selected = true
+            MainActor.assumeIsolated {
+                trackedMenu.cancelTrackingWithoutAnimation()
+                trackedMenu.performActionForItem(at: index)
+                self.selected = true
+            }
         }
     }
 }

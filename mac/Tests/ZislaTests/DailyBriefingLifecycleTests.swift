@@ -173,7 +173,7 @@ struct DailyBriefingLifecycleTests {
         let restartedReads = fixture.reads
         fixture.inputHandlers[0]()
         #expect(fixture.reads == restartedReads)
-        weak var retained = controller
+        weak let retained = controller
         controller = nil
         #expect(retained == nil)
         try await eventually { await fixture.sleeper.deadlines.isEmpty }

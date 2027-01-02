@@ -322,7 +322,7 @@ struct ImageToolsExtractionTests {
         #expect(extracted.width == 16 && extracted.height == 10)
         #expect(try pixel(extracted, x: 3, y: 3).alphaComponent == 1)
         #expect(try pixel(extracted, x: 12, y: 8).alphaComponent == 0)
-        await model.recordEdit(extracted, for: fixture.input)?.value
+        _ = await model.recordEdit(extracted, for: fixture.input)?.value
         model.startEdited(service: service)
         for await busy in model.$isProcessing.values { if !busy { break } }
         let item = try #require(model.batch?.items.first)

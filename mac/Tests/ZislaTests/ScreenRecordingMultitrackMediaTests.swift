@@ -164,7 +164,7 @@ struct ScreenRecordingMultitrackMediaTests {
             .init(trackID: "text", content: .annotation(project.edits.annotations![0].id), start: 0, sourceEnd: 1),
         ])
         var media: RecordingMultitrackMedia? = try await RecordingMultitrackMedia.prepare(project: project, directory: fixture.directory)
-        weak var released = media
+        weak let released = media
         #expect(media?.videoTracks.isEmpty == true && media?.composition.tracks.isEmpty == true)
         try await media?.addPlaybackClock()
         let clock = try #require(media?.playbackClockTrackID)

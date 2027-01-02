@@ -352,7 +352,7 @@ struct AutomaticPowerModeServiceTests {
     func stoppingOrManualPausingQueuedWorkPreventsAllSystemCommands(action: String) async throws {
         let fixture = try PowerFixture()
         var service: AutomaticPowerModeService? = fixture.service()
-        weak var reference = service
+        weak let reference = service
         var settings = FeatureSettings(automaticPowerModeEnabled: true, powerAdapterDefaultMode: .highPower)
         service?.apply(settings: settings, snapshot: fixture.snapshot())
         let task = try #require(service?.updateTask)

@@ -307,16 +307,10 @@ actor AudioImportService {
             throw SoundPackError.invalidAudio(L10n.tr("无法创建目标音频缓冲区"))
         }
 
-        var providedInput = false
+        let input = SinglePCMBufferConverterInput(buffer: sourceBuffer)
         var conversionError: NSError?
         let status = converter.convert(to: outputBuffer, error: &conversionError) { _, inputStatus in
-            if providedInput {
-                inputStatus.pointee = .endOfStream
-                return nil
-            }
-            providedInput = true
-            inputStatus.pointee = .haveData
-            return sourceBuffer
+            input.nextBuffer(inputStatus)
         }
         if let conversionError {
             throw SoundPackError.invalidAudio(conversionError.localizedDescription)

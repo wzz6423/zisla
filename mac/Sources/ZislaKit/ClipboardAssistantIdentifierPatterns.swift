@@ -4,7 +4,6 @@ import os
 enum ClipboardAssistantRegexCache {
     private final class State {
         let cache: NSCache<NSString, NSRegularExpression>
-        var compileCount = 0
 
         init() {
             let cache = NSCache<NSString, NSRegularExpression>()
@@ -14,6 +13,7 @@ enum ClipboardAssistantRegexCache {
     }
 
     private static let state = OSAllocatedUnfairLock(uncheckedState: State())
+    @TaskLocal private static var scopedCompileCount: OSAllocatedUnfairLock<Int>?
 
     static func regex(_ pattern: String, options: NSRegularExpression.Options = []) -> NSRegularExpression? {
         let key = "\(options.rawValue)\u{0}\(pattern)" as NSString
@@ -21,7 +21,7 @@ enum ClipboardAssistantRegexCache {
             if let cached = state.cache.object(forKey: key) {
                 return cached
             }
-            state.compileCount += 1
+            scopedCompileCount?.withLock { $0 += 1 }
             guard let compiled = try? NSRegularExpression(pattern: pattern, options: options) else {
                 return nil
             }
@@ -30,12 +30,10 @@ enum ClipboardAssistantRegexCache {
         }
     }
 
-    static func resetCompileCount() {
-        state.withLockUnchecked { $0.compileCount = 0 }
-    }
-
-    static var currentCompileCount: Int {
-        state.withLockUnchecked { $0.compileCount }
+    static func measureCompiles<T>(_ operation: () throws -> T) rethrows -> (result: T, count: Int) {
+        let counter = OSAllocatedUnfairLock(initialState: 0)
+        let result = try $scopedCompileCount.withValue(counter, operation: operation)
+        return (result, counter.withLock { $0 })
     }
 }
 

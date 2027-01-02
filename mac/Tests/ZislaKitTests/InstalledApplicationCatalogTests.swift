@@ -225,6 +225,7 @@ struct InstalledApplicationCatalogTests {
         return url
     }
 
+    @discardableResult
     private static func makeBundle(
         named name: String,
         bundleIdentifier: String,

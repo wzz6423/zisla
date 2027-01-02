@@ -175,7 +175,7 @@ struct ScreenRecordingCaptureTimingTests {
             CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!)
         } == noErr)
         var mixer: ScreenRecordingCaptureAudioMixer? = try ScreenRecordingCaptureAudioMixer(description: description)
-        weak var retainedMixer = mixer
+        weak let retainedMixer = mixer
         let output = try #require(mixer).mix(source.buffer)
         mixer = nil
         #expect(retainedMixer == nil, "The mixer must release its native converter with its owner")

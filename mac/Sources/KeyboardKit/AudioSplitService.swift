@@ -575,16 +575,10 @@ actor AudioSplitService {
             throw AudioSplitError.conversionFailed
         }
 
-        var providedInput = false
+        let input = SinglePCMBufferConverterInput(buffer: source)
         var conversionError: NSError?
         let status = converter.convert(to: output, error: &conversionError) { _, inputStatus in
-            if providedInput {
-                inputStatus.pointee = .endOfStream
-                return nil
-            }
-            providedInput = true
-            inputStatus.pointee = .haveData
-            return source
+            input.nextBuffer(inputStatus)
         }
         guard conversionError == nil, output.frameLength > 0 else {
             throw AudioSplitError.conversionFailed

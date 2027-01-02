@@ -598,7 +598,7 @@ struct KeyboardSoundModuleViewTests {
         #expect(KeyboardTypingStatsDashboardView.historyCharacterCountUpperBound(for: []) == 1)
     }
 
-    @Test
+    @Test @MainActor
     func dashboardCompactCountTextUsesKAndWBoundaries() {
         #expect(KeyboardTypingStatsDashboardView.compactCountText(-1) == "0")
         #expect(KeyboardTypingStatsDashboardView.compactCountText(999) == "999")

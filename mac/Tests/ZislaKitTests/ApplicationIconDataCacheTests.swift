@@ -1,4 +1,5 @@
 import AppKit
+import os
 import Testing
 
 @testable import ZislaKit
@@ -53,15 +54,15 @@ struct ApplicationIconDataCacheTests {
         defer { cache.cancelPendingRetries() }
         let expectedValue = cache.data(for: "expected", load: { [image] })
         let expected = try #require(expectedValue)
-        var images: [NSImage] = []
+        let images = OSAllocatedUnfairLock<[NSImage]>(uncheckedState: [])
         switch failure {
         case .unavailable: break
-        case .undrawable: images = [NSImage(size: NSSize(width: 64, height: 64))]
+        case .undrawable: images.withLockUnchecked { $0 = [NSImage(size: NSSize(width: 64, height: 64))] }
         case .transparent:
             let blank = NSImage(size: NSSize(width: 64, height: 64))
             blank.addRepresentation(try #require(makeBitmap(pixelSize: 64)))
-            images = [blank]
-        case .placeholder: images = [placeholder]
+            images.withLockUnchecked { $0 = [blank] }
+        case .placeholder: images.withLockUnchecked { $0 = [placeholder] }
         }
         var changes: [String] = []
         let observer = NotificationCenter.default.addObserver(
@@ -75,7 +76,7 @@ struct ApplicationIconDataCacheTests {
         defer { NotificationCenter.default.removeObserver(observer) }
         var loadCount = 0
 
-        let initial = cache.data(for: "app", load: { loadCount += 1; return images })
+        let initial = cache.data(for: "app", load: { loadCount += 1; return images.withLockUnchecked { $0 } })
         try #require(initial == nil)
         await clock.scheduled(1)
         #expect(cache.data(for: "app", load: { [image] }) == nil)
@@ -86,7 +87,7 @@ struct ApplicationIconDataCacheTests {
         #expect(loadCount == 2)
         #expect(changes.isEmpty)
 
-        images = [image]
+        images.withLockUnchecked { $0 = [image] }
         try clock.advance()
         await clock.completed(2)
         #expect(changes == ["app"])
@@ -181,11 +182,11 @@ struct ApplicationIconDataCacheTests {
     func rechecksApplicationLocationAfterTransientFailure() async throws {
         let clock = ApplicationIconRetryClock()
         let image = try #require(makeImage(pixelSize: 64))
-        var available = false
+        let available = OSAllocatedUnfairLock(initialState: false)
         let cache = ApplicationIconDataCache(
             genericIcons: [],
             waitForRetry: { try await clock.wait() },
-            applicationURL: { _ in available ? URL(fileURLWithPath: "/fake/Player.app") : nil },
+            applicationURL: { _ in available.withLock { $0 } ? URL(fileURLWithPath: "/fake/Player.app") : nil },
             fileIcon: { _ in image },
             runningApplication: { _ in nil }
         )
@@ -202,7 +203,7 @@ struct ApplicationIconDataCacheTests {
 
         #expect(cache.data(forApplication: "test.player", bundleIdentifier: "test.player", processIdentifier: 42) == nil)
         await clock.scheduled(1)
-        available = true
+        available.withLock { $0 = true }
         try clock.advance()
         await clock.completed(1)
 
@@ -231,12 +232,12 @@ struct ApplicationIconDataCacheTests {
     func rejectsAProcessIdentifierReusedByAnotherApplicationDuringRetry() async throws {
         let clock = ApplicationIconRetryClock()
         let image = try #require(makeImage(pixelSize: 64))
-        var application: (bundleIdentifier: String?, icon: NSImage?)? = ("test.player", nil)
+        let application = OSAllocatedUnfairLock<(bundleIdentifier: String?, icon: NSImage?)?>(uncheckedState: ("test.player", nil))
         let cache = ApplicationIconDataCache(
             genericIcons: [],
             waitForRetry: { try await clock.wait() },
             applicationURL: { _ in nil },
-            runningApplication: { _ in application }
+            runningApplication: { _ in application.withLockUnchecked { $0 } }
         )
         defer { cache.cancelPendingRetries() }
         let expectedValue = cache.data(for: "expected", load: { [image] })
@@ -249,13 +250,13 @@ struct ApplicationIconDataCacheTests {
         )
         try #require(initial == nil)
         await clock.scheduled(1)
-        application = ("test.other", image)
+        application.withLockUnchecked { $0 = ("test.other", image) }
         try clock.advance()
         await clock.completed(1)
         try #require(clock.scheduledCount == 2)
         #expect(cache.data(for: "test.player", load: { [image] }) == nil)
 
-        application = ("test.player", image)
+        application.withLockUnchecked { $0 = ("test.player", image) }
         try clock.advance()
         await clock.completed(2)
         #expect(cache.data(for: "test.player", load: { [] }) == expected)
@@ -315,18 +316,18 @@ struct ApplicationIconDataCacheTests {
             queue: .main
         ) { _ in MainActor.assumeIsolated { notifications += 1 } }
         defer { NotificationCenter.default.removeObserver(observer) }
-        var staleImages: [NSImage] = []
-        var newImages: [NSImage] = []
+        let staleImages = OSAllocatedUnfairLock<[NSImage]>(uncheckedState: [])
+        let newImages = OSAllocatedUnfairLock<[NSImage]>(uncheckedState: [])
         var staleLoads = 0
         var newLoads = 0
 
-        #expect(cache.data(for: "app", load: { staleLoads += 1; return staleImages }) == nil)
+        #expect(cache.data(for: "app", load: { staleLoads += 1; return staleImages.withLockUnchecked { $0 } }) == nil)
         await clock.scheduled(1)
         cache.cancelPendingRetries()
-        #expect(cache.data(for: "app", load: { newLoads += 1; return newImages }) == nil)
+        #expect(cache.data(for: "app", load: { newLoads += 1; return newImages.withLockUnchecked { $0 } }) == nil)
         await clock.scheduled(2)
         try #require(newLoads == 1)
-        staleImages = [staleImage]
+        staleImages.withLockUnchecked { $0 = [staleImage] }
         try clock.advance()
         await clock.completed(1)
         #expect(staleLoads == 1)
@@ -335,7 +336,7 @@ struct ApplicationIconDataCacheTests {
         #expect(cache.data(for: "app", load: { [staleImage] }) == nil)
         #expect(newLoads == 1)
 
-        newImages = [image]
+        newImages.withLockUnchecked { $0 = [image] }
         try clock.advance()
         await clock.completed(2)
         #expect(notifications == 1)
@@ -352,7 +353,7 @@ struct ApplicationIconDataCacheTests {
             applicationURL: { _ in nil },
             runningApplication: { _ in nil }
         )
-        weak var released = cache
+        weak let released = cache
 
         #expect(cache?.data(
             forApplication: "test.player",
@@ -425,12 +426,12 @@ struct ApplicationIconDataCacheTests {
     func stopsRetryingPIDOnlySourceWhenProcessExits() async throws {
         let clock = ApplicationIconRetryClock()
         let image = try #require(makeImage(pixelSize: 64))
-        var application: (bundleIdentifier: String?, icon: NSImage?)? = (nil, nil)
+        let application = OSAllocatedUnfairLock<(bundleIdentifier: String?, icon: NSImage?)?>(uncheckedState: (nil, nil))
         let cache = ApplicationIconDataCache(
             genericIcons: [],
             waitForRetry: { try await clock.wait() },
             applicationURL: { _ in nil },
-            runningApplication: { _ in application }
+            runningApplication: { _ in application.withLockUnchecked { $0 } }
         )
         defer { cache.cancelPendingRetries() }
         let expectedValue = cache.data(for: "expected", load: { [image] })
@@ -442,7 +443,7 @@ struct ApplicationIconDataCacheTests {
             processIdentifier: 42
         ) == nil)
         await clock.scheduled(1)
-        application = nil
+        application.withLockUnchecked { $0 = nil }
         try clock.advance()
         await clock.completed(1)
 

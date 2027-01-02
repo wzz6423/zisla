@@ -838,7 +838,7 @@ struct ScreenRecordingCaptureTests {
         system.session.firstFrame.resolve(.success(100))
         system.session.cancelError = .unavailable
         var service: ScreenRecordingService? = ScreenRecordingService(dependencies: system.dependencies())
-        weak var released = service
+        weak let released = service
         try await service!.start(configuration: .init(), directory: system.directory)
         await service!.cancel()
         #expect(service!.phase == .idle)
@@ -1030,7 +1030,8 @@ struct ScreenRecordingCaptureTests {
                                         presentationTimeStamp: CMTime(value: 100, timescale: 1), decodeTimeStamp: .invalid)
         var size = 2
         var sample: CMSampleBuffer?
-        #expect(CMSampleBufferCreateReady(allocator: kCFAllocatorDefault, dataBuffer: try #require(block),
+        let dataBuffer = try #require(block)
+        #expect(CMSampleBufferCreateReady(allocator: kCFAllocatorDefault, dataBuffer: dataBuffer,
                                           formatDescription: packet.buffer.formatDescription, sampleCount: 480,
                                           sampleTimingEntryCount: 1, sampleTimingArray: &timing,
                                           sampleSizeEntryCount: 1, sampleSizeArray: &size, sampleBufferOut: &sample) == noErr)

@@ -448,8 +448,9 @@ struct VerticalCompactStatusTests {
             rect.fill()
             return true
         }
+        let artworkData = try #require(icon.tiffRepresentation)
         let presentation = CompactPillStatusPresentation(priority: .mail,
-                                                         notice: IslandNotice(id: "mail-insets", title: "fixture", artworkData: try #require(icon.tiffRepresentation)),
+                                                         notice: IslandNotice(id: "mail-insets", title: "fixture", artworkData: artworkData),
                                                          text: "")
         let length = presentation.length(thickness: thickness, edge: edge)
         #expect(length == thickness - 8 + 24, "An empty status reserves its actual icon and two 12pt insets")

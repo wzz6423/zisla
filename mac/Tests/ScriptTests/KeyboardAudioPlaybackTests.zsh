@@ -15,7 +15,7 @@ import sys
 
 source, module, root = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
 shutil.copyfile(source, root / 'KeyboardAudioEngine.swift')
-for name in ['KeySound', 'SwitchProfile', 'SoundPack', 'SoundPackResolver', 'KeyboardLayout']:
+for name in ['KeySound', 'SwitchProfile', 'SoundPack', 'SoundPackResolver', 'KeyboardLayout', 'SinglePCMBufferConverterInput']:
     shutil.copyfile(module / 'Sources/KeyboardKit' / (name + '.swift'), root / (name + '.swift'))
 fixture = root / 'Fixtures.bundle'
 fixture.mkdir()

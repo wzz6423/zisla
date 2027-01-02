@@ -1,4 +1,5 @@
 import AppKit
+import os
 import Testing
 import ZislaCore
 @testable import ZislaKit
@@ -185,19 +186,19 @@ struct IslandDisplayLayoutTests {
     @Test @MainActor
     func unpluggingAndReconnectingRestoresOverridesWithoutMutatingSavedSettings() throws {
         let content = NSView()
-        var screens = [builtIn, external]
+        let screens = OSAllocatedUnfairLock(initialState: [builtIn, external])
         let overrides = ["external": IslandDisplaySettings(mode: .pill,
                                                            placement: IslandPlacement(mode: .custom, edge: .right, offset: 0.7))]
         let coordinator = OverlayCoordinator(contentView: content,
                                              layoutEngine: ScreenLayoutEngine(configuration: ScreenLayoutConfiguration(displaySettings: overrides)))
-        coordinator.screenSnapshotProvider = { screens }
+        coordinator.screenSnapshotProvider = { screens.withLock { $0 } }
         coordinator.start()
         defer { coordinator.stop() }
         #expect(coordinator.layouts.last?.style == .pill)
-        screens = [external]
+        screens.withLock { $0 = [external] }
         coordinator.refreshScreens()
         #expect(coordinator.layouts.first?.style == .notch)
-        screens = [builtIn, external]
+        screens.withLock { $0 = [builtIn, external] }
         coordinator.refreshScreens()
         #expect(coordinator.layouts.last?.style == .pill && coordinator.layouts.last?.edge == .right)
         let layout = try #require(coordinator.layouts.last)
