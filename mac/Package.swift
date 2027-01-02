@@ -27,6 +27,8 @@ let linkedSDKVersion: String = {
     return output
 }()
 
+let linkedSDKMajorVersion = Int(linkedSDKVersion.split(separator: ".").first ?? "") ?? 0
+
 let package = Package(
     name: "zisla",
     platforms: [
@@ -196,12 +198,14 @@ let package = Package(
         .testTarget(
             name: "ZislaTests",
             dependencies: ["Zisla", "ZislaCore", "ZislaLipReading", "CLipReadingORT", "KeyboardKit", "Sparkle"],
-            linkerSettings: [
-                .unsafeFlags([
-                    "-Xlinker", "-rpath",
-                    "-Xlinker", "@loader_path/../../..",
-                ]),
-            ]
+            linkerSettings: linkedSDKMajorVersion < 27
+                ? [
+                    .unsafeFlags([
+                        "-Xlinker", "-rpath",
+                        "-Xlinker", "@loader_path/../../..",
+                    ]),
+                ]
+                : []
         ),
     ]
 )

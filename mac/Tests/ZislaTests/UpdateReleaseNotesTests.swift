@@ -271,7 +271,7 @@ struct UpdateReleaseNotesStoreTests {
 
     @Test
     func usesTheDownloadTagInsteadOfAPermanentFeedTag() throws {
-        let item = try #require(SUAppcastItem(dictionary: [
+        let item = try #require(makeAppcastItem([
             "sparkle:version": "23",
             "sparkle:shortVersionString": "1.2.3",
             "enclosure": ["url": "https://gitee.com/wzz6423/zisla/releases/download/v1.2.3-preview.2/zisla.zip", "length": "1"],
@@ -281,7 +281,7 @@ struct UpdateReleaseNotesStoreTests {
 
     @Test(arguments: ["1.2.3", "v1.2.3", "1.2.3+build.4"])
     func informationalUpdatesUseTheirVersionTag(version: String) throws {
-        let item = try #require(SUAppcastItem(dictionary: [
+        let item = try #require(makeAppcastItem([
             "sparkle:version": "23",
             "sparkle:shortVersionString": version,
             "link": "https://github.com/wzz6423/zisla/releases",
@@ -301,7 +301,7 @@ struct UpdateReleaseNotesStoreTests {
         let delegate = SparkleFeedDelegate(feeds: SparkleFeedPair(gitee: url, github: url))
         let updater = SPUUpdater(hostBundle: .main, applicationBundle: .main, userDriver: driver, delegate: delegate)
         delegate.onUpdatePrepared = { driver.recordPendingUpdate($0) }
-        let item = try #require(SUAppcastItem(dictionary: [
+        let item = try #require(makeAppcastItem([
             "sparkle:version": "23",
             "sparkle:shortVersionString": "1.2.3",
             "enclosure": ["url": "https://github.com/wzz6423/zisla/releases/download/v1.2.3/zisla.zip", "length": "1"],
@@ -312,6 +312,24 @@ struct UpdateReleaseNotesStoreTests {
         #expect(installed.release.tagName == "v1.2.3")
         #expect(installed.notes == nil)
     }
+}
+
+// Sparkle 2 exposes no non-deprecated public initializer for SUAppcastItem;
+// isolate the legacy dictionary initializer behind a test-only witness.
+private protocol AppcastItemFactory {
+    func makeItem(dictionary: [AnyHashable: Any]) -> SUAppcastItem?
+}
+
+private struct DeprecatedAppcastItemFactory: AppcastItemFactory {
+    @available(*, deprecated)
+    func makeItem(dictionary: [AnyHashable: Any]) -> SUAppcastItem? {
+        SUAppcastItem(dictionary: dictionary)
+    }
+}
+
+private func makeAppcastItem(_ dictionary: [AnyHashable: Any]) -> SUAppcastItem? {
+    let factory: any AppcastItemFactory = DeprecatedAppcastItemFactory()
+    return factory.makeItem(dictionary: dictionary)
 }
 
 private final class ReleaseNotesURLProtocol: URLProtocol, @unchecked Sendable {

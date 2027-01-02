@@ -255,7 +255,7 @@ struct LipReadingCaptureSessionTests {
 
         let buffer = try Self.makePixelBuffer(width: 16, height: 16)
         // Feed 28 seconds at 25 fps (past maximumCaptureDuration = 20s).
-        try sampleQueue.sync {
+        sampleQueue.sync {
             for index in 0...700 {
                 session.processSample(presentationTime: Double(index) * 0.04, pixelBuffer: buffer)
             }
@@ -298,7 +298,7 @@ struct LipReadingCaptureSessionTests {
         #expect(driver.waitForStart())
 
         let buffer = try Self.makePixelBuffer(width: 16, height: 16)
-        try sampleQueue.sync {
+        sampleQueue.sync {
             for index in 0..<40 {
                 session.processSample(presentationTime: Double(index) * 0.04, pixelBuffer: buffer)
             }
