@@ -64,6 +64,8 @@ final class MediaRemoteAdapterClient: MediaRemoteAdapterControlling {
     private var listener: Process?
     private var listenerPipe: Pipe?
     private var listenerLifecyclePipe: Pipe?
+    private var listenerStreamContinuation: AsyncStream<Data>.Continuation?
+    private var listenerStreamTask: Task<Void, Never>?
     private var listenerToken: UUID?
 
     init(
@@ -88,8 +90,10 @@ final class MediaRemoteAdapterClient: MediaRemoteAdapterControlling {
         let token = UUID()
         let pipe = Pipe()
         let lifecyclePipe = Pipe()
-        let decoder = MediaRemoteAdapterStreamDecoder { event in
-            Task { @MainActor in onEvent(event) }
+        let (stream, continuation) = AsyncStream.makeStream(of: Data.self)
+        let streamTask = Self.startStreamConsumer(stream: stream) { [weak self, token] event in
+            guard let self, self.listenerToken == token else { return }
+            onEvent(event)
         }
         let process = Self.configuredProcess(
             resources: resources,
@@ -100,12 +104,15 @@ final class MediaRemoteAdapterClient: MediaRemoteAdapterControlling {
         process.environment = Self.parentLifecycleEnvironment()
         process.terminationHandler = { [weak self] _ in
             pipe.fileHandleForReading.readabilityHandler = nil
+            continuation.finish()
             Self.closePipe(lifecyclePipe)
             Task { @MainActor [weak self, token] in
                 guard let self, self.listenerToken == token else { return }
                 self.listener = nil
                 self.listenerPipe = nil
                 self.listenerLifecyclePipe = nil
+                self.listenerStreamContinuation = nil
+                self.listenerStreamTask = nil
                 self.listenerToken = nil
                 onTermination()
             }
@@ -114,9 +121,10 @@ final class MediaRemoteAdapterClient: MediaRemoteAdapterControlling {
             let data = handle.availableData
             guard !data.isEmpty else {
                 handle.readabilityHandler = nil
+                continuation.finish()
                 return
             }
-            Task { await decoder.append(data) }
+            continuation.yield(data)
         }
 
         do {
@@ -124,10 +132,14 @@ final class MediaRemoteAdapterClient: MediaRemoteAdapterControlling {
             listener = process
             listenerPipe = pipe
             listenerLifecyclePipe = lifecyclePipe
+            listenerStreamContinuation = continuation
+            listenerStreamTask = streamTask
             listenerToken = token
             return true
         } catch {
             pipe.fileHandleForReading.readabilityHandler = nil
+            continuation.finish()
+            streamTask.cancel()
             Self.closePipe(lifecyclePipe)
             return false
         }
@@ -136,8 +148,12 @@ final class MediaRemoteAdapterClient: MediaRemoteAdapterControlling {
     func stop() {
         let listenerProcess = self.listener
         let lifecyclePipe = self.listenerLifecyclePipe
+        let streamContinuation = self.listenerStreamContinuation
+        let streamTask = self.listenerStreamTask
         listenerToken = nil
         listenerPipe?.fileHandleForReading.readabilityHandler = nil
+        streamContinuation?.finish()
+        streamTask?.cancel()
         Self.closePipe(lifecyclePipe)
         if let listenerProcess, listenerProcess.isRunning {
             Self.terminate(listenerProcess)
@@ -145,9 +161,32 @@ final class MediaRemoteAdapterClient: MediaRemoteAdapterControlling {
         self.listener = nil
         listenerPipe = nil
         self.listenerLifecyclePipe = nil
+        self.listenerStreamContinuation = nil
+        self.listenerStreamTask = nil
 
         for process in commandLifecycle.incrementGenerationAndDrainProcesses() where process.isRunning {
             Self.terminate(process)
+        }
+    }
+
+    nonisolated static func startStreamConsumer(
+        stream: AsyncStream<Data>,
+        onEvent: @escaping @MainActor (MediaRemoteAdapterEvent) -> Void
+    ) -> Task<Void, Never> {
+        Task.detached(priority: .userInitiated) {
+            var decoder = MediaRemoteAdapterStreamDecoder()
+            for await chunk in stream {
+                if Task.isCancelled { break }
+                let events = decoder.append(chunk)
+                guard !events.isEmpty else { continue }
+                // Await main-actor delivery per chunk so rapid state flips stay FIFO.
+                await MainActor.run {
+                    guard !Task.isCancelled else { return }
+                    for event in events {
+                        onEvent(event)
+                    }
+                }
+            }
         }
     }
 
@@ -426,24 +465,21 @@ private final class LockedFlag: @unchecked Sendable {
     }
 }
 
-private actor MediaRemoteAdapterStreamDecoder {
+private struct MediaRemoteAdapterStreamDecoder {
     private var buffer = Data()
-    private let onEvent: @Sendable (MediaRemoteAdapterEvent) -> Void
 
-    init(onEvent: @escaping @Sendable (MediaRemoteAdapterEvent) -> Void) {
-        self.onEvent = onEvent
-    }
-
-    func append(_ data: Data) {
+    mutating func append(_ data: Data) -> [MediaRemoteAdapterEvent] {
         buffer.append(data)
+        var events: [MediaRemoteAdapterEvent] = []
         while let newline = buffer.firstIndex(of: 0x0A) {
             let line = Data(buffer[..<newline])
             buffer.removeSubrange(...newline)
             guard !line.isEmpty,
                   let event = try? JSONDecoder().decode(MediaRemoteAdapterEvent.self, from: line)
             else { continue }
-            onEvent(event)
+            events.append(event)
         }
+        return events
     }
 }
 
