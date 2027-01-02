@@ -62,6 +62,7 @@ protocol TeleprompterSpeechRecognitionBackend {
         locale: Locale,
         contextualStrings: [String],
         useAlternatives: Bool,
+        onReady: @escaping @MainActor @Sendable () -> Void,
         onTranscript: @escaping @MainActor @Sendable ([String], Bool) -> Void,
         onFailure: @escaping @MainActor @Sendable (String) -> Void
     ) -> Result<any TeleprompterSpeechRecognizing, TeleprompterVoiceFollowStartError>
@@ -88,6 +89,7 @@ final class TeleprompterVoiceFollower: ObservableObject {
 
     static let lipRollingWindowSeconds: Double = 3.5
     static let lipInferenceInterval: Duration = .milliseconds(1_200)
+    static let defaultSilenceTimeout: Duration = .milliseconds(4_500)
     static let maxConsecutiveEmptyRestarts = 3
 
     @Published private(set) var state: TeleprompterVoiceFollowState = .idle
@@ -170,7 +172,7 @@ final class TeleprompterVoiceFollower: ObservableObject {
         locale: Locale? = nil,
         systemLocale: Locale = .autoupdatingCurrent,
         configuredLanguageProvider: (() -> AppLanguage?)? = nil,
-        silenceTimeout: Duration = .milliseconds(1_800),
+        silenceTimeout: Duration = defaultSilenceTimeout,
         scheduleSilenceCheck: SilenceScheduler? = nil,
         sleepForLipInterval: LipInferenceSleeper? = nil,
         now: @escaping MonotonicClock = { ProcessInfo.processInfo.systemUptime },
@@ -322,18 +324,22 @@ final class TeleprompterVoiceFollower: ObservableObject {
     }
 
     private func beginAudioAndOptionalLip(startID: UUID) {
-        guard beginAudioStreaming(startID: startID) else { return }
-        if recognitionMode == .audioAndLip {
-            checkAndStartCombinedLipReading(startID: startID)
-        }
+        beginAudioStreaming(startID: startID, startCombinedLip: recognitionMode == .audioAndLip)
     }
 
     @discardableResult
-    private func beginAudioStreaming(startID: UUID) -> Bool {
+    private func beginAudioStreaming(startID: UUID, startCombinedLip: Bool) -> Bool {
         let result = backend.startStreaming(
             locale: activeLocale,
             contextualStrings: activeContextualStrings,
             useAlternatives: recognitionMode == .audioAndLip,
+            onReady: { [weak self] in
+                guard let self, self.activeStartID == startID else { return }
+                self.state = .listening
+                if startCombinedLip {
+                    self.checkAndStartCombinedLipReading(startID: startID)
+                }
+            },
             onTranscript: { [weak self] candidates, isFinal in
                 self?.handleTranscript(candidates, isFinal: isFinal, startID: startID)
             },
@@ -345,8 +351,6 @@ final class TeleprompterVoiceFollower: ObservableObject {
         switch result {
         case .success(let session):
             teardown.setSession(session)
-            state = .listening
-            armSilenceTimer(startID: startID)
             return true
         case .failure(.unavailable(let message)):
             failStart(startID: startID, state: .unavailable(message))
@@ -444,7 +448,6 @@ final class TeleprompterVoiceFollower: ObservableObject {
             self.isLipCaptureActive = true
             if required {
                 self.state = .listening
-                self.armSilenceTimer(startID: startID)
             }
             let loopTask = Task { @MainActor [weak self] in
                 while !Task.isCancelled {
@@ -518,11 +521,12 @@ final class TeleprompterVoiceFollower: ObservableObject {
             }
             // Restart streaming without resetting matcher.cursor so recognition continues past Apple's session cap.
             teardown.stopAudio()
+            teardown.cancelSilence()
             lastTranscriptTokenCount = 0
             transcriptBaselineCount = 0
             lastEffectiveTokens = []
             sessionReceivedTranscript = false
-            beginAudioStreaming(startID: startID)
+            beginAudioStreaming(startID: startID, startCombinedLip: false)
         }
     }
 
@@ -798,6 +802,7 @@ final class LiveTeleprompterSpeechBackend: TeleprompterSpeechRecognitionBackend 
         locale: Locale,
         contextualStrings: [String],
         useAlternatives: Bool,
+        onReady: @escaping @MainActor @Sendable () -> Void,
         onTranscript: @escaping @MainActor @Sendable ([String], Bool) -> Void,
         onFailure: @escaping @MainActor @Sendable (String) -> Void
     ) -> Result<any TeleprompterSpeechRecognizing, TeleprompterVoiceFollowStartError> {
@@ -848,6 +853,7 @@ final class LiveTeleprompterSpeechBackend: TeleprompterSpeechRecognitionBackend 
                             session: session,
                             locale: locale,
                             contextualStrings: contextualStrings,
+                            onReady: onReady,
                             onTranscript: onTranscript,
                             onFailure: onFailure
                         )
@@ -862,6 +868,9 @@ final class LiveTeleprompterSpeechBackend: TeleprompterSpeechRecognitionBackend 
                     do {
                         engine.prepare()
                         try engine.start()
+                        if !session.isStopped {
+                            onReady()
+                        }
                     } catch {
                         session.stop()
                         onFailure(error.localizedDescription)
@@ -872,6 +881,7 @@ final class LiveTeleprompterSpeechBackend: TeleprompterSpeechRecognitionBackend 
                         session: session,
                         locale: locale,
                         contextualStrings: contextualStrings,
+                        onReady: onReady,
                         onTranscript: onTranscript,
                         onFailure: onFailure
                     )
@@ -886,6 +896,7 @@ final class LiveTeleprompterSpeechBackend: TeleprompterSpeechRecognitionBackend 
             to: session,
             locale: locale,
             contextualStrings: contextualStrings,
+            onReady: onReady,
             onTranscript: onTranscript,
             onFailure: onFailure
         ) {
@@ -900,6 +911,7 @@ final class LiveTeleprompterSpeechBackend: TeleprompterSpeechRecognitionBackend 
         session: LiveRecognitionSession,
         locale: Locale,
         contextualStrings: [String],
+        onReady: @escaping @MainActor @Sendable () -> Void,
         onTranscript: @escaping @MainActor @Sendable ([String], Bool) -> Void,
         onFailure: @escaping @MainActor @Sendable (String) -> Void
     ) {
@@ -908,6 +920,7 @@ final class LiveTeleprompterSpeechBackend: TeleprompterSpeechRecognitionBackend 
             to: session,
             locale: locale,
             contextualStrings: contextualStrings,
+            onReady: onReady,
             onTranscript: onTranscript,
             onFailure: onFailure
         ) {
@@ -922,6 +935,7 @@ final class LiveTeleprompterSpeechBackend: TeleprompterSpeechRecognitionBackend 
         to session: LiveRecognitionSession,
         locale: Locale,
         contextualStrings: [String],
+        onReady: @escaping @MainActor @Sendable () -> Void,
         onTranscript: @escaping @MainActor @Sendable ([String], Bool) -> Void,
         onFailure: @escaping @MainActor @Sendable (String) -> Void
     ) -> Result<Void, TeleprompterVoiceFollowStartError> {
@@ -953,6 +967,9 @@ final class LiveTeleprompterSpeechBackend: TeleprompterSpeechRecognitionBackend 
         do {
             engine.prepare()
             try engine.start()
+            if !session.isStopped {
+                onReady()
+            }
             return .success(())
         } catch {
             session.stop()

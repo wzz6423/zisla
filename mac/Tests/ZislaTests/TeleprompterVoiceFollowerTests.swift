@@ -110,6 +110,150 @@ struct TeleprompterVoiceFollowerTests {
     }
 
     @Test
+    func defaultSilenceTimeoutAllowsNaturalReadingPauses() {
+        #expect(TeleprompterVoiceFollower.defaultSilenceTimeout == .milliseconds(4_500))
+    }
+
+    @Test
+    func doesNotArmSilenceTimerBeforeFirstSpeechOrLipActivity() async throws {
+        let script = "Opening remark\nSecond remark follows here"
+
+        // Voice-only mode waits for speech before arming silence pause.
+        let voiceBackend = MockSpeechBackend()
+        voiceBackend.speechStatus = .authorized
+        voiceBackend.microphoneStatus = .authorized
+        let voiceSilence = ManualSilenceScheduler()
+        let voiceFollower = TeleprompterVoiceFollower(
+            script: script,
+            backend: voiceBackend,
+            recognitionMode: .voiceOnly,
+            scheduleSilenceCheck: voiceSilence.schedule,
+            presentAuthorizationHost: { nil }
+        )
+        voiceFollower.start()
+        #expect(voiceFollower.state == .listening)
+        #expect(voiceSilence.scheduledCount == 0)
+        voiceSilence.fireLatest()
+        #expect(voiceFollower.state == .listening)
+        voiceFollower.stop()
+
+        // Combined audio+lip mode waits for speech or lip activity before arming silence pause.
+        let combinedBackend = MockSpeechBackend()
+        combinedBackend.speechStatus = .authorized
+        combinedBackend.microphoneStatus = .authorized
+        let combinedLip = MockLipReadingBackend()
+        combinedLip.readinessResult = .ready(.english)
+        combinedLip.cameraStatus = .authorized
+        let combinedSilence = ManualSilenceScheduler()
+        let combinedGate = AsyncGate()
+        let combinedFollower = TeleprompterVoiceFollower(
+            script: script,
+            backend: combinedBackend,
+            lipReadingBackend: combinedLip,
+            recognitionMode: .audioAndLip,
+            scheduleSilenceCheck: combinedSilence.schedule,
+            sleepForLipInterval: { try await combinedGate.wait() },
+            presentAuthorizationHost: { nil }
+        )
+        combinedFollower.start()
+        try await waitUntil { combinedFollower.isLipCaptureActive }
+        #expect(combinedFollower.state == .listening)
+        #expect(combinedSilence.scheduledCount == 0)
+        combinedSilence.fireLatest()
+        #expect(combinedFollower.state == .listening)
+        combinedFollower.stop()
+
+        // Lip-only mode waits for visual tokens before arming silence pause, then pauses and resumes on speech.
+        let lipBackend = MockLipReadingBackend()
+        lipBackend.readinessResult = .ready(.english)
+        lipBackend.cameraStatus = .authorized
+        lipBackend.nextCapture.snapshotResult = [UInt8](repeating: 1, count: 100)
+        lipBackend.recognitionResults = ["opening remark", "second remark follows"]
+        let lipSilence = ManualSilenceScheduler()
+        let lipGate = AsyncGate()
+        let lipFollower = TeleprompterVoiceFollower(
+            script: script,
+            backend: MockSpeechBackend(),
+            lipReadingBackend: lipBackend,
+            recognitionMode: .lipOnly,
+            scheduleSilenceCheck: lipSilence.schedule,
+            sleepForLipInterval: { try await lipGate.wait() },
+            presentAuthorizationHost: { nil }
+        )
+        lipFollower.start()
+        try await waitUntil { lipFollower.isLipCaptureActive }
+        #expect(lipFollower.state == .listening)
+        #expect(lipSilence.scheduledCount == 0)
+        lipSilence.fireLatest()
+        #expect(lipFollower.state == .listening)
+
+        lipGate.releaseNext()
+        try await waitUntil { lipSilence.scheduledCount == 1 }
+        lipSilence.fireLatest()
+        #expect(lipFollower.state == .pausedOnSilence)
+
+        lipGate.releaseNext()
+        try await waitUntil { lipFollower.state == .listening }
+        #expect(lipSilence.scheduledCount == 2)
+        lipFollower.stop()
+    }
+
+    @Test
+    func asyncBackendWaitsForReadyAndIgnoresLateReadyAfterStop() {
+        let script = "Opening remark\nSecond remark follows here"
+
+        let backend = MockSpeechBackend()
+        backend.speechStatus = .authorized
+        backend.microphoneStatus = .authorized
+        backend.deferReadyCallback = true
+        let lipBackend = MockLipReadingBackend()
+        lipBackend.readinessResult = .ready(.english)
+        lipBackend.cameraStatus = .authorized
+        let silence = ManualSilenceScheduler()
+
+        let follower = TeleprompterVoiceFollower(
+            script: script,
+            backend: backend,
+            lipReadingBackend: lipBackend,
+            recognitionMode: .audioAndLip,
+            scheduleSilenceCheck: silence.schedule,
+            presentAuthorizationHost: { nil }
+        )
+        follower.start()
+        #expect(follower.state == .requestingPermission)
+        #expect(follower.statusText == AppLocalization.text("正在准备语音跟随…"))
+        #expect(silence.scheduledCount == 0)
+        #expect(lipBackend.makeCaptureCount == 0)
+
+        backend.completeDeferredReady()
+        #expect(follower.state == .listening)
+        #expect(silence.scheduledCount == 0)
+        #expect(lipBackend.makeCaptureCount == 1)
+
+        // Seamless isFinal restart must not re-initialize combined lip capture.
+        backend.emitTranscript(["opening remark"], isFinal: true)
+        backend.completeDeferredReady()
+        #expect(lipBackend.makeCaptureCount == 1)
+        #expect(silence.scheduledCount == 1)
+        #expect(!silence.hasPendingSilence)
+
+        follower.stop()
+        #expect(follower.state == .idle)
+
+        // Late onReady from a cancelled async start must not flip back to listening or restart lip capture.
+        let stopLipCapturesBeforeLate = lipBackend.makeCaptureCount
+        let silenceCountBeforeLate = silence.scheduledCount
+        follower.start()
+        #expect(follower.state == .requestingPermission)
+        follower.stop()
+        #expect(follower.state == .idle)
+        backend.completeDeferredReady()
+        #expect(follower.state == .idle)
+        #expect(lipBackend.makeCaptureCount == stopLipCapturesBeforeLate)
+        #expect(silence.scheduledCount == silenceCountBeforeLate)
+    }
+
+    @Test
     func streamsScrollTargetsPassesContextualStringsAndPausesOnSilenceThenResumes() throws {
         let script = "First line opening\nSecond line continuation\nThird line finale"
         let backend = MockSpeechBackend()
@@ -127,23 +271,24 @@ struct TeleprompterVoiceFollowerTests {
         #expect(follower.state == .listening)
         #expect(backend.lastContextualStrings == ["First line opening", "Second line continuation", "Third line finale"])
         #expect(backend.lastUseAlternatives == false)
-        #expect(silence.scheduledCount == 1)
+        #expect(silence.scheduledCount == 0)
 
         backend.emitTranscript(["first line opening"])
         let target1 = try #require(follower.scrollTarget)
         #expect(target1.utf16Offset >= 0)
-        #expect(silence.scheduledCount == 2)
-        #expect(silence.cancelCount == 1)
+        #expect(silence.scheduledCount == 1)
+        #expect(silence.cancelCount == 0)
 
         // Repeating the identical transcript must not reset the silence pause.
         backend.emitTranscript(["first line opening"])
-        #expect(silence.scheduledCount == 2)
+        #expect(silence.scheduledCount == 1)
 
         silence.fireLatest()
         #expect(follower.state == .pausedOnSilence)
 
         backend.emitTranscript(["first line opening second line continuation"])
         #expect(follower.state == .listening)
+        #expect(silence.scheduledCount == 2)
         let target2 = try #require(follower.scrollTarget)
         #expect(target2.id != target1.id)
         #expect(target2.utf16Offset > target1.utf16Offset)
@@ -198,15 +343,24 @@ struct TeleprompterVoiceFollowerTests {
         #expect(session1.stopCount == 1)
         #expect(backend.startStreamingCount == 2)
         #expect(follower.state == .listening)
+        #expect(silence.scheduledCount == 1)
+        #expect(silence.cancelCount == 1)
+        #expect(!silence.hasPendingSilence)
+        silence.fireLatest()
+        #expect(follower.state == .listening)
         let targetAfterLine0 = try #require(follower.scrollTarget)
 
         // Matcher cursor was preserved across the seamless restart.
         backend.emitTranscript(["second line continuation"])
         let targetAfterLine1 = try #require(follower.scrollTarget)
         #expect(targetAfterLine1.utf16Offset > targetAfterLine0.utf16Offset)
+        #expect(silence.hasPendingSilence)
 
-        // Finalizing session 2 (which received text) resets the empty-restart counter.
+        // Finalizing session 2 (which received text) resets the empty-restart counter and cancels stale silence.
         backend.emitTranscript([], isFinal: true)
+        #expect(!silence.hasPendingSilence)
+        silence.fireLatest()
+        #expect(follower.state == .listening)
         // Empty restarts are capped after maxConsecutiveEmptyRestarts (3).
         backend.emitTranscript([], isFinal: true) // empty restart 1
         backend.emitTranscript([], isFinal: true) // empty restart 2
@@ -223,6 +377,7 @@ struct TeleprompterVoiceFollowerTests {
 
         follower.start()
         let finalSession = try #require(backend.sessions.last)
+        backend.emitTranscript(["first line opening"])
         let cancelsBeforeStop = silence.cancelCount
         follower.stop()
         #expect(finalSession.stopCount == 1)
@@ -466,6 +621,7 @@ struct TeleprompterVoiceFollowerTests {
             presentAuthorizationHost: { nil }
         )
         follower?.start()
+        backend.emitTranscript(["hello world"])
         let session = backend.sessions[0]
         let cancelsBefore = silence.cancelCount
 
@@ -743,6 +899,10 @@ private final class ManualSilenceScheduler {
         }
     }
 
+    var hasPendingSilence: Bool {
+        latestCallback != nil
+    }
+
     func fireLatest() {
         let callback = latestCallback
         latestCallback = nil
@@ -757,6 +917,7 @@ private final class MockSpeechBackend: TeleprompterSpeechRecognitionBackend {
     var nextSpeechGrant: TeleprompterSpeechAuthorizationStatus = .authorized
     var nextMicrophoneGrant = true
     var deferSpeechCallback = false
+    var deferReadyCallback = false
     var startResult: Result<any TeleprompterSpeechRecognizing, TeleprompterVoiceFollowStartError>?
 
     private(set) var speechRequestCount = 0
@@ -768,6 +929,7 @@ private final class MockSpeechBackend: TeleprompterSpeechRecognitionBackend {
     private(set) var sessions: [MockSpeechSession] = []
 
     private var deferredSpeechCompletion: (@Sendable (TeleprompterSpeechAuthorizationStatus) -> Void)?
+    private var deferredReadyCallback: (@MainActor @Sendable () -> Void)?
     private var onTranscript: (@MainActor @Sendable ([String], Bool) -> Void)?
     private var onFailure: (@MainActor @Sendable (String) -> Void)?
 
@@ -803,6 +965,7 @@ private final class MockSpeechBackend: TeleprompterSpeechRecognitionBackend {
         locale: Locale,
         contextualStrings: [String],
         useAlternatives: Bool,
+        onReady: @escaping @MainActor @Sendable () -> Void,
         onTranscript: @escaping @MainActor @Sendable ([String], Bool) -> Void,
         onFailure: @escaping @MainActor @Sendable (String) -> Void
     ) -> Result<any TeleprompterSpeechRecognizing, TeleprompterVoiceFollowStartError> {
@@ -817,7 +980,18 @@ private final class MockSpeechBackend: TeleprompterSpeechRecognitionBackend {
         sessions.append(session)
         self.onTranscript = onTranscript
         self.onFailure = onFailure
+        if deferReadyCallback {
+            deferredReadyCallback = onReady
+        } else {
+            onReady()
+        }
         return .success(session)
+    }
+
+    func completeDeferredReady() {
+        let callback = deferredReadyCallback
+        deferredReadyCallback = nil
+        callback?()
     }
 
     func emitTranscript(_ candidates: [String], isFinal: Bool = false) {

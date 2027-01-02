@@ -837,10 +837,12 @@ private final class HostedMockSpeechBackend: TeleprompterSpeechRecognitionBacken
         locale: Locale,
         contextualStrings: [String],
         useAlternatives: Bool,
+        onReady: @escaping @MainActor @Sendable () -> Void,
         onTranscript: @escaping @MainActor @Sendable ([String], Bool) -> Void,
         onFailure: @escaping @MainActor @Sendable (String) -> Void
     ) -> Result<any TeleprompterSpeechRecognizing, TeleprompterVoiceFollowStartError> {
         let counter = self.counter
+        onReady()
         return .success(Session { counter.increment() })
     }
 
