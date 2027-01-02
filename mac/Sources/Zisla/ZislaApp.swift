@@ -765,6 +765,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             },
             onSettingsRequested: { [weak self] in
                 self?.showSettings()
+            },
+            onSettingsSectionRequested: { [weak self] section in
+                self?.showSettingsSection(section)
             }
         )
         .environment(\.islandTransientWindowChanged) { [weak self] id, window, anchor in
@@ -3069,10 +3072,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         case .settings:
             showSettings()
         case let .section(section, anchor):
-            let input = settingsInput ?? SettingsInput()
-            input.select(section, searchTarget: anchor)
-            settingsInput = input
-            showSettings()
+            showSettingsSection(section, searchTarget: anchor)
         case .toggle(let keyPath):
             model.settingsStore.settings[keyPath: keyPath].toggle()
         case .screenshot:
@@ -3093,6 +3093,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         case .shortcut, .cliProfile:
             break
         }
+    }
+
+    private func showSettingsSection(_ section: SettingsSection, searchTarget: SettingsSearchAnchor? = nil) {
+        let input = settingsInput ?? SettingsInput()
+        input.select(section, searchTarget: searchTarget)
+        settingsInput = input
+        showSettings()
     }
 
     @objc private func showSettings() {

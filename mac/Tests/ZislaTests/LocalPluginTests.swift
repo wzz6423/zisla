@@ -314,9 +314,14 @@ struct LocalPluginTests {
             let glide = GlidePlugin(store: store, language: languageStore, defaults: defaults)
             let agentChat = AgentChatPlugin(defaults: defaults, isOrbit: false)
             let orbit = AgentChatPlugin(defaults: defaults, isOrbit: true)
+            let shortcutsPanel = ShortcutsPanelPlugin(
+                settingsStore: settingsStore,
+                store: ShortcutsPanelStore(fileURL: fixture.root.appendingPathComponent("shortcuts-pins.json"))
+            )
             defer {
                 glide.shutdown()
                 cloudShare.shutdown()
+                shortcutsPanel.shutdown()
             }
 
             let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
@@ -379,6 +384,7 @@ struct LocalPluginTests {
                         lipReading: lipReading,
                         devPorts: devPorts,
                         cloudShare: cloudShare,
+                        shortcutsPanel: shortcutsPanel,
                         query: .constant(""),
                         environment: environment,
                         openURL: opened

@@ -279,7 +279,8 @@ struct BuiltInOfficialPlugin: Equatable, Identifiable {
     var symbol: String { section.symbol }
     var hasSettingsPage: Bool {
         section == .glide || section == .agentChat || section == .orbit
-            || section == .devPorts || section == .cloudShare || section == .liveActivity
+            || section == .devPorts || section == .cloudShare || section == .shortcutsPanel
+            || section == .liveActivity
     }
 
     static func ownsTask(_ task: AIProgressTask) -> Bool {
@@ -293,6 +294,7 @@ struct BuiltInOfficialPlugin: Equatable, Identifiable {
         Self(id: LipReadingPlugin.id, section: .lipReading, keywords: ["唇读增强", "Lip Reading Enhancement", "Lip Reading", "唇读", "语音识别", "ONNX"], category: .utilities),
         Self(id: DevPortsPlugin.id, section: .devPorts, keywords: ["Harbor", "Dev Ports", "Local Ports", "本地端口", "本地开发服务器端口面板", "端口", "localhost", "server"], category: .developer),
         Self(id: CloudSharePlugin.id, section: .cloudShare, keywords: ["Beam", "Cloud Share", "云端分享", "S3", "R2", "Cloudflare R2", "二维码", "QR", "对象存储", "分享链接"], category: .utilities),
+        Self(id: ShortcutsPanelPlugin.id, section: .shortcutsPanel, keywords: ["Relay", "Shortcuts", "Apple Shortcuts", "快捷指令", "快捷指令面板", "岛内一键快捷指令面板"], category: .productivity),
         Self(
             id: Self.liveActivityID,
             section: .liveActivity,

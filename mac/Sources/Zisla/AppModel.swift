@@ -548,6 +548,7 @@ final class AppModel: ObservableObject {
         if settingsStore.settings.liveActivityEnabled { sections.insert(.liveActivity) }
         if devPorts.isEnabled { sections.insert(.devPorts) }
         if cloudShare.isEnabled { sections.insert(.cloudShare) }
+        if settingsStore.settings.shortcutsPanelEnabled { sections.insert(.shortcutsPanel) }
         return sections
     }
 
@@ -563,6 +564,16 @@ final class AppModel: ObservableObject {
         }
     )
     private(set) lazy var cloudShare = CloudSharePlugin(shelf: shelf, settingsStore: settingsStore)
+    private var didCreateShortcutsPanel = false
+    private(set) lazy var shortcutsPanel: ShortcutsPanelPlugin = {
+        didCreateShortcutsPanel = true
+        return ShortcutsPanelPlugin(
+            settingsStore: settingsStore,
+            onFeedback: { [weak self] event in
+                self?.handleShortcutsPanelFeedback(event)
+            }
+        )
+    }()
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
     private(set) lazy var dailyBriefing = DailyBriefingController(
@@ -1430,6 +1441,9 @@ final class AppModel: ObservableObject {
         voiceInput.cancel()
         lipReading.shutdown()
         devPorts.shutdown()
+        if didCreateShortcutsPanel {
+            shortcutsPanel.shutdown()
+        }
         shelfContextActions.cancel()
         shelfLANTransfer.stop()
         cloudShare.shutdown()
@@ -1478,6 +1492,55 @@ final class AppModel: ObservableObject {
         activeSharing.picker?.close()
         activeSharing.completion?()
         applicationVolumes.stop(waitForHardware: false)
+    }
+
+    private func handleShortcutsPanelFeedback(_ event: ShortcutsPanelFeedbackEvent) {
+        switch event {
+        case let .running(id, name, symbol):
+            notices.enqueue(
+                IslandNotice(
+                    id: ShortcutsPanelPlugin.noticeIDPrefix + id.uuidString,
+                    title: name,
+                    detail: AppLocalization.text("正在运行…"),
+                    kind: .info,
+                    side: .left,
+                    style: .status,
+                    symbolName: symbol
+                ),
+                expiresAfter: nil
+            )
+        case let .completed(id, name):
+            notices.enqueue(
+                IslandNotice(
+                    id: ShortcutsPanelPlugin.noticeIDPrefix + id.uuidString,
+                    title: name,
+                    detail: AppLocalization.text("已完成"),
+                    kind: .success,
+                    side: .left,
+                    style: .status,
+                    symbolName: "checkmark.circle.fill"
+                ),
+                expiresAfter: 3
+            )
+        case let .failed(id, name, message):
+            notices.enqueue(
+                IslandNotice(
+                    id: ShortcutsPanelPlugin.noticeIDPrefix + id.uuidString,
+                    title: name,
+                    detail: message,
+                    kind: .error,
+                    side: .left,
+                    style: .status,
+                    symbolName: "exclamationmark.triangle.fill"
+                ),
+                expiresAfter: 4
+            )
+            transientMessage = AppLocalization.text("%@ 运行失败：%@", name, message)
+        case let .cleared(id):
+            notices.remove(id: ShortcutsPanelPlugin.noticeIDPrefix + id.uuidString)
+        case .clearedAll:
+            notices.removeAll(withIDPrefix: ShortcutsPanelPlugin.noticeIDPrefix)
+        }
     }
 
     func startScreenCleaning(from point: CGPoint? = nil) {
