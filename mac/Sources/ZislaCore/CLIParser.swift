@@ -158,7 +158,7 @@ public enum CLIParser {
                     options[name] = tokens[index + 1]
                     index += 2
                 } else {
-                    options[name] = ""
+                    options[name] = "true"
                     index += 1
                 }
             } else if let inlineValue {
@@ -193,7 +193,7 @@ public enum CLIParser {
         switch options[key] {
         case nil, "false":
             return false
-        case "", "true":
+        case "true":
             return true
         case let raw?:
             throw CLIParseError.invalidValue(option: key, value: raw)

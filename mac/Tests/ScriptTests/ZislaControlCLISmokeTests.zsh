@@ -103,6 +103,70 @@ chmod 0755 "$BUNDLED_DEBUG_CLI"
   print -u2 'Bundled zisla-debug.app zislactl leaked live-bundled-debug into production zisla database'
   exit 1
 }
+
+PATH_DEBUG_HOME="$TEST_ROOT/path-debug-home"
+mkdir -p "$PATH_DEBUG_HOME"
+HOME="$PATH_DEBUG_HOME" CFFIXED_USER_HOME="$PATH_DEBUG_HOME" \
+  PATH="${BUNDLED_DEBUG_CLI:h}:$PATH" zislactl live-activity push --id live-bundled-debug-path --source ci --title 'Bundled Debug PATH' --value '85%' --progress 0.85 --tone info >"$TEST_ROOT/stdout" 2>"$TEST_ROOT/stderr"
+[[ ! -s "$TEST_ROOT/stderr" ]] || { cat "$TEST_ROOT/stderr" >&2; exit 1; }
+[[ "$(<"$TEST_ROOT/stdout")" == '已推送实时活动 live-bundled-debug-path' ]] || {
+  print -u2 'Unexpected bundled debug PATH live-activity push output'
+  exit 1
+}
+[[ -f "$PATH_DEBUG_HOME/Library/Application Support/zisla-debug/ai-state.sqlite" ]] || {
+  print -u2 'Bundled zisla-debug.app zislactl invoked via PATH did not create zisla-debug/ai-state.sqlite'
+  exit 1
+}
+[[ ! -e "$PATH_DEBUG_HOME/Library/Application Support/zisla/ai-state.sqlite" ]] || {
+  print -u2 'Bundled zisla-debug.app zislactl invoked via PATH wrote to zisla/ai-state.sqlite'
+  exit 1
+}
+
+SYMLINK_DIR="$TEST_ROOT/symlink-bin"
+SYMLINK_DEBUG_HOME="$TEST_ROOT/symlink-debug-home"
+mkdir -p "$SYMLINK_DIR" "$SYMLINK_DEBUG_HOME"
+ln -s "$BUNDLED_DEBUG_CLI" "$SYMLINK_DIR/zislactl"
+HOME="$SYMLINK_DEBUG_HOME" CFFIXED_USER_HOME="$SYMLINK_DEBUG_HOME" \
+  PATH="$SYMLINK_DIR:$PATH" zislactl live-activity push --id live-bundled-debug-symlink --source ci --title 'Bundled Debug Symlink' --value '90%' --progress 0.9 --tone info >"$TEST_ROOT/stdout" 2>"$TEST_ROOT/stderr"
+[[ ! -s "$TEST_ROOT/stderr" ]] || { cat "$TEST_ROOT/stderr" >&2; exit 1; }
+[[ "$(<"$TEST_ROOT/stdout")" == '已推送实时活动 live-bundled-debug-symlink' ]] || {
+  print -u2 'Unexpected bundled debug symlink live-activity push output'
+  exit 1
+}
+[[ -f "$SYMLINK_DEBUG_HOME/Library/Application Support/zisla-debug/ai-state.sqlite" ]] || {
+  print -u2 'Symlinked zisla-debug.app zislactl did not create zisla-debug/ai-state.sqlite'
+  exit 1
+}
+[[ ! -e "$SYMLINK_DEBUG_HOME/Library/Application Support/zisla/ai-state.sqlite" ]] || {
+  print -u2 'Symlinked zisla-debug.app zislactl wrote to zisla/ai-state.sqlite'
+  exit 1
+}
+
+MIGRATION_HOME="$TEST_ROOT/migration-home"
+ORBIT_DIR="$MIGRATION_HOME/Library/Application Support/Orbit"
+MIGRATION_ZISLA_DIR="$MIGRATION_HOME/Library/Application Support/zisla"
+mkdir -p "$ORBIT_DIR"
+print 'legacy' >"$ORBIT_DIR/sentinel"
+if HOME="$MIGRATION_HOME" CFFIXED_USER_HOME="$MIGRATION_HOME" "$CLI" bogus-command >"$TEST_ROOT/stdout" 2>"$TEST_ROOT/stderr"; then
+  print -u2 'Invalid command unexpectedly succeeded'
+  exit 1
+else
+  STATUS=$?
+fi
+[[ "$STATUS" == 64 ]] || { print -u2 "Expected exit 64 for invalid command, got $STATUS"; exit 1; }
+[[ ! -s "$TEST_ROOT/stdout" ]] || { print -u2 'Invalid command wrote to stdout'; exit 1; }
+[[ -f "$ORBIT_DIR/sentinel" ]] || { print -u2 'Invalid command migrated Orbit directory'; exit 1; }
+[[ ! -e "$MIGRATION_ZISLA_DIR" ]] || { print -u2 'Invalid command created zisla directory'; exit 1; }
+
+HOME="$MIGRATION_HOME" CFFIXED_USER_HOME="$MIGRATION_HOME" "$CLI" help >"$TEST_ROOT/help.stdout" 2>"$TEST_ROOT/stderr"
+[[ ! -s "$TEST_ROOT/stderr" ]] || { cat "$TEST_ROOT/stderr" >&2; exit 1; }
+[[ "$(<"$TEST_ROOT/help.stdout")" == *'Library/Application Support/zisla/ai-state.sqlite'* ]] || {
+  print -u2 'zislactl help did not report zisla/ai-state.sqlite'
+  exit 1
+}
+[[ -f "$ORBIT_DIR/sentinel" ]] || { print -u2 'zislactl help migrated Orbit directory'; exit 1; }
+[[ ! -e "$MIGRATION_ZISLA_DIR" ]] || { print -u2 'zislactl help created zisla directory'; exit 1; }
+
 "$CLI" card-list >"$TEST_ROOT/cards.jsonl" 2>"$TEST_ROOT/stderr"
 [[ ! -s "$TEST_ROOT/stderr" ]] || { cat "$TEST_ROOT/stderr" >&2; exit 1; }
 python3 - "$TEST_ROOT/cards.jsonl" <<'PY'

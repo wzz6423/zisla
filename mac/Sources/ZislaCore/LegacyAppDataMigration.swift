@@ -24,14 +24,21 @@ public enum LegacyAppDataMigration {
 
     public static func applicationSupportDirectory(
         isDebugBuild: Bool = false,
+        migrate: Bool = true,
         fileManager: FileManager = .default
     ) -> URL {
         if let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
-            return applicationSupportDirectory(baseURL: base, isDebugBuild: isDebugBuild, fileManager: fileManager)
+            return applicationSupportDirectory(
+                baseURL: base,
+                isDebugBuild: isDebugBuild,
+                migrate: migrate,
+                fileManager: fileManager
+            )
         }
         return fallbackApplicationSupportDirectory(
             homeDirectory: fileManager.homeDirectoryForCurrentUser,
             isDebugBuild: isDebugBuild,
+            migrate: migrate,
             fileManager: fileManager
         )
     }
@@ -39,11 +46,12 @@ public enum LegacyAppDataMigration {
     static func applicationSupportDirectory(
         baseURL: URL,
         isDebugBuild: Bool = false,
+        migrate: Bool = true,
         fileManager: FileManager = .default
     ) -> URL {
         let directoryName = isDebugBuild ? "zisla-debug" : "zisla"
         let current = baseURL.appendingPathComponent(directoryName, isDirectory: true)
-        guard !isDebugBuild else { return current }
+        guard !isDebugBuild, migrate else { return current }
         let legacy = baseURL.appendingPathComponent(legacyApplicationSupportDirectoryName, isDirectory: true)
         return migrateDirectory(from: legacy, to: current, fileManager: fileManager)
     }
@@ -51,11 +59,12 @@ public enum LegacyAppDataMigration {
     static func fallbackApplicationSupportDirectory(
         homeDirectory: URL,
         isDebugBuild: Bool = false,
+        migrate: Bool = true,
         fileManager: FileManager = .default
     ) -> URL {
         let directoryName = isDebugBuild ? ".local/share/zisla-debug" : ".local/share/zisla"
         let current = homeDirectory.appendingPathComponent(directoryName, isDirectory: true)
-        guard !isDebugBuild else { return current }
+        guard !isDebugBuild, migrate else { return current }
         let legacy = homeDirectory.appendingPathComponent(".orbit", isDirectory: true)
         return migrateDirectory(from: legacy, to: current, fileManager: fileManager)
     }
