@@ -297,6 +297,9 @@ public final class NowPlayingService: ObservableObject {
         String,
         @escaping @MainActor ([MediaRemoteAdapterPayload]) -> Void
     ) -> Bool
+    typealias FetchArtworkNowPlayingInfo = @MainActor (
+        @escaping @MainActor (MediaRemoteAdapterPayload?) -> Void
+    ) -> Bool
 
     /// MediaRemote command ID for changing playback rate (`kMRChangePlaybackRate`).
     private static let changePlaybackRateCommandID = 19
@@ -324,6 +327,8 @@ public final class NowPlayingService: ObservableObject {
     private let specialist = MediaAppSpecialist.shared
     private let prepareQQMusicPlaybackCommand: PrepareQQMusicPlaybackCommand
     private let fetchBundleNowPlayingInfo: FetchBundleNowPlayingInfo?
+    private let fetchArtworkNowPlayingInfo: FetchArtworkNowPlayingInfo?
+    private let artworkRefreshSleep: @Sendable (Duration) async throws -> Void
     private let bundleMetadataRefreshInterval: Duration
     private let bundleMetadataEmptyInterval: Duration
     private let bundleMetadataSleep: @Sendable (Duration) async throws -> Void
@@ -354,7 +359,7 @@ public final class NowPlayingService: ObservableObject {
     private var refreshStartingPID: pid_t?
     private var refreshGeneration: UInt64 = 0
     private(set) var lyricsTask: Task<Void, Never>?
-    private var artworkRefreshTask: Task<Void, Never>?
+    private(set) var artworkRefreshTask: Task<Void, Never>?
     private var artworkRefreshIdentity: ArtworkRefreshIdentity?
     private var artworkRefreshGeneration: UInt64 = 0
     private var lyricsIdentity: LyricsTrackIdentity?
@@ -425,6 +430,8 @@ public final class NowPlayingService: ObservableObject {
         setElapsedTime: ((Double) -> Void)? = nil,
         prepareQQMusicPlaybackCommand: @escaping PrepareQQMusicPlaybackCommand = MediaAppSpecialist.shared.prepareQQMusicPlaybackCommand,
         fetchBundleNowPlayingInfo: FetchBundleNowPlayingInfo? = nil,
+        fetchArtworkNowPlayingInfo: FetchArtworkNowPlayingInfo? = nil,
+        artworkRefreshSleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         bundleMetadataRefreshInterval: Duration = .seconds(3),
         bundleMetadataEmptyInterval: Duration = .seconds(10),
         bundleMetadataSleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
@@ -445,6 +452,8 @@ public final class NowPlayingService: ObservableObject {
             setElapsedTime: setElapsedTime,
             prepareQQMusicPlaybackCommand: prepareQQMusicPlaybackCommand,
             fetchBundleNowPlayingInfo: fetchBundleNowPlayingInfo,
+            fetchArtworkNowPlayingInfo: fetchArtworkNowPlayingInfo,
+            artworkRefreshSleep: artworkRefreshSleep,
             bundleMetadataRefreshInterval: bundleMetadataRefreshInterval,
             bundleMetadataEmptyInterval: bundleMetadataEmptyInterval,
             bundleMetadataSleep: bundleMetadataSleep
@@ -465,6 +474,8 @@ public final class NowPlayingService: ObservableObject {
         setElapsedTime: ((Double) -> Void)? = nil,
         prepareQQMusicPlaybackCommand: @escaping PrepareQQMusicPlaybackCommand = MediaAppSpecialist.shared.prepareQQMusicPlaybackCommand,
         fetchBundleNowPlayingInfo: FetchBundleNowPlayingInfo? = nil,
+        fetchArtworkNowPlayingInfo: FetchArtworkNowPlayingInfo? = nil,
+        artworkRefreshSleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         bundleMetadataRefreshInterval: Duration = .seconds(3),
         bundleMetadataEmptyInterval: Duration = .seconds(10),
         bundleMetadataSleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
@@ -479,6 +490,8 @@ public final class NowPlayingService: ObservableObject {
         setElapsedTimeHandler = setElapsedTime
         self.prepareQQMusicPlaybackCommand = prepareQQMusicPlaybackCommand
         self.fetchBundleNowPlayingInfo = fetchBundleNowPlayingInfo
+        self.fetchArtworkNowPlayingInfo = fetchArtworkNowPlayingInfo
+        self.artworkRefreshSleep = artworkRefreshSleep
         self.bundleMetadataRefreshInterval = bundleMetadataRefreshInterval
         self.bundleMetadataEmptyInterval = bundleMetadataEmptyInterval
         self.bundleMetadataSleep = bundleMetadataSleep
@@ -1885,8 +1898,13 @@ public final class NowPlayingService: ObservableObject {
         ) else {
             cancelArtworkRefresh()
             remoteInfoState = .empty
-            remotePlaybackState = .paused
-            remotePID = nil
+            if let isPlaying = payload.playing ?? payload.playbackRate.map({ $0 > 0 }) {
+                remotePlaybackState = isPlaying ? .playing : .paused
+                remotePID = payload.processIdentifier
+            } else {
+                remotePlaybackState = .unavailable
+                remotePID = nil
+            }
             remoteSnapshot = nil
             resolveSnapshot(from: sources)
             return
@@ -1981,14 +1999,20 @@ public final class NowPlayingService: ObservableObject {
         let identity = ArtworkRefreshIdentity(remoteSnapshot)
         guard artworkRefreshIdentity != identity else { return }
         let lifecycleGeneration = self.lifecycleGeneration
+        let sleep = artworkRefreshSleep
+        let allowsRefreshWithoutStart = fetchArtworkNowPlayingInfo != nil
         cancelArtworkRefresh()
         let refreshGeneration = artworkRefreshGeneration
         artworkRefreshIdentity = identity
-        artworkRefreshTask = Task { [weak self] in
+        artworkRefreshTask = Task { @MainActor [weak self] in
             for delay in [Duration.milliseconds(250), .milliseconds(700), .seconds(1)] {
-                try? await Task.sleep(for: delay)
+                do {
+                    try await sleep(delay)
+                } catch {
+                    return
+                }
                 guard !Task.isCancelled, let self,
-                      self.isRunning,
+                      self.isRunning || allowsRefreshWithoutStart,
                       self.lifecycleGeneration == lifecycleGeneration,
                       self.artworkRefreshGeneration == refreshGeneration,
                       self.usesAdapter,
@@ -1997,27 +2021,84 @@ public final class NowPlayingService: ObservableObject {
                       current.artworkData == nil,
                       identity.matches(current)
                 else { return }
-                _ = self.adapterClient.fetchNowPlayingInfo { [weak self] payload in
-                    guard let self,
-                          self.isRunning,
-                          self.lifecycleGeneration == lifecycleGeneration,
-                          self.artworkRefreshGeneration == refreshGeneration
-                    else { return }
-                    self.consumeArtworkRefresh(
-                        payload,
-                        expectedIdentity: identity,
-                        expectedLifecycleGeneration: lifecycleGeneration,
-                        expectedRefreshGeneration: refreshGeneration
-                    )
-                }
+                let payload = await self.performArtworkRefreshFetch()
+                guard !Task.isCancelled,
+                      self.isRunning || allowsRefreshWithoutStart,
+                      self.lifecycleGeneration == lifecycleGeneration,
+                      self.artworkRefreshGeneration == refreshGeneration,
+                      self.usesAdapter,
+                      self.artworkRefreshIdentity == identity
+                else { return }
+                self.consumeArtworkRefresh(
+                    payload,
+                    expectedIdentity: identity
+                )
             }
             guard let self,
-                  self.isRunning,
+                  self.isRunning || allowsRefreshWithoutStart,
                   self.lifecycleGeneration == lifecycleGeneration,
                   self.artworkRefreshGeneration == refreshGeneration,
                   self.artworkRefreshIdentity == identity
             else { return }
             self.cancelArtworkRefresh()
+        }
+    }
+
+    private func performArtworkRefreshFetch() async -> MediaRemoteAdapterPayload? {
+        let fetcher: FetchArtworkNowPlayingInfo
+        if let injected = fetchArtworkNowPlayingInfo {
+            fetcher = injected
+        } else {
+            guard isRunning, usesAdapter else { return nil }
+            fetcher = { [weak self] completion in
+                guard let self, self.isRunning, self.usesAdapter else { return false }
+                return self.adapterClient.fetchNowPlayingInfo(completion: completion)
+            }
+        }
+
+        final class ContinuationGate: @unchecked Sendable {
+            private let lock = NSLock()
+            private var continuation: CheckedContinuation<MediaRemoteAdapterPayload?, Never>?
+            private var isClosed = false
+
+            func install(_ continuation: CheckedContinuation<MediaRemoteAdapterPayload?, Never>) {
+                lock.lock()
+                if isClosed {
+                    lock.unlock()
+                    continuation.resume(returning: nil)
+                    return
+                }
+                self.continuation = continuation
+                lock.unlock()
+            }
+
+            func resume(returning value: MediaRemoteAdapterPayload?) {
+                lock.lock()
+                isClosed = true
+                let continuation = self.continuation
+                self.continuation = nil
+                lock.unlock()
+                continuation?.resume(returning: value)
+            }
+        }
+
+        let gate = ContinuationGate()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                gate.install(continuation)
+                if Task.isCancelled {
+                    gate.resume(returning: nil)
+                    return
+                }
+                let started = fetcher { payload in
+                    gate.resume(returning: payload)
+                }
+                if !started {
+                    gate.resume(returning: nil)
+                }
+            }
+        } onCancel: {
+            gate.resume(returning: nil)
         }
     }
 
@@ -2030,15 +2111,9 @@ public final class NowPlayingService: ObservableObject {
 
     private func consumeArtworkRefresh(
         _ payload: MediaRemoteAdapterPayload?,
-        expectedIdentity: ArtworkRefreshIdentity,
-        expectedLifecycleGeneration: UInt64,
-        expectedRefreshGeneration: UInt64
+        expectedIdentity: ArtworkRefreshIdentity
     ) {
-        guard isRunning,
-              lifecycleGeneration == expectedLifecycleGeneration,
-              artworkRefreshGeneration == expectedRefreshGeneration,
-              usesAdapter,
-              let payload,
+        guard let payload,
               let previous = remoteSnapshot,
               let update = Self.parseAdapter(payload, fallbackIsPlaying: previous.isPlaying),
               expectedIdentity.matches(update),

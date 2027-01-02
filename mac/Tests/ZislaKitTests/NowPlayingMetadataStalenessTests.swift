@@ -1503,6 +1503,115 @@ struct NowPlayingMetadataStalenessTests {
         #expect(service.snapshot?.sourcePID == 200)
     }
 
+    @Test
+    func emptyAdapterPayloadAllowsBilibiliFallbackWhileExplicitPauseWithoutPIDBlocksIt() async throws {
+        let harness = BundleMetadataTestHarness()
+        let bilibili = AudioPlaybackSource(
+            id: "bilibili",
+            processIdentifiers: [89445],
+            bundleIdentifier: "com.bilibili.bilibiliPC",
+            applicationName: "哔哩哔哩",
+            iconData: Data([0x09]),
+            isFrontmost: true
+        )
+        let service = NowPlayingService(
+            loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) },
+            systemAudioIsAudible: true,
+            iconCache: emptyIconCache(),
+            fetchBundleNowPlayingInfo: { bundleID, completion in
+                Task { await harness.enqueueFetch(bundleID: bundleID, completion: completion) }
+                return true
+            },
+            bundleMetadataSleep: { duration in
+                try await harness.sleep(duration)
+            }
+        )
+        defer { service.stop() }
+
+        let empty = try #require(MediaRemoteAdapterClient.decodeNowPlayingInfo(Data("{}".utf8)))
+        service.consumeAdapterPayload(empty, from: [bilibili])
+        let fallback = try #require(service.snapshot)
+        #expect(fallback.title == "哔哩哔哩")
+        #expect(fallback.artist == "正在播放音频")
+        #expect(fallback.supportsControls == false)
+
+        let request = try await harness.nextFetch()
+        #expect(request.bundleID == "com.bilibili.bilibiliPC")
+        await harness.completeFetch(request.id, payloads: [
+            MediaRemoteAdapterPayload(
+                title: "第1话 喵",
+                artist: "",
+                playing: true,
+                playbackRate: 1,
+                processIdentifier: 89445,
+                bundleIdentifier: "com.bilibili.bilibiliPC"
+            ),
+        ])
+        _ = try await harness.nextSleep()
+        #expect(service.snapshot?.title == "第1话 喵")
+        #expect(service.snapshot?.supportsControls == false)
+
+        let pausedWithoutPID = try #require(
+            MediaRemoteAdapterClient.decodeNowPlayingInfo(Data(#"{"playing":false}"#.utf8))
+        )
+        service.consumeAdapterPayload(pausedWithoutPID, from: [bilibili])
+        #expect(service.snapshot == nil)
+
+        let pausedOtherPID = try #require(
+            MediaRemoteAdapterClient.decodeNowPlayingInfo(Data(#"{"playing":false,"processIdentifier":100}"#.utf8))
+        )
+        service.consumeAdapterPayload(pausedOtherPID, from: [bilibili])
+        #expect(service.snapshot?.sourcePID == 89445)
+    }
+
+    @Test
+    func artworkRefreshAwaitsThirdAttemptAndAppliesDelayedArtwork() async throws {
+        let artwork = Data([0x10, 0x20, 0x30])
+        let harness = ArtworkRefreshTestHarness()
+        let service = NowPlayingService(
+            loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) },
+            iconCache: emptyIconCache(),
+            usesAdapter: true,
+            fetchArtworkNowPlayingInfo: { completion in
+                Task { await harness.enqueueFetch(completion: completion) }
+                return true
+            },
+            artworkRefreshSleep: { duration in
+                await harness.recordSleep(duration)
+            }
+        )
+        defer { service.stop() }
+
+        let initial = try #require(MediaRemoteAdapterClient.decodeNowPlayingInfo(Data("""
+        {"title":"Track","artist":"Artist","duration":180,"playing":true,
+         "processIdentifier":2000101,"bundleIdentifier":"com.tencent.QQMusicMac"}
+        """.utf8)))
+        service.consumeAdapterPayload(initial, from: [])
+        #expect(service.snapshot?.artworkData == nil)
+        let refreshTask = try #require(service.artworkRefreshTask)
+
+        let first = try await harness.nextFetch()
+        await harness.completeFetch(first, payload: nil)
+
+        let second = try await harness.nextFetch()
+        await harness.completeFetch(second, payload: nil)
+
+        let third = try await harness.nextFetch()
+        #expect(service.artworkRefreshTask != nil)
+        #expect(!refreshTask.isCancelled)
+        let delayedPayload = try #require(MediaRemoteAdapterClient.decodeNowPlayingInfo(Data("""
+        {"title":"Track","artist":"Artist","duration":180,"playing":true,
+         "artworkData":"\(artwork.base64EncodedString())",
+         "processIdentifier":2000101,"bundleIdentifier":"com.tencent.QQMusicMac"}
+        """.utf8)))
+        await harness.completeFetch(third, payload: delayedPayload)
+        await refreshTask.value
+
+        #expect(await harness.recordedSleeps() == [.milliseconds(250), .milliseconds(700), .seconds(1)])
+        #expect(service.snapshot?.artworkData == artwork)
+        #expect(service.artworkRefreshTask == nil)
+    }
+
     private func audioFallback() -> NowPlayingSnapshot {
         NowPlayingSnapshot(
             title: "Google Chrome",
@@ -1686,5 +1795,46 @@ private actor BundleMetadataTestHarness {
         } else {
             cancelledSleepIDs.insert(id)
         }
+    }
+}
+
+private actor ArtworkRefreshTestHarness {
+    private var fetchQueue: [UUID] = []
+    private var fetchCompletions: [UUID: @MainActor (MediaRemoteAdapterPayload?) -> Void] = [:]
+    private var fetchWaiters: [CheckedContinuation<UUID, any Error>] = []
+    private var sleeps: [Duration] = []
+
+    func enqueueFetch(completion: @escaping @MainActor (MediaRemoteAdapterPayload?) -> Void) {
+        let id = UUID()
+        fetchCompletions[id] = completion
+        if !fetchWaiters.isEmpty {
+            fetchWaiters.removeFirst().resume(returning: id)
+        } else {
+            fetchQueue.append(id)
+        }
+    }
+
+    func nextFetch() async throws -> UUID {
+        if !fetchQueue.isEmpty {
+            return fetchQueue.removeFirst()
+        }
+        return try await withCheckedThrowingContinuation { continuation in
+            fetchWaiters.append(continuation)
+        }
+    }
+
+    func completeFetch(_ id: UUID, payload: MediaRemoteAdapterPayload?) async {
+        guard let completion = fetchCompletions.removeValue(forKey: id) else { return }
+        await MainActor.run {
+            completion(payload)
+        }
+    }
+
+    func recordSleep(_ duration: Duration) {
+        sleeps.append(duration)
+    }
+
+    func recordedSleeps() -> [Duration] {
+        sleeps
     }
 }
