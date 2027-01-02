@@ -458,9 +458,7 @@ final class AppModel: ObservableObject {
         }
         plugin.onAutomation = { [weak self, weak plugin] automation, chat in
             guard let self, let plugin else { return }
-            if chat.model == nil {
-                chat.model = plugin.resolveAutomationModel(automation.model, in: self.aiAgent.store.state)
-            }
+            chat.model = plugin.resolveAutomationModel(automation.model, in: self.aiAgent.store.state)
             chat.permissionMode = automation.permissionMode
             chat.draft = automation.prompt
             plugin.send(chat, using: self)
