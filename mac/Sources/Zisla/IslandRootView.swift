@@ -339,6 +339,7 @@ struct IslandRootView: View {
                                                                 service: model.systemMonitor,
                                                                 batteryMonitor: model.battery,
                                                                 networkMonitor: model.networkBattery,
+                                                                bluetoothControls: model.bluetoothAudioControl,
                                                                 showsSystemMonitor: settingsStore.settings.systemMonitorEnabled,
                                                                 showsBatteryMonitor: settingsStore.settings.systemMonitorEnabled,
                                                                 onCleanupRequested: cleanupPanelPresentation.present,

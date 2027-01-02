@@ -2038,38 +2038,10 @@ struct SettingsView: View {
 
             settingsGroup("信息与通知") {
                 if model.settingsStore.settings.lockScreenInfoEnabled {
-                    settingRow(
-                        symbol: "text.quote",
-                        title: "锁屏文字",
-                        detail: "显示在系统时间上方；留空则不显示"
-                    ) {
-                        TextField(
-                            AppLocalization.text("输入一句话"),
-                            text: Binding(
-                                get: { model.settingsStore.settings.lockScreenMessage },
-                                set: { model.settingsStore.settings.lockScreenMessage = $0 }
-                            )
-                        )
-                        .textFieldStyle(SettingsGlassTextFieldStyle())
-                        .frame(width: 170)
-                    }
-                    rowDivider
-                    settingRow(
-                        symbol: "calendar",
-                        title: "显示农历",
-                        detail: "显示在系统时间上方，可与锁屏文字共存"
-                    ) {
-                        Toggle(
-                            "",
-                            isOn: Binding(
-                                get: { model.settingsStore.settings.lockScreenShowsLunar },
-                                set: { model.settingsStore.settings.lockScreenShowsLunar = $0 }
-                            )
-                        )
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                    }
-                    rowDivider
+                    LockScreenSettingsView(
+                        settingsStore: model.settingsStore,
+                        iconColor: { input.selection.iconColor(for: $0) }
+                    )
                 }
                 settingRow(
                     symbol: "timer",

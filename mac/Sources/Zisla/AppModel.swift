@@ -434,6 +434,7 @@ final class AppModel: ObservableObject {
         }
     )
     let networkBattery = NetworkBatteryMonitor()
+    let bluetoothAudioControl = BluetoothAudioControlService()
     let focusMode = FocusModeMonitor()
     let quickNotes = QuickNotesService()
     let browserDownloads = BrowserDownloadMonitor()
@@ -1066,6 +1067,7 @@ final class AppModel: ObservableObject {
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     self.reconcileHeadphoneTransient(devices: self.audioOutput.devices)
+                    self.bluetoothAudioControl.refreshDevices(self.networkBattery.devices)
                 }
             }
             .store(in: &cancellables)
