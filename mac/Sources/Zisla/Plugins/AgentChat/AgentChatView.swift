@@ -18,8 +18,17 @@ struct AgentChatView: View {
     @State private var activeDialog: AgentChatDialogRequest?
     @State private var showQuickJump = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
 
     static let usesHorizontalSlideTransition = false
+
+    private func handleDialogRequest(_ request: AgentChatDialogRequest) {
+        if request.isDeleteConfirmation {
+            AgentChatDeleteAlert.confirm(request, locale: locale)
+        } else {
+            activeDialog = request
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -42,11 +51,11 @@ struct AgentChatView: View {
                         plugin.archive(chat)
                     },
                     delete: { chat in
-                        activeDialog = AgentChatDialogRequest(kind: .deleteChat(title: chat.title, isOrbit: plugin.isOrbit) {
+                        handleDialogRequest(AgentChatDialogRequest(kind: .deleteChat(title: chat.title, isOrbit: plugin.isOrbit) {
                             plugin.remove(chat)
-                        })
+                        }))
                     },
-                    presentDialog: { activeDialog = $0 },
+                    presentDialog: { handleDialogRequest($0) },
                     onOpenAutomations: plugin.isOrbit ? nil : {
                         subpage = subpage == .automations ? .chat : .automations
                     },
@@ -71,7 +80,7 @@ struct AgentChatView: View {
                 } else if subpage == .archived && !plugin.isOrbit {
                     AgentChatArchivedView(
                         plugin: plugin,
-                        presentDialog: { activeDialog = $0 },
+                        presentDialog: { handleDialogRequest($0) },
                         onBack: { subpage = .chat }
                     )
                 } else {
@@ -90,11 +99,11 @@ struct AgentChatView: View {
                                       },
                                       delete: {
                                           let target = plugin.selected
-                                          activeDialog = AgentChatDialogRequest(kind: .deleteChat(title: target.title, isOrbit: plugin.isOrbit) {
+                                          handleDialogRequest(AgentChatDialogRequest(kind: .deleteChat(title: target.title, isOrbit: plugin.isOrbit) {
                                               plugin.remove(target)
-                                          })
+                                          }))
                                       },
-                                      presentDialog: { activeDialog = $0 },
+                                      presentDialog: { handleDialogRequest($0) },
                                       lipReading: model.lipReading,
                                       isBlockedByDialog: activeDialog != nil || showQuickJump)
                             .id(plugin.selected.id)
@@ -171,6 +180,13 @@ struct AgentChatDialogRequest: Identifiable {
     let id = UUID()
     let kind: Kind
 
+    var isDeleteConfirmation: Bool {
+        switch kind {
+        case .deleteChat, .batchDeleteChats, .deleteGroup: true
+        case .groupName: false
+        }
+    }
+
     @MainActor
     static func batchDeletePreview(for targets: [AgentChatSession]) -> String? {
         let names = targets.prefix(3).map {
@@ -182,9 +198,68 @@ struct AgentChatDialogRequest: Identifiable {
     }
 }
 
+/// Presents destructive Orbit and Luma confirmations as standalone native macOS alerts without an island scrim.
+@MainActor
+enum AgentChatDeleteAlert {
+    static func makeAlert(for request: AgentChatDialogRequest, locale: Locale) -> NSAlert? {
+        let title: String
+        let detail: String
+        switch request.kind {
+        case let .deleteChat(chatTitle, isOrbit, _):
+            title = AppLocalization.string(isOrbit ? "删除 Bot 及其历史和记忆？" : "删除对话？", locale: locale)
+            detail = chatTitle
+        case let .batchDeleteChats(count, preview, _):
+            title = AppLocalization.format("删除 %ld 个对话？", locale: locale, [count])
+            if let preview, !preview.isEmpty {
+                detail = "\(preview)\n\(AppLocalization.string("删除后无法恢复。", locale: locale))"
+            } else {
+                detail = AppLocalization.string("删除后无法恢复。", locale: locale)
+            }
+        case let .deleteGroup(name, _):
+            title = AppLocalization.string("删除分组？", locale: locale)
+            detail = AppLocalization.format("分组“%@”中的 Bot 会移回未分组，不会被删除。", locale: locale, [name])
+        case .groupName:
+            return nil
+        }
+
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = title
+        alert.informativeText = detail
+        let deleteButton = alert.addButton(withTitle: AppLocalization.string("删除", locale: locale))
+        deleteButton.hasDestructiveAction = true
+        let cancelButton = alert.addButton(withTitle: AppLocalization.string("取消", locale: locale))
+        cancelButton.keyEquivalent = "\u{1b}"
+        return alert
+    }
+
+    @discardableResult
+    static func confirm(
+        _ request: AgentChatDialogRequest,
+        locale: Locale,
+        runner: @MainActor (NSAlert) -> NSApplication.ModalResponse = Self.runSystemModal
+    ) -> Bool {
+        guard let alert = makeAlert(for: request, locale: locale) else { return false }
+        guard runner(alert) == .alertFirstButtonReturn else { return false }
+        switch request.kind {
+        case let .deleteChat(_, _, onConfirm),
+             let .batchDeleteChats(_, _, onConfirm),
+             let .deleteGroup(_, onConfirm):
+            onConfirm()
+            return true
+        case .groupName:
+            return false
+        }
+    }
+
+    private static func runSystemModal(_ alert: NSAlert) -> NSApplication.ModalResponse {
+        WindowPlacement.prepareModal(alert.window, on: WindowPlacement.screenUnderMouse())
+        return alert.runModal()
+    }
+}
+
 enum AgentChatDialogButtonTone: Equatable {
     case neutral
-    case destructive
     case accent(enabled: Bool)
 }
 
@@ -269,7 +344,6 @@ struct AgentChatDialogGlassButtonBackground: View {
     private func opaqueFill(isDay: Bool) -> Color {
         switch tone {
         case .neutral: Color(white: isDay ? 0.34 : 0.18)
-        case .destructive: Color.red.opacity(isDay ? 0.88 : 0.64)
         case let .accent(enabled):
             enabled ? Color.accentColor.opacity(isDay ? 0.88 : 0.64) : Color(white: isDay ? 0.28 : 0.15)
         }
@@ -278,7 +352,6 @@ struct AgentChatDialogGlassButtonBackground: View {
     private func fallbackTint(isDay: Bool) -> Color {
         switch tone {
         case .neutral: isDay ? Color.white.opacity(0.16) : Color(white: 0.12).opacity(0.34)
-        case .destructive: Color.red.opacity(isDay ? 0.62 : 0.42)
         case let .accent(enabled):
             enabled ? Color.accentColor.opacity(isDay ? 0.62 : 0.42) : Color.primary.opacity(0.10)
         }
@@ -290,10 +363,6 @@ struct AgentChatDialogGlassButtonBackground: View {
         case .neutral:
             Glass.regular
                 .tint(isDay ? Color.white.opacity(0.16) : Color(white: 0.12).opacity(0.36))
-                .interactive(!reduceMotion)
-        case .destructive:
-            Glass.regular
-                .tint(Color.red.opacity(isDay ? 0.60 : 0.40))
                 .interactive(!reduceMotion)
         case let .accent(enabled):
             if enabled {
@@ -311,7 +380,6 @@ struct AgentChatDialogGlassButtonBackground: View {
     private func borderColor(isDay: Bool) -> Color {
         switch tone {
         case .neutral: Color.white.opacity(isDay ? 0.32 : 0.16)
-        case .destructive: Color.white.opacity(isDay ? 0.32 : 0.18)
         case let .accent(enabled):
             Color.white.opacity(enabled ? (isDay ? 0.32 : 0.18) : (isDay ? 0.18 : 0.10))
         }
@@ -336,48 +404,11 @@ struct AgentChatDialogOverlay: View {
         }
     }
 
-    private var iconSymbol: String {
-        switch request.kind {
-        case .deleteChat, .batchDeleteChats, .deleteGroup: "trash"
-        case .groupName: "folder.badge.plus"
-        }
-    }
-
-    private var isDestructive: Bool {
-        switch request.kind {
-        case .deleteChat, .batchDeleteChats, .deleteGroup: true
-        case .groupName: false
-        }
-    }
+    private var iconSymbol: String { "folder.badge.plus" }
 
     private var titleText: String {
-        switch request.kind {
-        case let .deleteChat(_, isOrbit, _):
-            AppLocalization.string(isOrbit ? "删除 Bot 及其历史和记忆？" : "删除对话？", locale: locale)
-        case let .batchDeleteChats(count, _, _):
-            AppLocalization.format("删除 %ld 个对话？", locale: locale, [count])
-        case .deleteGroup:
-            AppLocalization.string("删除分组？", locale: locale)
-        case let .groupName(titleKey, _, _, _, _):
-            AppLocalization.string(titleKey, locale: locale)
-        }
-    }
-
-    private var detailText: String? {
-        switch request.kind {
-        case let .deleteChat(title, _, _):
-            title
-        case let .batchDeleteChats(_, preview, _):
-            if let preview, !preview.isEmpty {
-                "\(preview)\n\(AppLocalization.string("删除后无法恢复。", locale: locale))"
-            } else {
-                AppLocalization.string("删除后无法恢复。", locale: locale)
-            }
-        case let .deleteGroup(name, _):
-            AppLocalization.format("分组“%@”中的 Bot 会移回未分组，不会被删除。", locale: locale, [name])
-        case .groupName:
-            nil
-        }
+        guard case let .groupName(titleKey, _, _, _, _) = request.kind else { return "" }
+        return AppLocalization.string(titleKey, locale: locale)
     }
 
     private var normalizedGroupName: String? {
@@ -407,10 +438,10 @@ struct AgentChatDialogOverlay: View {
                 HStack(spacing: 10) {
                     Image(systemName: iconSymbol)
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(isDestructive ? Color.red : Color.accentColor)
+                        .foregroundStyle(Color.accentColor)
                         .frame(width: 26, height: 26)
                         .background(
-                            (isDestructive ? Color.red : Color.accentColor).opacity(surfaceTone == .day ? 0.22 : 0.16),
+                            Color.accentColor.opacity(surfaceTone == .day ? 0.22 : 0.16),
                             in: Circle()
                         )
                     Text(verbatim: titleText)
@@ -418,14 +449,6 @@ struct AgentChatDialogOverlay: View {
                         .foregroundStyle(.primary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
-                }
-
-                if let detailText {
-                    Text(verbatim: detailText)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
-                        .lineSpacing(2)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 if case .groupName = request.kind {
@@ -460,26 +483,7 @@ struct AgentChatDialogOverlay: View {
                     .buttonStyle(.plain)
                     .keyboardShortcut(.cancelAction)
 
-                    switch request.kind {
-                    case let .deleteChat(_, _, onConfirm),
-                         let .batchDeleteChats(_, _, onConfirm),
-                         let .deleteGroup(_, onConfirm):
-                        Button(role: .destructive) {
-                            dismiss()
-                            onConfirm()
-                        } label: {
-                            Text(AppLocalization.string("删除", locale: locale))
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 6)
-                                .background {
-                                    AgentChatDialogGlassButtonBackground(tone: .destructive, surfaceTone: surfaceTone)
-                                }
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                    case .groupName:
+                    if case .groupName = request.kind {
                         Button(action: submitGroup) {
                             Text(AppLocalization.string("保存", locale: locale))
                                 .font(.system(size: 12, weight: .semibold))

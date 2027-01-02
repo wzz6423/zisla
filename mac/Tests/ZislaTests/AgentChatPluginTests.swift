@@ -602,14 +602,20 @@ struct AgentChatPluginTests {
         func render(
             tone: IslandSurfaceTone
         ) async throws -> (NSBitmapImageRep, CGRect, CGRect, Bool) {
-            let request = AgentChatDialogRequest(kind: .deleteChat(title: "hello(1)", isOrbit: false, onConfirm: {}))
+            let request = AgentChatDialogRequest(kind: .groupName(
+                titleKey: "新建分组",
+                initial: "Work",
+                existingGroups: [],
+                excluding: nil,
+                onConfirm: { _ in }
+            ))
             let (window, host) = makeHost(request: request, tone: tone, reduceTransparency: true)
             defer { window.contentView = nil; window.close() }
             await drain(host)
             let cancelElement = try #require(buttons(AppLocalization.string("取消", locale: locale), in: host).first)
-            let deleteElement = try #require(buttons(AppLocalization.string("删除", locale: locale), in: host).first)
+            let saveElement = try #require(buttons(AppLocalization.string("保存", locale: locale), in: host).first)
             let cancelScreen = try #require((read(cancelElement, "accessibilityFrame") as? NSValue)?.rectValue)
-            let deleteScreen = try #require((read(deleteElement, "accessibilityFrame") as? NSValue)?.rectValue)
+            let saveScreen = try #require((read(saveElement, "accessibilityFrame") as? NSValue)?.rectValue)
             func localRect(_ screenRect: CGRect) -> CGRect {
                 let winRect = window.convertFromScreen(screenRect)
                 return host.convert(winRect, from: nil)
@@ -617,7 +623,7 @@ struct AgentChatPluginTests {
             let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
             host.cacheDisplay(in: host.bounds, to: bitmap)
             #expect(!window.isVisible)
-            return (bitmap, localRect(cancelScreen), localRect(deleteScreen), host.isFlipped)
+            return (bitmap, localRect(cancelScreen), localRect(saveScreen), host.isFlipped)
         }
 
         func sampleColor(_ bitmap: NSBitmapImageRep, hostPoint: CGPoint, flipped: Bool) throws -> NSColor {
@@ -630,8 +636,14 @@ struct AgentChatPluginTests {
         }
 
         if #available(macOS 26.0, *) {
-            let deleteRequest = AgentChatDialogRequest(kind: .deleteChat(title: "hello(1)", isOrbit: false, onConfirm: {}))
-            let (glassWindow, glassHost) = makeHost(request: deleteRequest, tone: .day, reduceTransparency: false)
+            let groupRequest = AgentChatDialogRequest(kind: .groupName(
+                titleKey: "新建分组",
+                initial: "Work",
+                existingGroups: [],
+                excluding: nil,
+                onConfirm: { _ in }
+            ))
+            let (glassWindow, glassHost) = makeHost(request: groupRequest, tone: .day, reduceTransparency: false)
             defer { glassWindow.contentView = nil; glassWindow.close() }
             await drain(glassHost)
             let dayGlass = try #require(descendants(of: glassHost)
@@ -640,7 +652,7 @@ struct AgentChatPluginTests {
             #expect(abs(try #require(dayGlass.tintColor).alphaComponent - 0.23) < 0.02)
 
             glassHost.rootView = AnyView(
-                AgentChatDialogOverlay(request: deleteRequest, dismiss: {})
+                AgentChatDialogOverlay(request: groupRequest, dismiss: {})
                     .environment(\.locale, locale)
                     .environment(\.colorScheme, .dark)
                     .environment(\.islandSurfaceTone, .night)
@@ -652,24 +664,10 @@ struct AgentChatPluginTests {
                 .compactMap { $0 as? NSGlassEffectView }.first { $0.style == .regular })
             #expect(nightGlass.appearance?.name == .darkAqua)
             #expect(abs(try #require(nightGlass.tintColor).alphaComponent - 0.38) < 0.02)
-
-            let groupRequest = AgentChatDialogRequest(kind: .groupName(
-                titleKey: "新建分组",
-                initial: "Work",
-                existingGroups: [],
-                excluding: nil,
-                onConfirm: { _ in }
-            ))
-            let (groupWindow, groupHost) = makeHost(request: groupRequest, tone: .day, reduceTransparency: false)
-            defer { groupWindow.contentView = nil; groupWindow.close() }
-            await drain(groupHost)
-            let groupGlass = try #require(descendants(of: groupHost)
-                .compactMap { $0 as? NSGlassEffectView }.first { $0.style == .regular })
-            #expect(abs(try #require(groupGlass.tintColor).alphaComponent - 0.23) < 0.02)
         }
 
-        let (dayBitmap, dayCancelRect, dayDeleteRect, dayFlipped) = try await render(tone: .day)
-        let (nightBitmap, nightCancelRect, nightDeleteRect, nightFlipped) = try await render(tone: .night)
+        let (dayBitmap, dayCancelRect, daySaveRect, dayFlipped) = try await render(tone: .day)
+        let (nightBitmap, nightCancelRect, nightSaveRect, nightFlipped) = try await render(tone: .night)
 
         let cardPoint = CGPoint(x: 270, y: dayFlipped ? (size.height / 2 - 40) : (size.height / 2 + 40))
         let dayCard = try sampleColor(dayBitmap, hostPoint: cardPoint, flipped: dayFlipped)
@@ -683,12 +681,70 @@ struct AgentChatPluginTests {
         #expect(abs(dayCancel.redComponent - dayCancel.blueComponent) < 0.05)
         #expect(dayCancel.redComponent - nightCancel.redComponent > 0.08, "Cancel glass button must adapt to day/night")
 
-        let dayDeletePoint = CGPoint(x: dayDeleteRect.minX + 6, y: dayDeleteRect.midY)
-        let nightDeletePoint = CGPoint(x: nightDeleteRect.minX + 6, y: nightDeleteRect.midY)
-        let dayDelete = try sampleColor(dayBitmap, hostPoint: dayDeletePoint, flipped: dayFlipped)
-        let nightDelete = try sampleColor(nightBitmap, hostPoint: nightDeletePoint, flipped: nightFlipped)
-        #expect(dayDelete.redComponent > dayDelete.greenComponent + 0.25)
-        #expect(dayDelete.redComponent - nightDelete.redComponent > 0.08, "Delete glass button must adapt to day/night")
+        let daySavePoint = CGPoint(x: daySaveRect.minX + 6, y: daySaveRect.midY)
+        let nightSavePoint = CGPoint(x: nightSaveRect.minX + 6, y: nightSaveRect.midY)
+        let daySave = try sampleColor(dayBitmap, hostPoint: daySavePoint, flipped: dayFlipped)
+        let nightSave = try sampleColor(nightBitmap, hostPoint: nightSavePoint, flipped: nightFlipped)
+        #expect(daySave.redComponent - nightSave.redComponent > 0.04 || daySave.blueComponent - nightSave.blueComponent > 0.04)
+    }
+
+    @Test @MainActor
+    func agentChatDeleteAlertUsesNativeSystemNSAlertWithoutCustomOverlay() throws {
+        let locale = AppLanguage.simplifiedChinese.locale
+        let groupReq = AgentChatDialogRequest(kind: .groupName(
+            titleKey: "新建分组",
+            initial: "Work",
+            existingGroups: [],
+            excluding: nil,
+            onConfirm: { _ in }
+        ))
+        #expect(!groupReq.isDeleteConfirmation)
+        #expect(AgentChatDeleteAlert.makeAlert(for: groupReq, locale: locale) == nil)
+
+        var botConfirmed = 0
+        let botReq = AgentChatDialogRequest(kind: .deleteChat(title: "Release review", isOrbit: true) { botConfirmed += 1 })
+        #expect(botReq.isDeleteConfirmation)
+        let botAlert = try #require(AgentChatDeleteAlert.makeAlert(for: botReq, locale: locale))
+        #expect(botAlert.alertStyle == .warning)
+        #expect(botAlert.messageText == AppLocalization.string("删除 Bot 及其历史和记忆？", locale: locale))
+        #expect(botAlert.informativeText == "Release review")
+        #expect(botAlert.buttons.count == 2)
+        #expect(botAlert.buttons[0].hasDestructiveAction)
+        #expect(botAlert.buttons[1].keyEquivalent == "\u{1b}")
+        #expect(!AgentChatDeleteAlert.confirm(botReq, locale: locale) { _ in .alertSecondButtonReturn })
+        #expect(botConfirmed == 0)
+        #expect(AgentChatDeleteAlert.confirm(botReq, locale: locale) { _ in .alertFirstButtonReturn })
+        #expect(botConfirmed == 1)
+
+        var chatConfirmed = 0
+        let chatReq = AgentChatDialogRequest(kind: .deleteChat(title: "Sprint notes", isOrbit: false) { chatConfirmed += 1 })
+        #expect(chatReq.isDeleteConfirmation)
+        let chatAlert = try #require(AgentChatDeleteAlert.makeAlert(for: chatReq, locale: locale))
+        #expect(chatAlert.messageText == AppLocalization.string("删除对话？", locale: locale))
+        #expect(chatAlert.informativeText == "Sprint notes")
+        #expect(chatAlert.buttons[0].hasDestructiveAction)
+        #expect(AgentChatDeleteAlert.confirm(chatReq, locale: locale) { _ in .alertFirstButtonReturn })
+        #expect(chatConfirmed == 1)
+
+        var batchConfirmed = 0
+        let batchReq = AgentChatDialogRequest(kind: .batchDeleteChats(count: 3, preview: "A, B, C") { batchConfirmed += 1 })
+        #expect(batchReq.isDeleteConfirmation)
+        let batchAlert = try #require(AgentChatDeleteAlert.makeAlert(for: batchReq, locale: locale))
+        #expect(batchAlert.messageText == AppLocalization.format("删除 %ld 个对话？", locale: locale, [3]))
+        #expect(batchAlert.informativeText.contains("A, B, C"))
+        #expect(batchAlert.informativeText.contains(AppLocalization.string("删除后无法恢复。", locale: locale)))
+        #expect(AgentChatDeleteAlert.confirm(batchReq, locale: locale) { _ in .alertFirstButtonReturn })
+        #expect(batchConfirmed == 1)
+
+        var groupDeleted = false
+        let deleteGroupReq = AgentChatDialogRequest(kind: .deleteGroup(name: "Work") { groupDeleted = true })
+        #expect(deleteGroupReq.isDeleteConfirmation)
+        let deleteGroupAlert = try #require(AgentChatDeleteAlert.makeAlert(for: deleteGroupReq, locale: locale))
+        #expect(deleteGroupAlert.messageText == AppLocalization.string("删除分组？", locale: locale))
+        #expect(deleteGroupAlert.informativeText == AppLocalization.format("分组“%@”中的 Bot 会移回未分组，不会被删除。", locale: locale, ["Work"]))
+        #expect(deleteGroupAlert.buttons[0].hasDestructiveAction)
+        #expect(AgentChatDeleteAlert.confirm(deleteGroupReq, locale: locale) { _ in .alertFirstButtonReturn })
+        #expect(groupDeleted)
     }
 
     @Test
@@ -2323,49 +2379,29 @@ struct AgentChatPluginTests {
             return (window, host)
         }
 
-        // Delete Orbit Bot dialog: cancel does not confirm; confirm fires once and dismisses.
+        // Delete confirmations run through native NSAlert via AgentChatDeleteAlert.
         var confirmed = 0
-        var dismissed = 0
-        let deleteTuple = hostDialog(
+        #expect(!AgentChatDeleteAlert.confirm(
             AgentChatDialogRequest(kind: .deleteChat(title: "Release review", isOrbit: true) { confirmed += 1 }),
-            dismiss: { dismissed += 1 }
-        )
-        defer { deleteTuple.0.contentView = nil; deleteTuple.0.close() }
-        for _ in 0..<8 {
-            deleteTuple.1.layoutSubtreeIfNeeded()
-            deleteTuple.1.displayIfNeeded()
-            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
-            if buttons(AppLocalization.string("删除", locale: locale), in: deleteTuple.1).count == 1 { break }
-        }
-        #expect(elements(deleteTuple.1).contains {
-            read($0, "accessibilityValue") as? String == AppLocalization.string("删除 Bot 及其历史和记忆？", locale: locale)
-                || read($0, "accessibilityLabel") as? String == AppLocalization.string("删除 Bot 及其历史和记忆？", locale: locale)
-        })
-        try pressButton(AppLocalization.string("取消", locale: locale), in: deleteTuple.1)
-        #expect(confirmed == 0 && dismissed == 1)
-        try pressButton(AppLocalization.string("删除", locale: locale), in: deleteTuple.1)
-        #expect(confirmed == 1 && dismissed == 2)
+            locale: locale
+        ) { _ in .alertSecondButtonReturn })
+        #expect(confirmed == 0)
+        #expect(AgentChatDeleteAlert.confirm(
+            AgentChatDialogRequest(kind: .deleteChat(title: "Release review", isOrbit: true) { confirmed += 1 }),
+            locale: locale
+        ) { _ in .alertFirstButtonReturn })
+        #expect(confirmed == 1)
 
-        // Batch delete dialog: cancel does not confirm; confirm fires once with formatted count and preview.
         var batchDeleted = 0
-        let batchTuple = hostDialog(
+        #expect(!AgentChatDeleteAlert.confirm(
             AgentChatDialogRequest(kind: .batchDeleteChats(count: 3, preview: "A, B, C") { batchDeleted += 1 }),
-            dismiss: {}
-        )
-        defer { batchTuple.0.contentView = nil; batchTuple.0.close() }
-        for _ in 0..<8 {
-            batchTuple.1.layoutSubtreeIfNeeded()
-            batchTuple.1.displayIfNeeded()
-            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
-            if buttons(AppLocalization.string("删除", locale: locale), in: batchTuple.1).count == 1 { break }
-        }
-        #expect(elements(batchTuple.1).contains {
-            read($0, "accessibilityValue") as? String == AppLocalization.format("删除 %ld 个对话？", locale: locale, [3])
-                || read($0, "accessibilityLabel") as? String == AppLocalization.format("删除 %ld 个对话？", locale: locale, [3])
-        })
-        try pressButton(AppLocalization.string("取消", locale: locale), in: batchTuple.1)
+            locale: locale
+        ) { _ in .alertSecondButtonReturn })
         #expect(batchDeleted == 0)
-        try pressButton(AppLocalization.string("删除", locale: locale), in: batchTuple.1)
+        #expect(AgentChatDeleteAlert.confirm(
+            AgentChatDialogRequest(kind: .batchDeleteChats(count: 3, preview: "A, B, C") { batchDeleted += 1 }),
+            locale: locale
+        ) { _ in .alertFirstButtonReturn })
         #expect(batchDeleted == 1)
 
         // Group name dialog: duplicate name disables Save and shows duplicate warning.
@@ -2414,20 +2450,11 @@ struct AgentChatPluginTests {
         try pressButton(AppLocalization.string("保存", locale: locale), in: validGroupTuple.1)
         #expect(savedGroup == "Research")
 
-        // Delete group dialog confirms.
         var deletedGroup = false
-        let deleteGroupTuple = hostDialog(
+        #expect(AgentChatDeleteAlert.confirm(
             AgentChatDialogRequest(kind: .deleteGroup(name: "Work") { deletedGroup = true }),
-            dismiss: {}
-        )
-        defer { deleteGroupTuple.0.contentView = nil; deleteGroupTuple.0.close() }
-        for _ in 0..<8 {
-            deleteGroupTuple.1.layoutSubtreeIfNeeded()
-            deleteGroupTuple.1.displayIfNeeded()
-            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
-            if buttons(AppLocalization.string("删除", locale: locale), in: deleteGroupTuple.1).count == 1 { break }
-        }
-        try pressButton(AppLocalization.string("删除", locale: locale), in: deleteGroupTuple.1)
+            locale: locale
+        ) { _ in .alertFirstButtonReturn })
         #expect(deletedGroup)
 
         let suite = UUID().uuidString

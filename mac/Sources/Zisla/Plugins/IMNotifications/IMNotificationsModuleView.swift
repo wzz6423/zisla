@@ -86,13 +86,17 @@ struct IMNotificationsModuleView: View {
     private struct ActiveScreenEffect: Equatable {
         let effect: IMMessageEffect
         let text: String
-        let startDate: Date
+        let isFromMe: Bool
         let token: UUID
     }
 
-    private struct ActiveBubbleEffect: Equatable {
+    private struct BubblePhysicsState: Equatable {
         let messageID: String
-        let effect: IMMessageEffect
+        var scale: CGFloat = 1
+        var offsetX: CGFloat = 0
+        var offsetY: CGFloat = 0
+        var rotation: Double = 0
+        var opacity: Double = 1
         let token: UUID
     }
 
@@ -106,6 +110,7 @@ struct IMNotificationsModuleView: View {
     @State private var postSendReloadTask: Task<Void, Never>?
     @State private var screenEffectDismissTask: Task<Void, Never>?
     @State private var bubbleEffectResetTask: Task<Void, Never>?
+    @State private var invisibleInkRecloakTasks: [String: Task<Void, Never>] = [:]
     @State private var conversationRequestGeneration = 0
     @State private var replyDraft = ""
     @State private var isSendingReply = false
@@ -114,9 +119,8 @@ struct IMNotificationsModuleView: View {
     @State private var webhookDraft = ""
     @State private var isSendingWebhook = false
     @State private var webhookError: String?
-    @State private var pendingDeleteConversation: IMConversationSummary?
     @State private var activeScreenEffect: ActiveScreenEffect?
-    @State private var activeBubbleEffect: ActiveBubbleEffect?
+    @State private var bubblePhysics: BubblePhysicsState?
     @State private var revealedInvisibleInkIDs: Set<String> = []
     @State private var autoPlayedEffectConversations: Set<String> = []
     @FocusState private var focusedField: ModuleField?
@@ -225,28 +229,11 @@ struct IMNotificationsModuleView: View {
                 IMMessageEffectOverlayView(
                     effect: activeScreenEffect.effect,
                     text: activeScreenEffect.text,
-                    startDate: activeScreenEffect.startDate
+                    isFromMe: activeScreenEffect.isFromMe,
+                    token: activeScreenEffect.token
                 )
                 .id(activeScreenEffect.token)
             }
-        }
-        .confirmationDialog(
-            AppLocalization.string("im.conversation.delete", locale: locale),
-            isPresented: Binding(
-                get: { pendingDeleteConversation != nil },
-                set: { if !$0 { pendingDeleteConversation = nil } }
-            ),
-            titleVisibility: .visible,
-            presenting: pendingDeleteConversation
-        ) { target in
-            Button(AppLocalization.string("im.conversation.delete", locale: locale), role: .destructive) {
-                performDelete(target)
-            }
-            Button(AppLocalization.string("取消", locale: locale), role: .cancel) {
-                pendingDeleteConversation = nil
-            }
-        } message: { _ in
-            Text(AppLocalization.string("im.conversation.delete_confirm_message", locale: locale))
         }
         .onKeyPress(.escape) {
             guard activeConversation != nil, !isSendingReply else { return .ignored }
@@ -316,8 +303,9 @@ struct IMNotificationsModuleView: View {
             screenEffectDismissTask = nil
             bubbleEffectResetTask?.cancel()
             bubbleEffectResetTask = nil
+            cancelInvisibleInkRecloakTasks()
             activeScreenEffect = nil
-            activeBubbleEffect = nil
+            bubblePhysics = nil
             onTransientInteractionChanged(false)
         }
     }
@@ -692,7 +680,7 @@ struct IMNotificationsModuleView: View {
                 }
                 Spacer(minLength: 0)
                 Button {
-                    pendingDeleteConversation = conversation
+                    confirmDeleteConversation(conversation)
                 } label: {
                     Image(systemName: "trash")
                         .font(.system(size: 10.5))
@@ -715,7 +703,7 @@ struct IMNotificationsModuleView: View {
                 }
             }
             Button(role: .destructive) {
-                pendingDeleteConversation = conversation
+                confirmDeleteConversation(conversation)
             } label: {
                 Label(AppLocalization.string("im.conversation.delete", locale: locale), systemImage: "trash")
             }
@@ -755,7 +743,7 @@ struct IMNotificationsModuleView: View {
                 help: AppLocalization.string("im.conversation.delete", locale: locale),
                 size: .compact
             ) {
-                pendingDeleteConversation = conversation
+                confirmDeleteConversation(conversation)
             }
             .disabled(isSendingReply)
             .accessibilityLabel(AppLocalization.string("im.conversation.delete", locale: locale))
@@ -897,12 +885,9 @@ struct IMNotificationsModuleView: View {
         showSender: Bool,
         showAvatar: Bool
     ) -> some View {
-        let bubbleShape = UnevenRoundedRectangle(
-            topLeadingRadius: 15,
-            bottomLeadingRadius: (!message.isFromMe && isRunEnd) ? 5 : 15,
-            bottomTrailingRadius: (message.isFromMe && isRunEnd) ? 5 : 15,
-            topTrailingRadius: 15,
-            style: .continuous
+        let bubbleShape = IMessageBubbleShape(
+            isFromMe: message.isFromMe,
+            hasTail: isRunEnd
         )
         let incomingFill = Color.white.opacity(
             reduceTransparency ? 0.24 : (visualStyle == .transparent ? 0.16 : 0.13)
@@ -918,17 +903,14 @@ struct IMNotificationsModuleView: View {
         )
         let isInvisibleInkHidden = message.expressiveEffect == .invisibleInk
             && !revealedInvisibleInkIDs.contains(message.id)
-        let activeEffectForBubble: IMMessageEffect? = activeBubbleEffect?.messageID == message.id
-            ? activeBubbleEffect?.effect
-            : nil
-        let bubbleScale: CGFloat = switch activeEffectForBubble {
-        case .slam: 1.18
-        case .loud: 1.10
-        case .gentle: 0.94
-        default: 1.0
-        }
-        let bubbleOpacity: Double = activeEffectForBubble == .gentle ? 0.55 : 1.0
-        let bubbleOffsetX: CGFloat = activeEffectForBubble == .loud ? 5 : 0
+        let physics: BubblePhysicsState? = bubblePhysics?.messageID == message.id ? bubblePhysics : nil
+        let bubbleScale = physics?.scale ?? 1.0
+        let bubbleOpacity = physics?.opacity ?? 1.0
+        let bubbleOffsetX = physics?.offsetX ?? 0
+        let bubbleOffsetY = physics?.offsetY ?? 0
+        let bubbleRotation = physics?.rotation ?? 0
+        let tailCompensationLeading: CGFloat = (!message.isFromMe && isRunEnd) ? 16 : 11
+        let tailCompensationTrailing: CGFloat = (message.isFromMe && isRunEnd) ? 16 : 11
 
         return VStack(alignment: message.isFromMe ? .trailing : .leading, spacing: 2) {
             if showSender {
@@ -936,7 +918,7 @@ struct IMNotificationsModuleView: View {
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .padding(.leading, avatarColumnWidth + 8)
+                    .padding(.leading, avatarColumnWidth + 12)
             }
             HStack(alignment: .bottom, spacing: Self.avatarSpacing) {
                 if message.isFromMe {
@@ -955,18 +937,33 @@ struct IMNotificationsModuleView: View {
                         .textSelection(.enabled)
                         .padding(.horizontal, 2)
                         .padding(.vertical, 1)
-                        .blur(radius: isInvisibleInkHidden ? 6 : 0)
-                        .scaleEffect(bubbleScale)
-                        .offset(x: bubbleOffsetX)
-                        .opacity(bubbleOpacity)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            if isInvisibleInkHidden {
-                                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.35)) {
-                                    revealedInvisibleInkIDs.insert(message.id)
-                                }
+                        .blur(radius: isInvisibleInkHidden ? 6.5 : 0)
+                        .overlay {
+                            if message.expressiveEffect == .invisibleInk {
+                                IMInvisibleInkOverlayView(isHidden: !isInvisibleInkHidden)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                             }
                         }
+                        .scaleEffect(bubbleScale)
+                        .offset(x: bubbleOffsetX, y: bubbleOffsetY)
+                        .rotationEffect(.degrees(bubbleRotation))
+                        .opacity(bubbleOpacity)
+                        .contentShape(Rectangle())
+                        .onHover { hovering in
+                            if hovering, message.expressiveEffect == .invisibleInk {
+                                revealInvisibleInk(for: message.id)
+                            }
+                        }
+                        .onTapGesture {
+                            if isInvisibleInkHidden {
+                                revealInvisibleInk(for: message.id)
+                            }
+                        }
+                        .accessibilityHint(
+                            isInvisibleInkHidden
+                                ? AppLocalization.string("im.effect.invisible_ink_hint", locale: locale)
+                                : ""
+                        )
                         .help(exactTimestamp)
                 } else {
                     Text(verbatim: message.previewText)
@@ -974,20 +971,17 @@ struct IMNotificationsModuleView: View {
                         .foregroundStyle(bubbleTextColor)
                         .multilineTextAlignment(.leading)
                         .textSelection(.enabled)
-                        .blur(radius: isInvisibleInkHidden ? 5.5 : 0)
-                        .overlay {
-                            if isInvisibleInkHidden {
-                                Text(AppLocalization.string("im.effect.invisible_ink_hint", locale: locale))
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(.primary.opacity(0.9))
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Color.black.opacity(0.28), in: Capsule())
-                            }
-                        }
-                        .padding(.horizontal, 11)
+                        .blur(radius: isInvisibleInkHidden ? 6.5 : 0)
+                        .padding(.leading, tailCompensationLeading)
+                        .padding(.trailing, tailCompensationTrailing)
                         .padding(.vertical, 6)
                         .background(bubbleFill, in: bubbleShape)
+                        .overlay {
+                            if message.expressiveEffect == .invisibleInk {
+                                IMInvisibleInkOverlayView(isHidden: !isInvisibleInkHidden)
+                                    .clipShape(bubbleShape)
+                            }
+                        }
                         .overlay {
                             if !message.isFromMe {
                                 bubbleShape.strokeBorder(
@@ -997,15 +991,24 @@ struct IMNotificationsModuleView: View {
                             }
                         }
                         .scaleEffect(bubbleScale)
-                        .offset(x: bubbleOffsetX)
+                        .offset(x: bubbleOffsetX, y: bubbleOffsetY)
+                        .rotationEffect(.degrees(bubbleRotation))
                         .opacity(bubbleOpacity)
-                        .onTapGesture {
-                            if isInvisibleInkHidden {
-                                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.35)) {
-                                    revealedInvisibleInkIDs.insert(message.id)
-                                }
+                        .onHover { hovering in
+                            if hovering, message.expressiveEffect == .invisibleInk {
+                                revealInvisibleInk(for: message.id)
                             }
                         }
+                        .onTapGesture {
+                            if isInvisibleInkHidden {
+                                revealInvisibleInk(for: message.id)
+                            }
+                        }
+                        .accessibilityHint(
+                            isInvisibleInkHidden
+                                ? AppLocalization.string("im.effect.invisible_ink_hint", locale: locale)
+                                : ""
+                        )
                         .help(exactTimestamp)
                 }
                 if !message.isFromMe {
@@ -1146,12 +1149,56 @@ struct IMNotificationsModuleView: View {
         }
     }
 
+    /// Builds a standalone native alert for deleting an Echo conversation without an island scrim.
+    static func makeDeleteConversationAlert(locale: Locale) -> NSAlert {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = AppLocalization.string("im.conversation.delete", locale: locale)
+        alert.informativeText = AppLocalization.string("im.conversation.delete_confirm_message", locale: locale)
+        let deleteButton = alert.addButton(withTitle: AppLocalization.string("im.conversation.delete", locale: locale))
+        deleteButton.hasDestructiveAction = true
+        let cancelButton = alert.addButton(withTitle: AppLocalization.string("取消", locale: locale))
+        cancelButton.keyEquivalent = "\u{1b}"
+        return alert
+    }
+
+    private func confirmDeleteConversation(_ conversation: IMConversationSummary) {
+        onTransientInteractionChanged(true)
+        defer { onTransientInteractionChanged(isHoldingIslandOpen) }
+        let alert = Self.makeDeleteConversationAlert(locale: locale)
+        WindowPlacement.prepareModal(alert.window, on: WindowPlacement.screenUnderMouse())
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        performDelete(conversation)
+    }
+
     private func performDelete(_ conversation: IMConversationSummary) {
-        pendingDeleteConversation = nil
         plugin.deleteConversation(conversation)
         if activeConversation?.id == conversation.id {
             closeConversation()
         }
+    }
+
+    private func revealInvisibleInk(for messageID: String) {
+        invisibleInkRecloakTasks[messageID]?.cancel()
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.42)) {
+            revealedInvisibleInkIDs.insert(messageID)
+        }
+        guard !reduceMotion else { return }
+        invisibleInkRecloakTasks[messageID] = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.45)) {
+                revealedInvisibleInkIDs.remove(messageID)
+            }
+            invisibleInkRecloakTasks.removeValue(forKey: messageID)
+        }
+    }
+
+    private func cancelInvisibleInkRecloakTasks() {
+        for task in invisibleInkRecloakTasks.values {
+            task.cancel()
+        }
+        invisibleInkRecloakTasks.removeAll()
     }
 
     private func triggerEffect(_ effect: IMMessageEffect, for message: IMNotificationMessage) {
@@ -1163,11 +1210,13 @@ struct IMNotificationsModuleView: View {
         }
         if effect == .invisibleInk {
             if revealedInvisibleInkIDs.contains(message.id) {
-                revealedInvisibleInkIDs.remove(message.id)
-            } else {
-                withAnimation(.easeOut(duration: 0.35)) {
-                    revealedInvisibleInkIDs.insert(message.id)
+                invisibleInkRecloakTasks[message.id]?.cancel()
+                invisibleInkRecloakTasks.removeValue(forKey: message.id)
+                withAnimation(.easeInOut(duration: 0.35)) {
+                    revealedInvisibleInkIDs.remove(message.id)
                 }
+            } else {
+                revealInvisibleInk(for: message.id)
             }
             return
         }
@@ -1177,7 +1226,7 @@ struct IMNotificationsModuleView: View {
             activeScreenEffect = ActiveScreenEffect(
                 effect: effect,
                 text: message.previewText,
-                startDate: Date(),
+                isFromMe: message.isFromMe,
                 token: token
             )
             screenEffectDismissTask = Task { @MainActor in
@@ -1185,18 +1234,66 @@ struct IMNotificationsModuleView: View {
                 guard !Task.isCancelled, activeScreenEffect?.token == token else { return }
                 activeScreenEffect = nil
             }
-        } else {
-            bubbleEffectResetTask?.cancel()
-            let token = UUID()
-            withAnimation(.spring(response: 0.24, dampingFraction: 0.42)) {
-                activeBubbleEffect = ActiveBubbleEffect(messageID: message.id, effect: effect, token: token)
-            }
-            bubbleEffectResetTask = Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(420))
-                guard !Task.isCancelled, activeBubbleEffect?.token == token else { return }
-                withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) {
-                    activeBubbleEffect = nil
+            return
+        }
+
+        bubbleEffectResetTask?.cancel()
+        let token = UUID()
+        let id = message.id
+        bubbleEffectResetTask = Task { @MainActor in
+            switch effect {
+            case .slam:
+                bubblePhysics = BubblePhysicsState(messageID: id, scale: 2.05, offsetY: -22, opacity: 0.25, token: token)
+                await Task.yield()
+                guard !Task.isCancelled, bubblePhysics?.token == token else { return }
+                withAnimation(.spring(response: 0.22, dampingFraction: 0.56)) {
+                    bubblePhysics = BubblePhysicsState(messageID: id, scale: 0.92, offsetY: 3, opacity: 1.0, token: token)
                 }
+                try? await Task.sleep(for: .milliseconds(170))
+                guard !Task.isCancelled, bubblePhysics?.token == token else { return }
+                withAnimation(.spring(response: 0.26, dampingFraction: 0.62)) {
+                    bubblePhysics = BubblePhysicsState(messageID: id, scale: 1.04, offsetY: 0, opacity: 1.0, token: token)
+                }
+                try? await Task.sleep(for: .milliseconds(180))
+                guard !Task.isCancelled, bubblePhysics?.token == token else { return }
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                    bubblePhysics = nil
+                }
+            case .loud:
+                let steps: [(scale: CGFloat, x: CGFloat, rot: Double, ms: Int)] = [
+                    (1.42, -4.5, -2.8, 70),
+                    (1.46, 4.5, 2.8, 65),
+                    (1.38, -3.2, -1.8, 65),
+                    (1.30, 2.6, 1.4, 65),
+                    (1.18, -1.5, -0.8, 65),
+                ]
+                for step in steps {
+                    withAnimation(.spring(response: 0.14, dampingFraction: 0.55)) {
+                        bubblePhysics = BubblePhysicsState(
+                            messageID: id,
+                            scale: step.scale,
+                            offsetX: step.x,
+                            rotation: step.rot,
+                            token: token
+                        )
+                    }
+                    try? await Task.sleep(for: .milliseconds(step.ms))
+                    guard !Task.isCancelled, bubblePhysics?.token == token else { return }
+                }
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.72)) {
+                    bubblePhysics = nil
+                }
+            case .gentle:
+                withAnimation(.easeOut(duration: 0.14)) {
+                    bubblePhysics = BubblePhysicsState(messageID: id, scale: 0.62, opacity: 0.48, token: token)
+                }
+                try? await Task.sleep(for: .milliseconds(520))
+                guard !Task.isCancelled, bubblePhysics?.token == token else { return }
+                withAnimation(.easeInOut(duration: 0.55)) {
+                    bubblePhysics = nil
+                }
+            default:
+                bubblePhysics = nil
             }
         }
     }
@@ -1207,8 +1304,9 @@ struct IMNotificationsModuleView: View {
         postSendReloadTask = nil
         screenEffectDismissTask?.cancel()
         bubbleEffectResetTask?.cancel()
+        cancelInvisibleInkRecloakTasks()
         activeScreenEffect = nil
-        activeBubbleEffect = nil
+        bubblePhysics = nil
         conversationRequestGeneration &+= 1
         withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.88)) {
             activeConversation = conversation
@@ -1242,8 +1340,9 @@ struct IMNotificationsModuleView: View {
         screenEffectDismissTask = nil
         bubbleEffectResetTask?.cancel()
         bubbleEffectResetTask = nil
+        cancelInvisibleInkRecloakTasks()
         activeScreenEffect = nil
-        activeBubbleEffect = nil
+        bubblePhysics = nil
         conversationRequestGeneration &+= 1
         withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.9)) {
             activeConversation = nil

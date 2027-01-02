@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import QuartzCore
 import SwiftUI
 import Testing
 import ZislaCore
@@ -588,6 +589,53 @@ struct IMNotificationsPluginTests {
         let record = try #require(plugin.deletedConversations(for: .messages).first)
         plugin.permanentlyDeleteConversation(record)
         #expect(plugin.deletedConversations(for: nil).isEmpty)
+    }
+
+    @Test @MainActor
+    func deleteConversationAlertUsesNativeDestructiveNSAlertWithoutSheet() {
+        let zh = Locale(identifier: "zh-Hans")
+        let alert = IMNotificationsModuleView.makeDeleteConversationAlert(locale: zh)
+        #expect(alert.alertStyle == .warning)
+        #expect(alert.messageText == AppLocalization.string("im.conversation.delete", locale: zh))
+        #expect(alert.informativeText == AppLocalization.string("im.conversation.delete_confirm_message", locale: zh))
+        #expect(alert.buttons.count == 2)
+        #expect(alert.buttons[0].hasDestructiveAction)
+        #expect(alert.buttons[0].title == AppLocalization.string("im.conversation.delete", locale: zh))
+        #expect(alert.buttons[1].title == AppLocalization.string("取消", locale: zh))
+        #expect(alert.buttons[1].keyEquivalent == "\u{1b}")
+    }
+
+    @Test @MainActor
+    func iMessageBubbleShapeAndCoreAnimationEffectsRenderCleanly() {
+        let rect = CGRect(x: 0, y: 0, width: 140, height: 36)
+        let outgoingPlain = IMessageBubbleShape(isFromMe: true, hasTail: false).path(in: rect)
+        let outgoingTail = IMessageBubbleShape(isFromMe: true, hasTail: true).path(in: rect)
+        let incomingTail = IMessageBubbleShape(isFromMe: false, hasTail: true).path(in: rect)
+        #expect(!outgoingPlain.isEmpty)
+        #expect(!outgoingTail.isEmpty)
+        #expect(!incomingTail.isEmpty)
+        #expect(outgoingTail.boundingRect != outgoingPlain.boundingRect || outgoingTail != outgoingPlain)
+        #expect(outgoingTail != incomingTail)
+
+        // Exercise every Core Animation screen effect + invisible ink emitter layer.
+        _ = NSApplication.shared
+        let screenEffects: [IMMessageEffect] = [
+            .fireworks, .confetti, .balloons, .love, .lasers, .celebration, .shootingStar, .echo, .spotlight,
+        ]
+        for effect in screenEffects {
+            let view = IMCoreAnimationEffectView(frame: CGRect(x: 0, y: 0, width: 480, height: 320))
+            view.play(effect: effect, text: "新年快乐", isFromMe: true, token: UUID())
+            view.layoutSubtreeIfNeeded()
+            #expect(view.layer?.sublayers?.first?.sublayers?.isEmpty == false, "Effect \(effect) produced no GPU sublayers")
+            view.tearDown()
+        }
+
+        let inkView = IMInvisibleInkHostView(frame: CGRect(x: 0, y: 0, width: 120, height: 32))
+        inkView.layoutSubtreeIfNeeded()
+        inkView.configure(isActive: true)
+        #expect(inkView.layer?.sublayers?.contains { $0 is CAEmitterLayer } == true)
+        inkView.configure(isActive: false)
+        inkView.tearDown()
     }
 
     private static let indirectKeys = [
