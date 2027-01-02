@@ -1161,6 +1161,12 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var liveActivityEnabled: Bool
     public var cloudShareEnabled: Bool
     public var voiceLipReadingDefaultMode: VoiceInputRecognitionMode
+    public var scrollReverserEnabled: Bool
+    public var scrollReverserReverseMouseVertical: Bool
+    public var scrollReverserReverseMouseHorizontal: Bool
+    public var scrollReverserReverseTrackpadVertical: Bool
+    public var scrollReverserReverseTrackpadHorizontal: Bool
+    public var scrollReverserExcludedBundleIDs: [String]
     private var voiceHotkeyDefaultsVersion = 1
     public var voiceCombinedHotkey: VoiceInputHotkeyPreset?
     public var voiceAudioOnlyHotkey: VoiceInputHotkeyPreset?
@@ -1385,6 +1391,12 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         liveActivityEnabled: Bool = false,
         cloudShareEnabled: Bool = false,
         voiceLipReadingDefaultMode: VoiceInputRecognitionMode = .voiceOnly,
+        scrollReverserEnabled: Bool = false,
+        scrollReverserReverseMouseVertical: Bool = true,
+        scrollReverserReverseMouseHorizontal: Bool = false,
+        scrollReverserReverseTrackpadVertical: Bool = false,
+        scrollReverserReverseTrackpadHorizontal: Bool = false,
+        scrollReverserExcludedBundleIDs: [String] = [],
         voiceCombinedHotkey: VoiceInputHotkeyPreset? = .rightOptionLM,
         voiceAudioOnlyHotkey: VoiceInputHotkeyPreset? = .rightOptionM,
         voiceLipOnlyHotkey: VoiceInputHotkeyPreset? = .rightOptionL,
@@ -1597,6 +1609,12 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.liveActivityEnabled = liveActivityEnabled
         self.cloudShareEnabled = cloudShareEnabled
         self.voiceLipReadingDefaultMode = voiceLipReadingDefaultMode
+        self.scrollReverserEnabled = scrollReverserEnabled
+        self.scrollReverserReverseMouseVertical = scrollReverserReverseMouseVertical
+        self.scrollReverserReverseMouseHorizontal = scrollReverserReverseMouseHorizontal
+        self.scrollReverserReverseTrackpadVertical = scrollReverserReverseTrackpadVertical
+        self.scrollReverserReverseTrackpadHorizontal = scrollReverserReverseTrackpadHorizontal
+        self.scrollReverserExcludedBundleIDs = Self.normalizedScrollReverserBundleIDs(scrollReverserExcludedBundleIDs)
         self.voiceCombinedHotkey = voiceCombinedHotkey
         self.voiceAudioOnlyHotkey = voiceAudioOnlyHotkey
         self.voiceLipOnlyHotkey = voiceLipOnlyHotkey
@@ -1829,6 +1847,12 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case liveActivityEnabled
         case cloudShareEnabled
         case voiceLipReadingDefaultMode
+        case scrollReverserEnabled
+        case scrollReverserReverseMouseVertical
+        case scrollReverserReverseMouseHorizontal
+        case scrollReverserReverseTrackpadVertical
+        case scrollReverserReverseTrackpadHorizontal
+        case scrollReverserExcludedBundleIDs
         case voiceHotkeyDefaultsVersion
         case voiceCombinedHotkey
         case voiceAudioOnlyHotkey
@@ -2377,6 +2401,30 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             VoiceInputRecognitionMode.self,
             forKey: .voiceLipReadingDefaultMode
         ) ?? defaults.voiceLipReadingDefaultMode
+        scrollReverserEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .scrollReverserEnabled
+        ) ?? defaults.scrollReverserEnabled
+        scrollReverserReverseMouseVertical = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .scrollReverserReverseMouseVertical
+        ) ?? defaults.scrollReverserReverseMouseVertical
+        scrollReverserReverseMouseHorizontal = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .scrollReverserReverseMouseHorizontal
+        ) ?? defaults.scrollReverserReverseMouseHorizontal
+        scrollReverserReverseTrackpadVertical = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .scrollReverserReverseTrackpadVertical
+        ) ?? defaults.scrollReverserReverseTrackpadVertical
+        scrollReverserReverseTrackpadHorizontal = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .scrollReverserReverseTrackpadHorizontal
+        ) ?? defaults.scrollReverserReverseTrackpadHorizontal
+        scrollReverserExcludedBundleIDs = Self.normalizedScrollReverserBundleIDs(
+            try container.decodeIfPresent([String].self, forKey: .scrollReverserExcludedBundleIDs)
+                ?? defaults.scrollReverserExcludedBundleIDs
+        )
         voiceCombinedHotkey = try container.decodeIfPresent(
             VoiceInputHotkeyPreset.self,
             forKey: .voiceCombinedHotkey
@@ -2515,6 +2563,17 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         devPortsEnabled = try container.decodeIfPresent(Bool.self, forKey: .devPortsEnabled) ?? defaults.devPortsEnabled
         devPortsSettings = (try? container.decode(DevPortsSettings.self, forKey: .devPortsSettings))?.normalized()
             ?? defaults.devPortsSettings
+    }
+
+    public static func normalizedScrollReverserBundleIDs(_ raw: [String]) -> [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for item in raw {
+            let trimmed = item.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            guard !trimmed.isEmpty, seen.insert(trimmed).inserted else { continue }
+            result.append(trimmed)
+        }
+        return result.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
 
     private static func islandDimension(_ value: Double, range: ClosedRange<Double>, fallback: Double) -> Double {

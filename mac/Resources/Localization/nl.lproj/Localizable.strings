@@ -4778,6 +4778,23 @@
 "%@ 正在运行" = "%@ wordt uitgevoerd";
 "%@ 运行失败：%@" = "%@ mislukt: %@";
 
+"Invert" = "Invert";
+"滚轮反转" = "Scrollrichting omkeren";
+"独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Keert verticaal en horizontaal scrollen afzonderlijk om voor muis en trackpad, met uitzonderingen per app.";
+"需要辅助功能权限才能反转滚动方向。" = "Toegankelijkheidsmachtiging is vereist om scrollen om te keren.";
+"无法启动滚动事件监听，请检查辅助功能权限。" = "Kan scrollgebeurtenissen niet bewaken. Controleer de toestemming voor Toegankelijkheid.";
+"滚动方向" = "Scrollrichting";
+"反转鼠标垂直滚动" = "Verticaal scrollen van muis omkeren";
+"反转鼠标水平滚动" = "Horizontaal scrollen van muis omkeren";
+"反转触控板垂直滚动" = "Verticaal scrollen van trackpad omkeren";
+"反转触控板水平滚动" = "Horizontaal scrollen van trackpad omkeren";
+"鼠标与触控板独立设置。开启对应选项后，滚动方向将立即反转。" = "Muis en trackpad worden apart ingesteld. Wijzigingen worden direct toegepast.";
+"排除的应用" = "Uitgesloten apps";
+"在以下应用中保持系统原始滚动方向（按 Bundle ID 匹配，忽略大小写）。" = "Behoud de systeemscrollrichting in deze apps (hoofdletterongevoelige bundel-ID).";
+"从运行中应用添加" = "Toevoegen uit actieve apps";
+"暂无排除的应用" = "Geen uitgesloten apps";
+"没有可添加的运行中应用" = "Geen actieve apps beschikbaar om toe te voegen";
+
 "开启语音跟随" = "Spraakvolgen inschakelen";
 "停止语音跟随" = "Spraakvolgen stoppen";
 "正在准备语音跟随…" = "Spraakvolgen voorbereiden…";

@@ -113,6 +113,12 @@ enum SettingsSearchIndex {
         if enabledPlugins.contains(.shortcutsPanel) {
             rows(.shortcutsPanel, ["已固定快捷指令", "可用快捷指令"])
         }
+        if enabledPlugins.contains(.scrollReverser) {
+            rows(.scrollReverser, [
+                "反转鼠标垂直滚动", "反转鼠标水平滚动",
+                "反转触控板垂直滚动", "反转触控板水平滚动", "排除的应用",
+            ])
+        }
         if settings.voiceInputEnabled {
             rows(.voice, ["组合识别"])
             if enabledPlugins.contains(.lipReading) {

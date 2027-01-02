@@ -4774,6 +4774,23 @@
 "%@ 正在运行" = "%@ est en cours d’exécution";
 "%@ 运行失败：%@" = "Échec de %@ : %@";
 
+"Invert" = "Invert";
+"滚轮反转" = "Inversion du défilement";
+"独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Inverse indépendamment le défilement vertical et horizontal de la souris et du trackpad, avec exclusions par app.";
+"需要辅助功能权限才能反转滚动方向。" = "L’autorisation Accessibilité est requise pour inverser le défilement.";
+"无法启动滚动事件监听，请检查辅助功能权限。" = "Impossible de démarrer la surveillance du défilement. Vérifiez l’autorisation Accessibilité.";
+"滚动方向" = "Sens du défilement";
+"反转鼠标垂直滚动" = "Inverser le défilement vertical de la souris";
+"反转鼠标水平滚动" = "Inverser le défilement horizontal de la souris";
+"反转触控板垂直滚动" = "Inverser le défilement vertical du trackpad";
+"反转触控板水平滚动" = "Inverser le défilement horizontal du trackpad";
+"鼠标与触控板独立设置。开启对应选项后，滚动方向将立即反转。" = "La souris et le trackpad se configurent séparément. Les changements s’appliquent immédiatement.";
+"排除的应用" = "Apps exclues";
+"在以下应用中保持系统原始滚动方向（按 Bundle ID 匹配，忽略大小写）。" = "Conserve le sens de défilement système dans ces apps (identifiant de paquet insensible à la casse).";
+"从运行中应用添加" = "Ajouter depuis les apps actives";
+"暂无排除的应用" = "Aucune app exclue";
+"没有可添加的运行中应用" = "Aucune app active disponible à ajouter";
+
 "开启语音跟随" = "Activer le suivi vocal";
 "停止语音跟随" = "Arrêter le suivi vocal";
 "正在准备语音跟随…" = "Préparation du suivi vocal…";

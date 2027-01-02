@@ -4779,6 +4779,23 @@
 "%@ 正在运行" = "%@ wird ausgeführt";
 "%@ 运行失败：%@" = "%@ fehlgeschlagen: %@";
 
+"Invert" = "Invert";
+"滚轮反转" = "Scroll-Umkehr";
+"独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Kehrt vertikales und horizontales Scrollen für Maus und Trackpad unabhängig um, mit App-Ausnahmen.";
+"需要辅助功能权限才能反转滚动方向。" = "Für die Scroll-Umkehr wird die Berechtigung „Bedienungshilfen“ benötigt.";
+"无法启动滚动事件监听，请检查辅助功能权限。" = "Scroll-Ereignisüberwachung konnte nicht gestartet werden. Prüfe die Bedienungshilfen-Berechtigung.";
+"滚动方向" = "Scrollrichtung";
+"反转鼠标垂直滚动" = "Vertikales Maus-Scrollen umkehren";
+"反转鼠标水平滚动" = "Horizontales Maus-Scrollen umkehren";
+"反转触控板垂直滚动" = "Vertikales Trackpad-Scrollen umkehren";
+"反转触控板水平滚动" = "Horizontales Trackpad-Scrollen umkehren";
+"鼠标与触控板独立设置。开启对应选项后，滚动方向将立即反转。" = "Maus und Trackpad werden getrennt konfiguriert. Änderungen gelten sofort.";
+"排除的应用" = "Ausgeschlossene Apps";
+"在以下应用中保持系统原始滚动方向（按 Bundle ID 匹配，忽略大小写）。" = "Behält die System-Scrollrichtung in diesen Apps bei (Bundle-ID ohne Groß-/Kleinschreibung).";
+"从运行中应用添加" = "Aus laufenden Apps hinzufügen";
+"暂无排除的应用" = "Keine ausgeschlossenen Apps";
+"没有可添加的运行中应用" = "Keine laufenden Apps zum Hinzufügen verfügbar";
+
 "开启语音跟随" = "Sprachverfolgung aktivieren";
 "停止语音跟随" = "Sprachverfolgung stoppen";
 "正在准备语音跟随…" = "Sprachverfolgung wird vorbereitet…";
