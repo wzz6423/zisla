@@ -71,6 +71,47 @@ struct MediaRemoteAdapterWatchdogTests {
         #expect(!FileManager.default.fileExists(atPath: queuedSeqURL.path))
         #expect(launchCount.value == 1)
     }
+
+    @Test
+    func streamConsumerPreservesSplitChunksRapidPlaybackOrderAndEOFCleanup() async {
+        let (stream, continuation) = AsyncStream.makeStream(of: Data.self)
+        var received: [(title: String?, playing: Bool?)] = []
+        let consumer = MediaRemoteAdapterClient.startStreamConsumer(stream: stream) { event in
+            received.append((event.payload.title, event.payload.playing))
+        }
+
+        var expected: [(title: String?, playing: Bool?)] = []
+        for index in 0..<80 {
+            let playing = index.isMultiple(of: 2)
+            let title = "第\(index)话 喵"
+            let line = """
+            {"type":"data","diff":false,"payload":{"title":"\(title)","playing":\(playing)}}
+            """ + "\n"
+            expected.append((title, playing))
+            let bytes = Array(line.utf8)
+            if index.isMultiple(of: 3) {
+                // Split mid-UTF-8 multibyte sequence as well as mid-JSON field.
+                let firstSplit = min(bytes.count, 57)
+                let secondSplit = min(bytes.count, firstSplit + 7)
+                continuation.yield(Data(bytes[..<firstSplit]))
+                continuation.yield(Data(bytes[firstSplit..<secondSplit]))
+                continuation.yield(Data(bytes[secondSplit...]))
+            } else {
+                continuation.yield(Data(bytes))
+            }
+        }
+        // Trailing unterminated frame must be dropped cleanly on EOF.
+        continuation.yield(Data(#"{"type":"data","diff":false,"payload":{"title":"truncated","playing":true}}"#.utf8))
+        continuation.finish()
+
+        await consumer.value
+
+        #expect(received.count == expected.count)
+        for (actual, wanted) in zip(received, expected) {
+            #expect(actual.title == wanted.title)
+            #expect(actual.playing == wanted.playing)
+        }
+    }
 }
 
 private final class LockedCounter: @unchecked Sendable {
