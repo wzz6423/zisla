@@ -321,6 +321,35 @@ struct AITaskResponseTests {
     }
 
     @Test
+    func waitForTaskResponseDoesNotTakeWriteLockWhileQueueIsEmpty() throws {
+        let repo = repository()
+        defer { try? FileManager.default.removeItem(at: repo.directoryURL) }
+        // Initialize the WAL schema before another connection holds a write transaction.
+        #expect(try repo.loadTaskResponses().isEmpty)
+
+        var locker: OpaquePointer?
+        defer {
+            if let locker {
+                sqlite3_exec(locker, "ROLLBACK", nil, nil, nil)
+                sqlite3_close(locker)
+            }
+        }
+        try #require(sqlite3_open_v2(repo.databaseURL.path, &locker, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK)
+        try #require(sqlite3_exec(locker, "BEGIN IMMEDIATE", nil, nil, nil) == SQLITE_OK)
+
+        let clock = ContinuousClock()
+        let started = clock.now
+        let response = try repo.waitForTaskResponse(
+            taskID: "empty-task",
+            timeout: 0.15,
+            pollInterval: 0.05
+        )
+        let elapsed = started.duration(to: clock.now)
+        #expect(response == nil)
+        #expect(elapsed < .seconds(0.8))
+    }
+
+    @Test
     func everySupportedProviderWorksThroughWaitAndClearHooks() throws {
         let repo = repository()
         defer { try? FileManager.default.removeItem(at: repo.directoryURL) }
