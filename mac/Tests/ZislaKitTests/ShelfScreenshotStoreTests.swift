@@ -695,6 +695,42 @@ struct ShelfScreenshotStoreTests {
         #expect(throws: (any Error).self) { try FileShelfStore.screenshotDimensions(png) }
     }
 
+    @Test
+    func stashScreenshotValidatesPNGOnceWhileFileURLStillValidatesAndRejectsCorruptDBBytes() throws {
+        try withDirectory { directory in
+            let storage = directory.appendingPathComponent("shelf.json")
+            let store = FileShelfStore(storageURL: storage)
+            let png = try imageData()
+            let metadata = Self.metadata(width: 80, height: 40)
+
+            let (item, stashValidations) = try FileShelfStore.measureScreenshotValidations {
+                try store.stashScreenshot(png: png, metadata: metadata)
+            }
+            #expect(stashValidations == 1)
+
+            let (_, urlValidations) = try FileShelfStore.measureScreenshotValidations {
+                try store.screenshotFileURL(id: item.id)
+            }
+            #expect(urlValidations == 1)
+
+            let dbURL = item.url.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("screenshots.sqlite")
+            var connection: OpaquePointer?
+            try #require(sqlite3_open(dbURL.path, &connection) == SQLITE_OK)
+            defer { sqlite3_close(connection) }
+            let truncatedHex = png.dropLast(8).map { String(format: "%02x", $0) }.joined()
+            try #require(sqlite3_exec(connection,
+                                      "UPDATE screenshots SET png = X'\(truncatedHex)' WHERE id = '\(item.id.uuidString)'",
+                                      nil, nil, nil) == SQLITE_OK)
+
+            let corruptCheck = FileShelfStore.measureScreenshotValidations {
+                #expect(throws: CocoaError(.fileReadCorruptFile)) {
+                    _ = try store.screenshotFileURL(id: item.id)
+                }
+            }
+            #expect(corruptCheck.count == 1)
+        }
+    }
+
     private func maximumOrderItem(at storage: URL, screenshot: Bool, png: Data) throws -> UUID {
         let database = ShelfScreenshotDatabase(directory: storage.deletingPathExtension().appendingPathExtension("screenshots"))
         let metadata = Self.metadata(width: 80, height: 40)

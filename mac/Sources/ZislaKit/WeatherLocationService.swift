@@ -1,6 +1,7 @@
 import AppKit
 import CoreLocation
 import Foundation
+import os
 
 /// Result returned to callers from a one-shot location/geocoding lookup: coordinates plus a UI-friendly region name.
 public struct GeoLocation: Equatable, Sendable {
@@ -179,18 +180,129 @@ public struct WeatherLocationService: Sendable {
     }
 }
 
+@MainActor
+protocol GeocodingRequestDriver: AnyObject, Sendable {
+    func geocodeAddressString(
+        _ query: String,
+        completionHandler: @escaping @Sendable ([CLPlacemark]?, Error?) -> Void
+    )
+    func reverseGeocodeLocation(
+        latitude: Double,
+        longitude: Double,
+        completionHandler: @escaping @Sendable ([CLPlacemark]?, Error?) -> Void
+    )
+    func cancelGeocode()
+}
+
+@MainActor
+private final class CoreLocationGeocodingDriver: GeocodingRequestDriver {
+    private let geocoder = CLGeocoder()
+
+    func geocodeAddressString(
+        _ query: String,
+        completionHandler: @escaping @Sendable ([CLPlacemark]?, Error?) -> Void
+    ) {
+        geocoder.geocodeAddressString(query, completionHandler: completionHandler)
+    }
+
+    func reverseGeocodeLocation(
+        latitude: Double,
+        longitude: Double,
+        completionHandler: @escaping @Sendable ([CLPlacemark]?, Error?) -> Void
+    ) {
+        // Construct CLLocation on the main actor to avoid capturing a non-Sendable type across isolation boundaries.
+        geocoder.reverseGeocodeLocation(
+            CLLocation(latitude: latitude, longitude: longitude),
+            completionHandler: completionHandler
+        )
+    }
+
+    func cancelGeocode() {
+        geocoder.cancelGeocode()
+    }
+}
+
 /// `@MainActor` wrapper around `CLGeocoder`: immediately converts results to `Sendable` snapshots inside the completion handler.
 @MainActor
 final class CLGeocoderPlaceGeocoder: PlaceGeocoding {
-    private let geocoder = CLGeocoder()
+    private final class RequestHandle: Sendable {
+        private struct State: Sendable {
+            var isCancelled = false
+            var continuation: CheckedContinuation<[GeocodedPlace], Error>?
+            var driver: (any GeocodingRequestDriver)?
+        }
+
+        private let state = OSAllocatedUnfairLock(initialState: State())
+
+        func markCancelled() {
+            state.withLock { $0.isCancelled = true }
+        }
+
+        @MainActor
+        func start(
+            makeDriver: @MainActor () -> any GeocodingRequestDriver,
+            operation: @MainActor (
+                any GeocodingRequestDriver,
+                @escaping @Sendable ([CLPlacemark]?, Error?) -> Void
+            ) -> Void,
+            continuation: CheckedContinuation<[GeocodedPlace], Error>
+        ) {
+            guard !state.withLock({ $0.isCancelled }) else {
+                continuation.resume(throwing: CancellationError())
+                return
+            }
+            let driver = makeDriver()
+            let started = state.withLock { state -> Bool in
+                guard !state.isCancelled else { return false }
+                state.driver = driver
+                state.continuation = continuation
+                return true
+            }
+            guard started else {
+                continuation.resume(throwing: CancellationError())
+                return
+            }
+            operation(driver) { placemarks, error in
+                self.complete(placemarks: placemarks, error: error)
+            }
+        }
+
+        @MainActor
+        func cancel() {
+            let (driver, continuation) = state.withLock { state -> ((any GeocodingRequestDriver)?, CheckedContinuation<[GeocodedPlace], Error>?) in
+                let activeDriver = state.driver
+                let pending = state.continuation
+                state.driver = nil
+                state.continuation = nil
+                return (activeDriver, pending)
+            }
+            driver?.cancelGeocode()
+            continuation?.resume(throwing: CancellationError())
+        }
+
+        private func complete(placemarks: [CLPlacemark]?, error: Error?) {
+            let continuation = state.withLock { state -> CheckedContinuation<[GeocodedPlace], Error>? in
+                let pending = state.continuation
+                state.driver = nil
+                state.continuation = nil
+                return pending
+            }
+            guard let continuation else { return }
+            CLGeocoderPlaceGeocoder.resume(continuation, placemarks: placemarks, error: error)
+        }
+    }
+
+    private let makeDriver: @MainActor () -> any GeocodingRequestDriver
+
+    init(
+        makeDriver: @escaping @MainActor () -> any GeocodingRequestDriver = { CoreLocationGeocodingDriver() }
+    ) {
+        self.makeDriver = makeDriver
+    }
 
     nonisolated func geocode(_ query: String) async throws -> [GeocodedPlace] {
-        try await withCheckedThrowingContinuation { continuation in
-            Task { @MainActor in
-                geocoder.geocodeAddressString(query) { placemarks, error in
-                    Self.resume(continuation, placemarks: placemarks, error: error)
-                }
-            }
+        try await perform { driver, completion in
+            driver.geocodeAddressString(query, completionHandler: completion)
         }
     }
 
@@ -198,13 +310,37 @@ final class CLGeocoderPlaceGeocoder: PlaceGeocoding {
         latitude: Double,
         longitude: Double
     ) async throws -> [GeocodedPlace] {
-        try await withCheckedThrowingContinuation { continuation in
-            Task { @MainActor in
-                // Construct CLLocation on the main actor to avoid capturing a non-Sendable type across isolation boundaries.
-                let location = CLLocation(latitude: latitude, longitude: longitude)
-                geocoder.reverseGeocodeLocation(location) { placemarks, error in
-                    Self.resume(continuation, placemarks: placemarks, error: error)
+        try await perform { driver, completion in
+            driver.reverseGeocodeLocation(
+                latitude: latitude,
+                longitude: longitude,
+                completionHandler: completion
+            )
+        }
+    }
+
+    private nonisolated func perform(
+        _ operation: @escaping @MainActor (
+            any GeocodingRequestDriver,
+            @escaping @Sendable ([CLPlacemark]?, Error?) -> Void
+        ) -> Void
+    ) async throws -> [GeocodedPlace] {
+        let handle = RequestHandle()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                Task { @MainActor in
+                    handle.start(
+                        makeDriver: self.makeDriver,
+                        operation: operation,
+                        continuation: continuation
+                    )
                 }
+            }
+        } onCancel: {
+            // Set cancelled synchronously so a queued start task skips driver creation if it runs first.
+            handle.markCancelled()
+            Task { @MainActor in
+                handle.cancel()
             }
         }
     }

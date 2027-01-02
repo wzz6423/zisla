@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import os
 import Testing
 
 @testable import ZislaCore
@@ -391,6 +392,208 @@ struct WeatherLocationServiceTests {
             Issue.record("A cancelled request should fail")
         } catch {
             #expect(error is CancellationError)
+        }
+    }
+
+    @Test
+    func overlappingGeocodeAndReverseGeocodeUseDistinctDrivers() async throws {
+        let registry = await MainActor.run { FakeGeocodingDriverRegistry() }
+        let geocoder = await MainActor.run {
+            CLGeocoderPlaceGeocoder { registry.makeDriver() }
+        }
+
+        let reverseTask = Task {
+            try await geocoder.reverseGeocode(latitude: 31.2, longitude: 121.4)
+        }
+        let geocodeTask = Task {
+            try await geocoder.geocode("Beijing")
+        }
+        await registry.waitForStartedCount(2)
+
+        let drivers = await MainActor.run { registry.drivers }
+        #expect(drivers.count == 2)
+        #expect(drivers[0] !== drivers[1])
+        #expect(await MainActor.run { drivers.filter(\.didReverseGeocode).count } == 1)
+        #expect(await MainActor.run { drivers.filter(\.didGeocode).count } == 1)
+
+        await MainActor.run {
+            for driver in drivers {
+                if driver.didReverseGeocode {
+                    driver.complete(error: CLError(.geocodeFoundNoResult))
+                } else {
+                    driver.complete(error: WeatherLocationError.geocodingFailed("forward-only"))
+                }
+            }
+        }
+
+        #expect(try await reverseTask.value.isEmpty)
+        do {
+            _ = try await geocodeTask.value
+            Issue.record("Expected forward geocode result error")
+        } catch {
+            #expect((error as? WeatherLocationError) == .geocodingFailed("forward-only"))
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func cancellingGeocoderRequestCancelsDriverAndIgnoresLateCompletion(isReverse: Bool) async {
+        let registry = await MainActor.run { FakeGeocodingDriverRegistry() }
+        let geocoder = await MainActor.run {
+            CLGeocoderPlaceGeocoder { registry.makeDriver() }
+        }
+
+        let task = Task {
+            if isReverse {
+                try await geocoder.reverseGeocode(latitude: 39.9, longitude: 116.3)
+            } else {
+                try await geocoder.geocode("Shanghai")
+            }
+        }
+        await registry.waitForStartedCount(1)
+
+        let driver = await MainActor.run { registry.drivers[0] }
+        await MainActor.run { driver.invokeCompletionOnCancel = true }
+        task.cancel()
+
+        do {
+            _ = try await task.value
+            Issue.record("Expected CancellationError after cancelling geocoder request")
+        } catch {
+            #expect(error is CancellationError)
+        }
+
+        #expect(await MainActor.run { driver.cancelCount == 1 })
+        // A second late callback after cancellation must not double-resume the continuation.
+        await MainActor.run { driver.complete(error: CLError(.geocodeCanceled)) }
+    }
+
+    @Test(arguments: [false, true])
+    func alreadyCancelledGeocoderRequestFailsWithoutCreatingDriver(isReverse: Bool) async {
+        let registry = await MainActor.run { FakeGeocodingDriverRegistry() }
+        let geocoder = await MainActor.run {
+            CLGeocoderPlaceGeocoder { registry.makeDriver() }
+        }
+        let (stream, continuation) = AsyncStream<Void>.makeStream()
+        let task = Task {
+            for await _ in stream {}
+            if isReverse {
+                return try await geocoder.reverseGeocode(latitude: 39.9, longitude: 116.3)
+            }
+            return try await geocoder.geocode("Hangzhou")
+        }
+
+        task.cancel()
+        continuation.finish()
+
+        do {
+            _ = try await task.value
+            Issue.record("Expected CancellationError for pre-cancelled geocoder request")
+        } catch {
+            #expect(error is CancellationError)
+        }
+
+        #expect(await MainActor.run { registry.drivers.isEmpty })
+    }
+
+    @Test
+    func cancellingDuringDriverCreationSkipsStartingGeocoding() async {
+        let registry = await MainActor.run { FakeGeocodingDriverRegistry() }
+        let taskBox = OSAllocatedUnfairLock<Task<[GeocodedPlace], Error>?>(initialState: nil)
+        let geocoder = await MainActor.run {
+            CLGeocoderPlaceGeocoder {
+                let driver = registry.makeDriver()
+                taskBox.withLock { $0 }?.cancel()
+                return driver
+            }
+        }
+        let (stream, continuation) = AsyncStream<Void>.makeStream()
+        let task = Task {
+            for await _ in stream {}
+            return try await geocoder.geocode("Chengdu")
+        }
+        taskBox.withLock { $0 = task }
+        continuation.finish()
+
+        do {
+            _ = try await task.value
+            Issue.record("Expected CancellationError when cancelled during driver creation")
+        } catch {
+            #expect(error is CancellationError)
+        }
+
+        #expect(await MainActor.run { registry.drivers.count == 1 })
+        #expect(await MainActor.run { !registry.drivers[0].didGeocode })
+    }
+}
+
+@MainActor
+private final class FakeGeocodingDriver: GeocodingRequestDriver {
+    private(set) var didGeocode = false
+    private(set) var didReverseGeocode = false
+    private(set) var cancelCount = 0
+    var invokeCompletionOnCancel = false
+    private var completionHandler: (@Sendable ([CLPlacemark]?, Error?) -> Void)?
+    private let onStart: () -> Void
+
+    init(onStart: @escaping () -> Void) {
+        self.onStart = onStart
+    }
+
+    func geocodeAddressString(
+        _ query: String,
+        completionHandler: @escaping @Sendable ([CLPlacemark]?, Error?) -> Void
+    ) {
+        didGeocode = true
+        self.completionHandler = completionHandler
+        onStart()
+    }
+
+    func reverseGeocodeLocation(
+        latitude: Double,
+        longitude: Double,
+        completionHandler: @escaping @Sendable ([CLPlacemark]?, Error?) -> Void
+    ) {
+        didReverseGeocode = true
+        self.completionHandler = completionHandler
+        onStart()
+    }
+
+    func cancelGeocode() {
+        cancelCount += 1
+        if invokeCompletionOnCancel {
+            completionHandler?(nil, CLError(.geocodeCanceled))
+        }
+    }
+
+    func complete(placemarks: [CLPlacemark]? = nil, error: Error? = nil) {
+        completionHandler?(placemarks, error)
+    }
+}
+
+@MainActor
+private final class FakeGeocodingDriverRegistry {
+    private(set) var drivers: [FakeGeocodingDriver] = []
+    private var startedCount = 0
+    private var waiters: [(target: Int, continuation: CheckedContinuation<Void, Never>)] = []
+
+    func makeDriver() -> FakeGeocodingDriver {
+        let driver = FakeGeocodingDriver { [weak self] in
+            guard let self else { return }
+            self.startedCount += 1
+            let ready = self.waiters.filter { self.startedCount >= $0.target }
+            self.waiters.removeAll { self.startedCount >= $0.target }
+            for waiter in ready {
+                waiter.continuation.resume()
+            }
+        }
+        drivers.append(driver)
+        return driver
+    }
+
+    func waitForStartedCount(_ target: Int) async {
+        guard startedCount < target else { return }
+        await withCheckedContinuation { continuation in
+            waiters.append((target: target, continuation: continuation))
         }
     }
 }

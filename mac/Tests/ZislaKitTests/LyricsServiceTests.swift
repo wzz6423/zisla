@@ -884,6 +884,44 @@ struct LyricsServiceArtistMetadataTests {
             "/api/search", "/api/cloudsearch/pc", "/r.s", "/search", "/soso/fcgi-bin/search_for_qq_cp",
         ]))
     }
+
+    @Test
+    func cancellationBeforeContinuationRegistrationReturnsEmptyAndSkipsLookup() async {
+        LyricsServiceStubURLProtocol.reset()
+        defer { LyricsServiceStubURLProtocol.reset() }
+        LyricsServiceStubURLProtocol.responsesByPath = [
+            "/api/search": (200, Data("[]".utf8)),
+        ]
+        let recorder = LyricsLookupRecorder()
+        let session = makeStubSession()
+        defer { session.invalidateAndCancel() }
+        let service = makeService(session: session) { title, _, _ in
+            await recorder.lookup(title)
+        }
+
+        let (stream, continuation) = AsyncStream<Void>.makeStream()
+        let task = Task {
+            for await _ in stream {}
+            return await service.fetchUncachedLyrics(
+                key: "cancelled-before-register",
+                waiterID: UUID(),
+                title: "NeverStarted",
+                artist: "Fixture",
+                duration: 120,
+                sourceBundleIdentifier: nil
+            )
+        }
+        task.cancel()
+        continuation.finish()
+
+        let result = await task.value
+        for _ in 0..<64 { await Task.yield() }
+
+        #expect(result.lyrics == nil)
+        #expect(result.artistName == nil)
+        #expect(await recorder.titles.isEmpty)
+        #expect(LyricsServiceStubURLProtocol.requestedPaths().isEmpty)
+    }
 }
 
 private actor LyricsLookupRecorder {
