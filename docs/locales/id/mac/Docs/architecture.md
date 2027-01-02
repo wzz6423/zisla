@@ -68,7 +68,7 @@ Centang “Internasional” dan “Tiongkok” secara terpisah pada baris Qoder 
 
 ## Deteksi media
 
-MediaRemote memberi judul, sampul, progres, dan kontrol. Properti objek proses Core Audio 14.4+ memastikan aliran output aktif dan menyediakan aplikasi sumber alternatif ketika metadata hilang. Daftar proses dan status output memakai listener properti serta verifikasi periodik terbatas. Konten audio tidak pernah ditangkap; izin Screen Recording maupun Accessibility tidak diminta. Sumber dijeda, berhenti, atau bisu tidak dipertahankan di area media. Listener Core Audio untuk daftar proses dan output didaftarkan dan dihapus secara berurutan di luar thread utama, sementara hasil sesi yang sudah usang diabaikan.
+MediaRemote memberi judul, sampul, progres, dan kontrol. Properti objek proses Core Audio 14.4+ memastikan aliran output aktif dan menyediakan aplikasi sumber alternatif ketika metadata hilang. Daftar proses dan status output memakai listener properti serta verifikasi periodik terbatas. Konten audio tidak pernah ditangkap; izin Screen Recording maupun Accessibility tidak diminta. Sumber dijeda, berhenti, atau bisu tidak dipertahankan di area media. Listener Core Audio untuk daftar proses dan output didaftarkan dan dihapus secara berurutan di luar thread utama, sementara hasil sesi yang sudah usang diabaikan. Saat diciutkan, mode detail otomatis kembali ke mode ringkas jika lirik tersinkron tidak tersedia atau saat memutar video. Saat metadata MediaRemote global tidak tersedia atau merujuk ke aplikasi lain, zisla memeriksa aplikasi audio aktif melalui ID paket untuk menampilkan judul konten yang diputar sebelum kembali ke nama aplikasi.
 
 ## Perekaman dan mixing aplikasi
 

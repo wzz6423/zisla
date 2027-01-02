@@ -329,6 +329,10 @@ struct SettingsNavigationTests {
             "Luma",
             "Orbit",
             "LipSense",
+            "Harbor",
+            "Beam",
+            "Relay",
+            "实时活动",
             "Invert",
             "权限",
             "反馈与更新",
@@ -627,7 +631,7 @@ struct SettingsNavigationTests {
         #expect(SettingsSection.allCases.filter { $0.group == .aiAndVoice } == [.ai, .voice])
         #expect(SettingsSection.allCases.filter { $0.group == .others }
             == [.scheduledCleanup, .saveLocations, .download, .networkProxy, .pet, .recommendations])
-        #expect(SettingsSection.allCases.filter { $0.group == .plugins } == [.glide, .agentChat, .orbit, .lipReading, .scrollReverser])
+        #expect(SettingsSection.allCases.filter { $0.group == .plugins } == [.glide, .agentChat, .orbit, .lipReading, .devPorts, .cloudShare, .shortcutsPanel, .liveActivity, .scrollReverser])
         #expect(SettingsSection.allCases.filter { $0.group == .recommendationsAndUpdates } == [.updates])
     }
 

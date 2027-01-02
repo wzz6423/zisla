@@ -173,6 +173,58 @@ struct IslandClipboardHandoff {
     }
 }
 
+enum LiveActivityURLRoute: Equatable {
+    case expand
+    case module(IslandModule)
+    case settings(SettingsSection?)
+
+    static func resolve(
+        _ url: URL,
+        settings: FeatureSettings,
+        enabledPlugins: Set<SettingsSection>
+    ) -> Self? {
+        guard let validated = LiveActivityPayload.validatedActionURL(url.absoluteString),
+              validated.scheme?.lowercased() == "zisla",
+              let host = validated.host(percentEncoded: false)?.lowercased()
+        else { return nil }
+        let pathSegment = validated.path(percentEncoded: false)
+            .split(separator: "/", omittingEmptySubsequences: true)
+            .first
+            .map(String.init)
+        switch host {
+        case "home", "dashboard":
+            return .module(.dashboard)
+        case "open":
+            return .expand
+        case "plugins":
+            return .settings(.plugins)
+        case "settings":
+            guard let pathSegment,
+                  let section = SettingsSection.allCases.first(where: {
+                      $0.rawValue.caseInsensitiveCompare(pathSegment) == .orderedSame
+                  }),
+                  section.isVisible(settings: settings, enabledPlugins: enabledPlugins)
+            else { return .settings(nil) }
+            return .settings(section)
+        case "module":
+            let queryValue = URLComponents(url: validated, resolvingAgainstBaseURL: false)?
+                .queryItems?
+                .first(where: { $0.name == "id" })?
+                .value
+            guard let token = (pathSegment ?? queryValue)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !token.isEmpty,
+                  let module = IslandModule.allCases.first(where: {
+                      $0.rawValue.caseInsensitiveCompare(token) == .orderedSame
+                  }),
+                  module.isEnabled(in: settings, enabledPlugins: enabledPlugins)
+            else { return nil }
+            return .module(module.navigationTarget)
+        default:
+            return nil
+        }
+    }
+}
+
 @MainActor
 final class AppModel: ObservableObject {
     enum AIProcessingTarget {
@@ -339,6 +391,7 @@ final class AppModel: ObservableObject {
     let updateHistory = UpdateHistoryStore()
     let aiMonitor = AIStateMonitor()
     let scriptStatusMonitor = ScriptStatusMonitor()
+    let liveActivityServer = LiveActivityServer(directoryURL: AppPaths.applicationSupport)
     let aiAccountBalanceCookieInputs = AppModel.makeAccountBalanceCookieInputs()
 
     static func makeAccountBalanceCookieInputs(
@@ -434,6 +487,7 @@ final class AppModel: ObservableObject {
         }
     )
     let networkBattery = NetworkBatteryMonitor()
+    let bluetoothAudioControl = BluetoothAudioControlService()
     let focusMode = FocusModeMonitor()
     let quickNotes = QuickNotesService()
     let browserDownloads = BrowserDownloadMonitor()
@@ -458,9 +512,7 @@ final class AppModel: ObservableObject {
         }
         plugin.onAutomation = { [weak self, weak plugin] automation, chat in
             guard let self, let plugin else { return }
-            if chat.model == nil {
-                chat.model = plugin.resolveAutomationModel(automation.model, in: self.aiAgent.store.state)
-            }
+            chat.model = plugin.resolveAutomationModel(automation.model, in: self.aiAgent.store.state)
             chat.permissionMode = automation.permissionMode
             chat.draft = automation.prompt
             plugin.send(chat, using: self)
@@ -493,6 +545,10 @@ final class AppModel: ObservableObject {
         if agentChat.options.enabled { sections.insert(.agentChat) }
         if orbit.options.enabled { sections.insert(.orbit) }
         if lipReading.isEnabled { sections.insert(.lipReading) }
+        if settingsStore.settings.liveActivityEnabled { sections.insert(.liveActivity) }
+        if devPorts.isEnabled { sections.insert(.devPorts) }
+        if cloudShare.isEnabled { sections.insert(.cloudShare) }
+        if settingsStore.settings.shortcutsPanelEnabled { sections.insert(.shortcutsPanel) }
         if scrollReverser.isEnabled { sections.insert(.scrollReverser) }
         return sections
     }
@@ -501,6 +557,24 @@ final class AppModel: ObservableObject {
         store: aiAgent.store, language: languageStore, lipReading: lipReading, settingsStore: settingsStore
     )
     private(set) lazy var lipReading = LipReadingPlugin(settingsStore: settingsStore)
+    private(set) lazy var devPorts = DevPortsPlugin(
+        settingsStore: settingsStore,
+        notices: notices,
+        onTransientMessage: { [weak self] message in
+            self?.transientMessage = message
+        }
+    )
+    private(set) lazy var cloudShare = CloudSharePlugin(shelf: shelf, settingsStore: settingsStore)
+    private var didCreateShortcutsPanel = false
+    private(set) lazy var shortcutsPanel: ShortcutsPanelPlugin = {
+        didCreateShortcutsPanel = true
+        return ShortcutsPanelPlugin(
+            settingsStore: settingsStore,
+            onFeedback: { [weak self] event in
+                self?.handleShortcutsPanelFeedback(event)
+            }
+        )
+    }()
     private(set) lazy var scrollReverser = ScrollReverserPlugin(settingsStore: settingsStore)
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
@@ -534,6 +608,7 @@ final class AppModel: ObservableObject {
     /// recording-start cleanup can reorder windows.
     var onVoiceInputWillStart: (() -> Void)?
     var onScreenRecordingRequested: (() -> Void)?
+    var onSettingsRequested: ((SettingsSection?) -> Void)?
     var onShelfVideosRequested: (([URL], Bool) async throws -> Void)?
     var onShelfImagesRequested: (([URL], ImageToolOperation) throws -> Void)?
 
@@ -1060,6 +1135,7 @@ final class AppModel: ObservableObject {
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     self.reconcileHeadphoneTransient(devices: self.audioOutput.devices)
+                    self.bluetoothAudioControl.refreshDevices(self.networkBattery.devices)
                 }
             }
             .store(in: &cancellables)
@@ -1115,6 +1191,7 @@ final class AppModel: ObservableObject {
             glide.$gemmaDownloadProgress.map { _ in () }.eraseToAnyPublisher(),
             lipReading.$downloadStates.map { _ in () }.eraseToAnyPublisher(),
             scriptStatusMonitor.$cards.map(\.count).removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+            scriptStatusMonitor.$liveActivities.map(\.count).removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
             settingsStore.$settings.map { _ in () }.eraseToAnyPublisher(),
             $downloadState.map { _ in () }.eraseToAnyPublisher(),
             browserDownloads.$snapshots.map { _ in () }.eraseToAnyPublisher(),
@@ -1131,7 +1208,37 @@ final class AppModel: ObservableObject {
         }
         .store(in: &cancellables)
 
+        scriptStatusMonitor.$liveActivities
+            .sink { [weak self] records in
+                guard let self else { return }
+                LiveActivityNoticeBridge.reconcile(records: records, into: notices)
+            }
+            .store(in: &cancellables)
+        liveActivityServer.setOnActivitiesChanged { [weak self] records in
+            self?.scriptStatusMonitor.applyLiveActivities(records)
+        }
+
         refreshDashboardPresentation()
+    }
+
+    func openLiveActivityURL(_ url: URL) {
+        guard let route = LiveActivityURLRoute.resolve(
+            url,
+            settings: settingsStore.settings,
+            enabledPlugins: enabledPluginSections
+        ) else { return }
+        switch route {
+        case .expand:
+            islandExpansionRequested = true
+        case let .module(module):
+            selectedModule = module
+            if module == .system {
+                Task { await systemMonitor.sampleOnce() }
+            }
+            islandExpansionRequested = true
+        case let .settings(section):
+            onSettingsRequested?(section)
+        }
     }
 
     var dashboardMediaItem: NowPlayingSnapshot? {
@@ -1157,6 +1264,7 @@ final class AppModel: ObservableObject {
             + notices.screenRecordingOperations.count
             + mirroredNotificationInbox.displayedCardCount
             + scriptStatusMonitor.cards.count
+            + scriptStatusMonitor.liveActivities.count
     }
 
     private func refreshDashboardPresentation() {
@@ -1334,9 +1442,14 @@ final class AppModel: ObservableObject {
         voiceInputTargetMouseLocation = nil
         voiceInput.cancel()
         lipReading.shutdown()
+        devPorts.shutdown()
+        if didCreateShortcutsPanel {
+            shortcutsPanel.shutdown()
+        }
         scrollReverser.shutdown()
         shelfContextActions.cancel()
         shelfLANTransfer.stop()
+        cloudShare.shutdown()
         backgroundSounds.cancelAllDownloads()
         backgroundSounds.stopLifecycleMonitoring()
         backgroundSounds.stop()
@@ -1350,6 +1463,7 @@ final class AppModel: ObservableObject {
         clipboardAssistant.dismiss()
         Task { [downloadService] in await downloadService.cancelAll() }
         aiMonitor.stop()
+        liveActivityServer.stop()
         scriptStatusMonitor.setEnabled(false)
         aiAgent.stop()
         InstalledApplicationCatalog.shared.stop()
@@ -1381,6 +1495,55 @@ final class AppModel: ObservableObject {
         activeSharing.picker?.close()
         activeSharing.completion?()
         applicationVolumes.stop(waitForHardware: false)
+    }
+
+    private func handleShortcutsPanelFeedback(_ event: ShortcutsPanelFeedbackEvent) {
+        switch event {
+        case let .running(id, name, symbol):
+            notices.enqueue(
+                IslandNotice(
+                    id: ShortcutsPanelPlugin.noticeIDPrefix + id.uuidString,
+                    title: name,
+                    detail: AppLocalization.text("正在运行…"),
+                    kind: .info,
+                    side: .left,
+                    style: .status,
+                    symbolName: symbol
+                ),
+                expiresAfter: nil
+            )
+        case let .completed(id, name):
+            notices.enqueue(
+                IslandNotice(
+                    id: ShortcutsPanelPlugin.noticeIDPrefix + id.uuidString,
+                    title: name,
+                    detail: AppLocalization.text("已完成"),
+                    kind: .success,
+                    side: .left,
+                    style: .status,
+                    symbolName: "checkmark.circle.fill"
+                ),
+                expiresAfter: 3
+            )
+        case let .failed(id, name, message):
+            notices.enqueue(
+                IslandNotice(
+                    id: ShortcutsPanelPlugin.noticeIDPrefix + id.uuidString,
+                    title: name,
+                    detail: message,
+                    kind: .error,
+                    side: .left,
+                    style: .status,
+                    symbolName: "exclamationmark.triangle.fill"
+                ),
+                expiresAfter: 4
+            )
+            transientMessage = AppLocalization.text("%@ 运行失败：%@", name, message)
+        case let .cleared(id):
+            notices.remove(id: ShortcutsPanelPlugin.noticeIDPrefix + id.uuidString)
+        case .clearedAll:
+            notices.removeAll(withIDPrefix: ShortcutsPanelPlugin.noticeIDPrefix)
+        }
     }
 
     func startScreenCleaning(from point: CGPoint? = nil) {
@@ -4196,6 +4359,12 @@ final class AppModel: ObservableObject {
         configureVoiceRecordingCleanup(policy: settings.voiceRecordingCleanupPolicy)
         clipboardHistory.configureCleanup(policy: settings.clipboardHistoryCleanupPolicy)
         scriptStatusMonitor.setEnabled(true)
+        scriptStatusMonitor.setLiveActivitiesEnabled(settings.liveActivityEnabled)
+        if settings.liveActivityEnabled {
+            _ = liveActivityServer.start()
+        } else {
+            liveActivityServer.stop()
+        }
         if settings.aiProgressEnabled {
             aiMonitor.configureMonitoredProviders(settings.aiMonitoredProviders)
             aiMonitor.configureAccountBalanceProviders(settings.aiAccountBalanceMonitoredProviders.intersection(aiMonitor.availableProviders),
@@ -5152,7 +5321,13 @@ final class AppModel: ObservableObject {
             from: snapshot.artworkData,
             fallback: snapshot.sourceIconData
         )
-        let compactMetadata = ["compactLyric": MediaTextFormatting.lyricLine(snapshot, lyrics: snapshot.lyrics, date: .now)]
+        let hasSyncedLyrics = snapshot.hasSyncedLyrics
+        var compactMetadata = [
+            SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: hasSyncedLyrics ? "1" : "0",
+        ]
+        if hasSyncedLyrics {
+            compactMetadata["compactLyric"] = MediaTextFormatting.lyricLine(snapshot, lyrics: snapshot.lyrics, date: .now)
+        }
         let leftNotice = IslandNotice(
             id: "media-active-left",
             title: source,

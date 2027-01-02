@@ -298,11 +298,50 @@ struct NowPlayingHeader: View {
                         _ = media.cyclePlaybackMode()
                     }
                     .disabled(media.isCyclingPlaybackMode)
+                } else if item.shuffleMode != nil || item.repeatMode != nil {
+                    if let shuffleMode = item.shuffleMode {
+                        IconButton(
+                            symbol: "shuffle",
+                            help: AppLocalization.text(shuffleMode.isEnabled ? "关闭随机播放" : "开启随机播放"),
+                            isActive: shuffleMode.isEnabled,
+                            size: .compact
+                        ) {
+                            _ = media.toggleShuffle()
+                        }
+                    }
+                    if let repeatMode = item.repeatMode {
+                        IconButton(
+                            symbol: repeatMode == .one ? "repeat.1" : "repeat",
+                            help: AppLocalization.text(repeatMode.titleKey),
+                            isActive: repeatMode != .off,
+                            size: .compact
+                        ) {
+                            _ = media.cycleRepeatMode()
+                        }
+                    }
                 } else if let playbackMode = item.playbackMode {
                     PlaybackModeMenu(mode: playbackMode) { mode in
                         _ = media.setPlaybackMode(mode)
                     }
                 }
+            }
+            if BrowserPlaybackRateSupport.supportsPlaybackRateControl(
+                for: item.sourceBundleIdentifier,
+                isVideo: item.isVideo,
+                reportedRate: item.playbackRate
+            ) {
+                PlaybackRateMenu(
+                    currentRate: item.playbackRate,
+                    availableRates: media.availablePlaybackRates,
+                    onSelect: { rate in
+                        Task {
+                            let applied = await media.setPlaybackRate(rate.rawValue)
+                            if !applied {
+                                model.transientMessage = AppLocalization.text("当前播放器不支持倍速控制")
+                            }
+                        }
+                    }
+                )
             }
             if item.favoriteControl != nil {
                 IconButton(
@@ -671,6 +710,73 @@ struct AudioOutputDeviceMenu: View {
         .onHover { isHovering in
             if isHovering { onPrepare() }
         }
+    }
+}
+
+extension NowPlayingRepeatMode {
+    var titleKey: String {
+        switch self {
+        case .off: "关闭重复播放"
+        case .all: "列表循环"
+        case .one: "单曲循环"
+        }
+    }
+}
+
+struct PlaybackRateMenu: View {
+    var currentRate: Double?
+    var availableRates: [BrowserPlaybackRate] = BrowserPlaybackRate.allCases
+    var onSelect: (BrowserPlaybackRate) -> Void
+    @Environment(\.locale) private var locale
+
+    var reportedRate: Double? {
+        currentRate.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+    }
+
+    var selectedOption: BrowserPlaybackRate? {
+        reportedRate.flatMap {
+            BrowserPlaybackRateSupport.validatedRate($0, allowedRates: availableRates)
+        }
+    }
+
+    var displayLabel: String {
+        reportedRate.map(BrowserPlaybackRateSupport.formatDisplayLabel)
+            ?? BrowserPlaybackRate.x1.displayLabel
+    }
+
+    var isNonDefaultRate: Bool {
+        guard let reportedRate else { return false }
+        return abs(reportedRate - 1.0) > 0.001
+    }
+
+    var body: some View {
+        Menu {
+            ForEach(availableRates) { rate in
+                Button {
+                    onSelect(rate)
+                } label: {
+                    Label(
+                        rate.displayLabel,
+                        systemImage: selectedOption == rate ? "checkmark" : "gauge.medium"
+                    )
+                }
+            }
+        } label: {
+            Text(displayLabel)
+                .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(isNonDefaultRate ? Color.accentColor : Color.primary)
+                .padding(.horizontal, 6)
+                .frame(height: 24)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(isNonDefaultRate ? Color.accentColor.opacity(0.16) : Color.fillControl)
+                )
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(AppLocalization.format("播放倍速：%@", locale: locale, [displayLabel]))
     }
 }
 

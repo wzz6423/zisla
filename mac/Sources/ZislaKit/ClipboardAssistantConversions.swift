@@ -47,7 +47,7 @@ extension ClipboardAssistantDetector {
     // Each grammar consumes the whole clipboard value; embedded prose must not trigger a conversion.
     static func conversionCaptures(_ pattern: String, in text: String) -> [String]? {
         guard text.count <= 200,
-              let regex = try? NSRegularExpression(pattern: "^(?:" + pattern + ")$", options: .caseInsensitive),
+              let regex = ClipboardAssistantRegexCache.regex("^(?:" + pattern + ")$", options: .caseInsensitive),
               let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
         return (1..<match.numberOfRanges).map { index in
             Range(match.range(at: index), in: text).map { String(text[$0]) } ?? ""

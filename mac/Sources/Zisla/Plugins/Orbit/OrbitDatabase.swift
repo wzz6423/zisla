@@ -812,17 +812,22 @@ final class OrbitDatabase: @unchecked Sendable {
 
             let priorTurns = old?.record.turns ?? []
             if priorTurns != record.turns {
+                let priorByID = Dictionary(
+                    priorTurns.map { ($0.id, $0) },
+                    uniquingKeysWith: { _, latest in latest }
+                )
+                let currentTurnIDs = Set(record.turns.map(\.id))
+                for removedTurn in priorTurns where !currentTurnIDs.contains(removedTurn.id) {
+                    try db.run(
+                        "DELETE FROM turn_recalled_memories WHERE bot=? AND turn_id=?",
+                        [id, .text(removedTurn.id.uuidString)]
+                    )
+                    try db.run(
+                        "DELETE FROM turn_activities WHERE bot=? AND turn_id=?",
+                        [id, .text(removedTurn.id.uuidString)]
+                    )
+                }
                 if priorTurns.count > record.turns.count {
-                    for removedTurn in priorTurns.dropFirst(record.turns.count) {
-                        try db.run(
-                            "DELETE FROM turn_recalled_memories WHERE bot=? AND turn_id=?",
-                            [id, .text(removedTurn.id.uuidString)]
-                        )
-                        try db.run(
-                            "DELETE FROM turn_activities WHERE bot=? AND turn_id=?",
-                            [id, .text(removedTurn.id.uuidString)]
-                        )
-                    }
                     try db.run("DELETE FROM turns WHERE bot=? AND position>=?", [id, .number(record.turns.count)])
                 }
                 for (position, turn) in record.turns.enumerated() {
@@ -837,13 +842,9 @@ final class OrbitDatabase: @unchecked Sendable {
                             try .encoded(turn.results), .text(turn.failure?.rawValue),
                         ])
                     }
-                    if prior?.recalledMemories != turn.recalledMemories || prior?.id != turn.id {
-                        if let prior, prior.id != turn.id {
-                            try db.run(
-                                "DELETE FROM turn_recalled_memories WHERE bot=? AND turn_id=?",
-                                [id, .text(prior.id.uuidString)]
-                            )
-                        }
+                    // Compare child rows by turn ID so front-pruning or shifting never deletes a surviving turn's rows.
+                    let priorByTurnID = priorByID[turn.id]
+                    if priorByTurnID?.recalledMemories != turn.recalledMemories || priorByTurnID == nil {
                         try db.run(
                             "DELETE FROM turn_recalled_memories WHERE bot=? AND turn_id=?",
                             [id, .text(turn.id.uuidString)]
@@ -858,13 +859,7 @@ final class OrbitDatabase: @unchecked Sendable {
                             ])
                         }
                     }
-                    if prior?.activities != turn.activities || prior?.id != turn.id {
-                        if let prior, prior.id != turn.id {
-                            try db.run(
-                                "DELETE FROM turn_activities WHERE bot=? AND turn_id=?",
-                                [id, .text(prior.id.uuidString)]
-                            )
-                        }
+                    if priorByTurnID?.activities != turn.activities || priorByTurnID == nil {
                         try db.run(
                             "DELETE FROM turn_activities WHERE bot=? AND turn_id=?",
                             [id, .text(turn.id.uuidString)]

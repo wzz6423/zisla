@@ -10,17 +10,16 @@ import ZislaCore
 struct ScreenRecordingCanvasDisplayLinkTests {
     @Test
     func closingWindowReleasesCanvasViewWindowAndDisplayLink() async throws {
-        try #require(
-            !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-            "Reduce Motion must be disabled to start the handle spring display link"
-        )
         let fixture = try makeFixture()
         weak var weakView: RecordingCanvasEditorView?
         weak var weakWindow: NSWindow?
         weak var weakLink: CADisplayLink?
         weak var weakProxy: RecordingCanvasEditorView.DisplayLinkProxy?
         try autoreleasepool {
-            let view = RecordingCanvasEditorView(frame: CGRect(x: 0, y: 0, width: 400, height: 300))
+            let view = RecordingCanvasEditorView(
+                frame: CGRect(x: 0, y: 0, width: 400, height: 300),
+                reduceMotion: { false }
+            )
             let window = NSWindow(
                 contentRect: view.bounds,
                 styleMask: .borderless,
@@ -96,12 +95,11 @@ struct ScreenRecordingCanvasDisplayLinkTests {
 
     @Test
     func cancelEditingAndViewDidHideClearHoverAndStopDisplayLink() throws {
-        try #require(
-            !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-            "Reduce Motion must be disabled to start the handle spring display link"
-        )
         let fixture = try makeFixture()
-        let view = RecordingCanvasEditorView(frame: CGRect(x: 0, y: 0, width: 400, height: 300))
+        let view = RecordingCanvasEditorView(
+            frame: CGRect(x: 0, y: 0, width: 400, height: 300),
+            reduceMotion: { false }
+        )
         let window = NSWindow(
             contentRect: view.bounds,
             styleMask: .borderless,
@@ -250,6 +248,63 @@ struct ScreenRecordingCanvasDisplayLinkTests {
         ))
         view.mouseMoved(with: originEvent)
         #expect(view.hoveredHandle == nil, "mouseMoved at origin with zero canvasRect must keep hoveredHandle nil")
+    }
+
+    @Test
+    func reduceMotionSnapsHoverWithoutStartingDisplayLink() throws {
+        let fixture = try makeFixture()
+        let view = RecordingCanvasEditorView(
+            frame: CGRect(x: 0, y: 0, width: 400, height: 300),
+            reduceMotion: { true }
+        )
+        let window = NSWindow(
+            contentRect: view.bounds,
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        defer {
+            view.cancelEditing()
+            window.contentView = nil
+            window.close()
+        }
+        view.configure(
+            project: fixture.project,
+            sourceTime: 0,
+            baseImage: fixture.baseImage,
+            selection: fixture.selection,
+            editable: true
+        )
+        view.layoutSubtreeIfNeeded()
+
+        try hoverTopLeftHandle(in: view, window: window, project: fixture.project, selection: fixture.selection)
+        #expect(view.hoveredHandle == .topLeft)
+        #expect(view.handleDisplayLink == nil)
+        #expect(view.handleDisplayLinkProxy == nil)
+
+        var prefersReducedMotion = false
+        let dynamicView = RecordingCanvasEditorView(
+            frame: CGRect(x: 0, y: 0, width: 400, height: 300),
+            reduceMotion: { prefersReducedMotion }
+        )
+        window.contentView = dynamicView
+        defer { dynamicView.cancelEditing() }
+        dynamicView.configure(
+            project: fixture.project,
+            sourceTime: 0,
+            baseImage: fixture.baseImage,
+            selection: fixture.selection,
+            editable: true
+        )
+        dynamicView.layoutSubtreeIfNeeded()
+        try hoverTopLeftHandle(in: dynamicView, window: window, project: fixture.project, selection: fixture.selection)
+        let link = try #require(dynamicView.handleDisplayLink)
+        let proxy = try #require(dynamicView.handleDisplayLinkProxy)
+        prefersReducedMotion = true
+        proxy.step(link)
+        #expect(dynamicView.handleDisplayLink == nil)
     }
 
     private struct Fixture {

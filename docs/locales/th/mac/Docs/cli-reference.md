@@ -174,6 +174,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `live-activity` (SDK กิจกรรมสดในเครื่อง)
+
+กิจกรรมสดใช้สคีมา JSON แบบมีเวอร์ชัน `schemaVersion: 1` (สูงสุด 16 KiB ต่อคำขอ และสูงสุด 32 รายการที่ใช้งานอยู่) โดยแสดงในแท็บหน้าหลักของเกาะ และเลือกแสดงบนเกาะที่พับเก็บได้ด้วย `--show-in-collapsed`
+
+```text
+zislactl live-activity push|update --id <id> --source <source> --title <title> --value <value>
+  [--subtitle <text>] [--symbol <SF Symbol>] [--progress <0-1>]
+  [--tone <neutral|info|success|warning|error>] [--ttl <1-604800>]
+  [--priority <-1000..1000>] [--show-in-collapsed] [--action-url <URL>]
+zislactl live-activity remove --id <id>
+zislactl live-activity list
+```
+
+- `zislactl` เชื่อมต่อกับ `~/Library/Application Support/zisla/live-activity.sock` (สิทธิ์ `0600` ป้องกัน symlink) ก่อน และสลับไปใช้ SQLite โดยอัตโนมัติเมื่อ Zisla ไม่ได้ทำงาน `zislactl` มาพร้อมแอปที่ `Contents/Helpers/zislactl`: การเรียกจาก `zisla-debug.app` จะชี้ไปยัง `~/Library/Application Support/zisla-debug/` โดยอัตโนมัติ และตั้งค่า `ZISLA_DEBUG=1` เมื่อใช้ไบนารีแยกต่างหาก
+- `push` สร้างหรือแทนที่กิจกรรม; `update` อัปเดต ID ที่มีอยู่ (รหัสออก `65` หากไม่พบ); `remove` ลบ ID ที่มีอยู่ (รหัสออก `65` หากไม่พบ); `list` พิมพ์ JSON Lines เรียงตามลำดับความสำคัญและความใหม่
+- `actionURL` อนุญาตเฉพาะ `https`, `http` หรือเส้นทาง `zisla://` ที่กำหนดไว้ (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) โดยไม่มีข้อมูลรับรอง, backslash, ช่องว่าง, path traversal หรืออักขระควบคุม
+- ปลั๊กอินอย่างเป็นทางการ **กิจกรรมสด** (`dev.zisla.live-activity` หมวดนักพัฒนา) **ปิดเป็นค่าเริ่มต้น** และต้องเปิดใช้ใน การตั้งค่า → ปลั๊กอิน ก่อนที่ซ็อกเก็ตหรือเซิร์ฟเวอร์ HTTP จะเริ่มทำงาน ส่วน HTTP JSON API แบบ loopback (`127.0.0.1`) ก็ **ปิดเป็นค่าเริ่มต้น** เช่นกัน และเปิดได้ใน การตั้งค่า → ปลั๊กอิน → กิจกรรมสด ทุกเส้นทาง (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) ต้องใช้ `Authorization: Bearer <token>` เทียบแบบ constant-time กับโทเคนสิทธิ์ `0600` ที่หมุนเวียนได้ใน `~/Library/Application Support/zisla/live-activity.token` ตรวจสอบส่วนหัว `Host` จำกัดขนาดข้อมูล 16 KiB (`413` สำหรับ chunked/เกินขนาด) และจำกัดจำนวนการเชื่อมต่อพร้อมกันและอัตราคำขอ
+
 ## `response-poll` / `response-wait` / `response-clear`
 
 ตัวเลือก “อนุมัติและตอบกลับด่วน AI ในไอแลนด์” (การตั้งค่า → AI) ปิดเป็นค่าเริ่มต้น เมื่อเปิดใช้ แถวงาน AI ที่รออยู่ (`blocked`) จะแสดงปุ่มอนุญาต ปฏิเสธ และตอบกลับด่วนเพื่อจัดคิวคำตอบแบบมีโครงสร้างในเครื่องสำหรับ `zislactl` hook โดยไม่อ่านพรอมต์หรือเนื้อหาคำตอบ

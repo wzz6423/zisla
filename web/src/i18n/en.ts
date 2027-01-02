@@ -223,7 +223,7 @@ export const en: SiteContent = {
       media: {
         title: 'Media and system ambient sounds',
         description:
-          'Control what is playing from the top of the island, or pick a macOS system ambient sound. It can stop by itself when the screen locks, the screen saver starts or the display sleeps. Choose a waveform or artwork glow; playback progress also appears in compact and floating layouts. When a track has several artists, you can see the full credits and follow the lyrics in time with the music.',
+          'Control what is playing from the top of the island, or pick a macOS system ambient sound. It can stop by itself when the screen locks, the screen saver starts or the display sleeps. Choose a waveform or artwork glow; playback progress also appears in compact and floating layouts. When a track has several artists, you can see the full credits and follow the lyrics in time with the music. Collapsed detailed mode falls back to compact mode when synced lyrics are unavailable (including video). When global MediaRemote metadata is unavailable or points to another app, zisla queries the active audio app by bundle identifier to show its playing content title before falling back to the app name.',
         detail: 'Playback control · Synced lyrics · Ambient sound stops automatically',
       },
       browserDownloads: {

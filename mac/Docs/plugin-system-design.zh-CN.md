@@ -67,6 +67,7 @@ Skill 只提供操作提示，安全、隐私和确认规则仍然生效。
 - `url` 指向 GitHub、Gitee 或 GitLab.com 的仓库首页或包含源码的子目录。链接使用 HTTPS，不带凭据、端口、查询参数或片段。
 - `sourceURL` 和 `licenseURL` 指向同一仓库和版本下的不同文件。可以使用文件浏览页或原始文件地址。建议固定到提交号，便于复核。
 - `license` 填写开源许可的 SPDX 标识。支持清单见[校验脚本](../Scripts/validate-plugin-directory.mjs)的 `licenseEvidence`。
+- 目录条目与本机 `plugin.json` 均支持向后兼容的可选元数据：`summary`（单段摘要，最多 300 字符）、`category`（`ai`、`productivity`、`developer`、`media`、`system`、`utilities`）、`tags`（最多 12 个不重复短标签）以及 `capabilities`（最多 16 个小写能力标识）。「设置 → 插件」提供与顶部来源切换器一致的液态玻璃分类筛选栏、元数据搜索与简洁行列表，完整链接与元数据收纳在插件详情弹窗（展示来源、分类、摘要、标签、能力声明、许可与安装状态）。实时活动（`dev.zisla.live-activity`）作为默认关闭的官方内置「开发」分类插件提供，启用后在「设置 → 插件 → 实时活动」独立设置页展示默认关闭的 `127.0.0.1` 本机 HTTP 接口开关、可显示/复制/轮换的 Bearer 令牌与默认折叠的接入方式卡片（内置 `Contents/Helpers/zislactl` 示例）。
 
 ### 从一个索引导入多个插件
 
@@ -132,6 +133,25 @@ CI 比较远程索引和提交的副本，逐项检查访问页、源码及许�
 - **预设与扩展：** 内置 `official.json` 提供离线官方预设（Nova、Clover、Echo、Pixel、Bloom），`third-party.json` 支持指向相对 `.md` 路径或直接 `https://` `.md` 链接的条目。用户目录为 `~/Library/Application Support/zisla/Orbit/bots/third-party.json`，在编辑页点「刷新」可重新加载预设。远端文件仅在选中时读取，拒绝重定向，不携带 Cookie 或凭据，保存前先预览来源、头像与指令。
 - **头像、三层记忆与定时任务：** 头像支持内置样式与自定义图片／动态 GIF（最大 8 MB、尺寸不超过 8192×8192），GIF 在展示时实时播放，并遵循「减少动态效果」。记忆系统按 Grok Bot 模式分为「Bot 记忆」「共享记忆」「每日日志」三层，支持自动去重、30 天日志保留与上限压缩、中英文分词相关性召回、回复下方可折叠「引用了 N 条记忆」一键「忘记」，以及「自动记忆」「共享记忆」「隐私模式」开关（开启隐私模式后不读取共享记忆和日志，也不写入新记忆；顶部工具栏可随时一键切换），并保留旧版核心备注与 `update_memory` 工具兼容。在编辑页「定时任务」标签页中可开启定时任务，支持「单次」「每隔」「每天」「每周」四种周期、任务提示词、下次执行预览与「立即运行」；保存后需保持 Zisla 运行。
 - **语音、附件与桌面操作：** 输入栏 `+` 菜单支持添加任意路径的附件（图片、PDF 或 UTF-8 文本，最大 8 MB / 文本 65,536 字节，也支持直接 `⌘V` 粘贴或从中转站发送），「语音对话」（停顿后自动发送，回复以完整 Markdown 渲染呈现，不提供朗读）、「会议便签」（转写保留在草稿供审校）。需要桌面操作时自动调用 `operate_mac`：Glider 启用并配置时交由 Glider 执行，Glider 关闭时自动回退至内置 Computer Use（使用当前 Bot 所选模型，并在原 Bot 中审核敏感步骤）；桌面操作遵循当前 Bot 权限模式。在输入框下方选择模型。点发送按钮左侧的麦克风（`⌘D`）可以听写。
+
+## Beam（S3 / R2）
+
+在「设置 → 插件」启用「Beam」（ID 为 `dev.zisla.cloud-share`，默认关闭，本机清单不可覆盖）。启用后在侧栏出现「Beam」设置页，同时在中转站右键菜单与多选操作菜单的「局域网快传」旁显示「Beam」入口；停用后立即取消上传并清理临时 ZIP 压缩包。
+
+- **零中心服务器：** 仅支持用户自建或自有存储。**S3 / Cloudflare R2** 的 Access Key ID 与 Secret Access Key 原子保存在同一个 macOS 钥匙串条目中（`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`，兼容读取旧版双条目并在下次保存或清除时清理），不会写入 `FeatureSettings`、`UserDefaults` 或日志；未配置自定义 CDN 时，生成的预签名 `GET` 链接包含非机密的 Access Key ID，并会保存在本机 `history.json` 分享历史中。
+- **安全边界：** 端点地址与可选自定义 CDN 地址仅接受无凭据、无查询参数、无片段、无空白及控制字符的 `https://` 链接，请求使用临时会话并阻止所有 HTTP 重定向；对象前缀与文件名严格净化以阻止 `..`、前导 `/`、反斜杠与控制字符。
+- **S3 / R2 协议与链接：** 采用纯 Swift（`CryptoKit`）实现的 AWS Signature Version 4，支持分块 SHA-256 的签名 `PUT` 上传（预检拒绝超过 5 GiB 的单次 PUT）、桶级 `HEAD` 连接测试（路径样式不附加尾斜杠）、XML 错误与 `x-amz-bucket-region` 区域提示解析、远端 `DELETE` 删除（校验规范化端点一致），以及可配置有效期（15 分钟、1 小时、24 小时、7 天）的预签名 `GET` 链接或可选自定义公开 CDN 链接；多选或文件夹自动打包为临时 ZIP 并在完成后清理；支持路径样式与虚拟主机样式（自动拒绝 IP 地址与含下划线桶名的虚拟主机样式），并生成分享链接与二维码。
+
+## Harbor
+
+在「设置 → 插件」启用「Harbor」（ID 为 `dev.zisla.dev-ports`，默认关闭，本机清单不可覆盖）。启用后，侧栏「插件」分组出现独立设置页，灵动岛新增 `plugin:dev.zisla.dev-ports` 模块页（默认排在内置功能之后，可在「灵动岛功能顺序」中调整顺序）。
+
+- **扫描与解析：** 通过原生 Darwin `libproc`（`proc_listallpids`、`PROC_PIDLISTFDS`、`PROC_PIDFDSOCKETINFO`）直接枚举监听中的 TCP socket，无子进程、不经由 Shell，并按 `(pid, port)` 去重 IPv4/IPv6/双栈监听记录（优先按 `INI_IPV6` 识别 `[::]`/`[::1]`）；进程名优先取 `proc_pidpath` 文件名并回退到 `PROC_PIDTBSDINFO` 的 `pbi_comm`（避免转义空格问题），同时在扫描阶段预计算 `hasValidWorkingDirectory`。仅在启用插件时且按需打开模块、开启收起态角标或手动刷新时扫描。同用户进程通过 Darwin API 读取可执行路径、启动参数与当前工作目录，用于识别 Next.js、Vite、Node.js、Bun、Deno、Uvicorn、Django、Flask、Python、Rails、Ruby、Go、Rust、Swift、Docker、Java、PHP、PostgreSQL、Redis 等运行环境提示。
+- **操作与安全边界：** 模块页提供搜索过滤、手动刷新、浏览器打开对应回环地址（绑定 `127.0.0.1` 打开 `http://127.0.0.1:<port>`，绑定 `::1`/`[::1]` 打开 `http://[::1]:<port>`，其他情况打开 `http://localhost:<port>`）、复制地址、在访达中显示已验证存在的项目目录，以及带确认弹窗的异步「停止进程」（`SIGTERM`，在后台线程完成校验、发信号并最多轮询 8 次 × 100ms 等待端口释放后再刷新列表；复制与停止反馈均通过 Zisla 统一的灵动岛临时通知样式呈现并自动消退）。停止前校验当前用户非 `root`、端口有效、`pid > 1`、非 zisla 自身 PID、UID（实/有效/保存）全匹配当前用户、非受保护系统进程（`launchd`、`WindowServer`、`Finder`、`Dock`、`loginwindow`、`SystemUIServer`、`ControlCenter`、`kernel_task`），并在发信号前通过原生 `libproc` 重新核对端口占用与进程身份。
+- **设置与收起态角标：** 可配置默认端口范围（`1024–65535`）、忽略端口列表、「显示系统端口」（默认关闭）、「收起态显示端口数量」（默认关闭，仅在空闲且系统监控图标未占用收起态时以低优先级显示监听数，且不拉宽刘海空白两翼）；面板打开或开启收起态角标时后台固定每 15 秒自动刷新一次（不再提供刷新间隔设置），并保留手动刷新按钮。停用插件时立即取消定时器、进行中的扫描与停止轮询，释放状态并移除收起态角标，并从「灵动岛功能顺序」隐藏该条目。
+## Relay
+
+在「设置 → 插件」启用 Relay（ID 为 `dev.zisla.shortcuts-panel`，默认关闭，本机插件清单不可覆盖；搜索关键字与命令面板别名保留 `Relay`、`Shortcuts`、`Apple Shortcuts`、`快捷指令`、`快捷指令面板`）。启用后，侧栏「插件」分组显示「Relay」设置页，灵动岛新增展开页 `plugin:dev.zisla.shortcuts-panel`（复用 `large` / `system` 401 pt 布局，支持在「灵动岛功能顺序」中调整位置）。插件复用 `AppleShortcutService`：`list()` 使用 `AIAgentProcessRunner`（`standardInput: nil`），启动或停用时不会自动执行 `shortcuts list`，仅在首次打开设置页或灵动岛模块以及手动点击「刷新」时读取；`run()` 通过伪终端（`openpty` 同时挂载标准输入输出，确保 `isatty(0)` 与 `isatty(1)` 均为 `1`）启动 `/usr/bin/shortcuts run <UUID>`，并保留独立 `stderr` 管道以捕获与净化错误信息，同时在父进程立即关闭子端 FD、异步排空 PTY 输出、支持超时与任务取消以及 `openpty` 失败时直接报错。用户可以固定/取消固定常用快捷指令、通过拖动或上下按钮调整顺序、为每条固定指令自定义 SF Symbol 图标与强调色；灵动岛模块采用固定双列列表布局，提供快速搜索、刷新按钮及可关闭的最新运行失败横幅（行内仅保留状态图标、红色边框与完整 tooltip，避免窄行截断报错）。点击指令后异步执行并显示进度指示，阻止同一指令并发重复启动，并在收起态通过 `SideNoticeQueue` 展示运行中、已完成与失败反馈。停用插件会立即取消进行中的刷新与运行任务、清空瞬时状态与收起态通知并回退当前页面。固定配置通过原子写入保存在 `~/Library/Application Support/zisla/ShortcutsPanel/pins.json`，解码时向后兼容并忽略旧版 `layout` 字段以及损坏或重复条目，刷新后已删除的指令会标记为「已缺失」。
 
 ## Invert（滚轮反转）
 

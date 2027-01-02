@@ -31,16 +31,48 @@ struct MediaRemoteAdapterPayload: Decodable, Sendable {
 }
 
 @MainActor
-final class MediaRemoteAdapterClient {
+protocol MediaRemoteAdapterControlling: AnyObject {
+    var isListening: Bool { get }
+    func start(
+        onEvent: @escaping @MainActor (MediaRemoteAdapterEvent) -> Void,
+        onTermination: @escaping @MainActor () -> Void
+    ) -> Bool
+    func stop()
+    func run(_ arguments: [String]) -> Bool
+    func fetchNowPlayingInfo(
+        completion: @escaping @MainActor (MediaRemoteAdapterPayload?) -> Void
+    ) -> Bool
+    func fetchNowPlayingInfo(
+        bundleIdentifier: String,
+        completion: @escaping @MainActor ([MediaRemoteAdapterPayload]) -> Void
+    ) -> Bool
+    func runSequence(
+        _ commands: [[String]],
+        completion: @escaping @MainActor (Bool) -> Void
+    ) -> Bool
+}
+
+@MainActor
+final class MediaRemoteAdapterClient: MediaRemoteAdapterControlling {
     nonisolated static let parentLifecycleEnvironmentKey = "MEDIAREMOTEADAPTER_PARENT_LIFECYCLE"
     private nonisolated static let terminationEscalationDelay: UInt64 = 1_000_000_000
 
     private let commandQueue = DispatchQueue(label: "dev.wzz.zisla.media-command")
+    private let commandLifecycle = CommandLifecycleState()
+    private let makeCommandProcess: (@Sendable ([String]) -> Process?)?
+    private let commandTimeout: TimeInterval
     private var listener: Process?
     private var listenerPipe: Pipe?
     private var listenerLifecyclePipe: Pipe?
     private var listenerToken: UUID?
-    private var commandProcesses: [UUID: Process] = [:]
+
+    init(
+        makeCommandProcess: (@Sendable ([String]) -> Process?)? = nil,
+        commandTimeout: TimeInterval = 15
+    ) {
+        self.makeCommandProcess = makeCommandProcess
+        self.commandTimeout = commandTimeout
+    }
 
     var isListening: Bool {
         listener?.isRunning == true
@@ -108,34 +140,45 @@ final class MediaRemoteAdapterClient {
         listenerPipe?.fileHandleForReading.readabilityHandler = nil
         Self.closePipe(lifecyclePipe)
         if let listenerProcess, listenerProcess.isRunning {
-            terminate(listenerProcess)
+            Self.terminate(listenerProcess)
         }
         self.listener = nil
         listenerPipe = nil
         self.listenerLifecyclePipe = nil
 
-        for process in commandProcesses.values where process.isRunning {
-            terminate(process)
+        for process in commandLifecycle.incrementGenerationAndDrainProcesses() where process.isRunning {
+            Self.terminate(process)
         }
-        commandProcesses.removeAll()
     }
 
     func run(_ arguments: [String]) -> Bool {
-        guard let resources = MediaRemoteAdapterResources.locate() else { return false }
-        let token = UUID()
-        let process = Self.configuredProcess(resources: resources, arguments: arguments)
-        process.standardOutput = FileHandle.nullDevice
-        process.terminationHandler = { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.commandProcesses.removeValue(forKey: token)
-            }
+        let generation = commandLifecycle.currentGeneration()
+        let process: Process
+        if let makeCommandProcess {
+            guard let custom = makeCommandProcess(arguments) else { return false }
+            process = custom
+        } else {
+            guard let resources = MediaRemoteAdapterResources.locate() else { return false }
+            process = Self.configuredProcess(resources: resources, arguments: arguments)
         }
-        commandProcesses[token] = process
+        let token = UUID()
+        process.standardOutput = FileHandle.nullDevice
+        process.terminationHandler = { [commandLifecycle] _ in
+            commandLifecycle.unregister(token)
+        }
+        guard commandLifecycle.register(process, for: token, expectedGeneration: generation) else {
+            return false
+        }
         do {
             try process.run()
+            if !commandLifecycle.isCurrent(generation) {
+                Self.terminate(process)
+                commandLifecycle.unregister(token)
+                return false
+            }
             return true
         } catch {
-            commandProcesses.removeValue(forKey: token)
+            commandLifecycle.unregister(token)
             return false
         }
     }
@@ -144,7 +187,13 @@ final class MediaRemoteAdapterClient {
         completion: @escaping @MainActor (MediaRemoteAdapterPayload?) -> Void
     ) -> Bool {
         guard let resources = MediaRemoteAdapterResources.locate() else { return false }
+        let generation = commandLifecycle.currentGeneration()
+        let commandLifecycle = self.commandLifecycle
         commandQueue.async {
+            guard commandLifecycle.isCurrent(generation) else {
+                Task { @MainActor in completion(nil) }
+                return
+            }
             let output = try? AIAgentProcessRunner.runSynchronously(
                 executableURL: URL(fileURLWithPath: "/usr/bin/perl"),
                 arguments: [resources.scriptURL.path, resources.frameworkURL.path, "get"],
@@ -164,27 +213,95 @@ final class MediaRemoteAdapterClient {
         return true
     }
 
+    func fetchNowPlayingInfo(
+        bundleIdentifier: String,
+        completion: @escaping @MainActor ([MediaRemoteAdapterPayload]) -> Void
+    ) -> Bool {
+        guard let arguments = Self.bundleNowPlayingArguments(bundleIdentifier: bundleIdentifier),
+              let resources = MediaRemoteAdapterResources.locate() else { return false }
+        commandQueue.async {
+            let output = try? AIAgentProcessRunner.runSynchronously(
+                executableURL: URL(fileURLWithPath: "/usr/bin/perl"),
+                arguments: [resources.scriptURL.path, resources.frameworkURL.path] + arguments,
+                standardInput: Data(),
+                workingDirectoryURL: URL(fileURLWithPath: FileManager.default.currentDirectoryPath),
+                timeout: 15,
+                maximumOutputBytes: 16 * 1_024 * 1_024,
+                maximumErrorBytes: 64 * 1_024
+            )
+            let payloads = output.map {
+                !$0.didTimeout && $0.status == 0
+                    ? Self.decodeNowPlayingInfoList($0.standardOutput)
+                    : []
+            } ?? []
+            Task { @MainActor in completion(payloads) }
+        }
+        return true
+    }
+
     func runSequence(
         _ commands: [[String]],
         completion: @escaping @MainActor (Bool) -> Void
     ) -> Bool {
-        guard !commands.isEmpty,
-              let resources = MediaRemoteAdapterResources.locate() else { return false }
+        guard !commands.isEmpty else { return false }
+        let buildProcess: @Sendable ([String]) -> Process?
+        if let makeCommandProcess {
+            buildProcess = makeCommandProcess
+        } else {
+            guard let resources = MediaRemoteAdapterResources.locate() else { return false }
+            buildProcess = { arguments in
+                Self.configuredProcess(resources: resources, arguments: arguments)
+            }
+        }
+        let generation = commandLifecycle.currentGeneration()
+        let commandLifecycle = self.commandLifecycle
+        let commandTimeout = self.commandTimeout
         commandQueue.async {
             var succeeded = true
             for arguments in commands {
-                let output = try? AIAgentProcessRunner.runSynchronously(
-                    executableURL: URL(fileURLWithPath: "/usr/bin/perl"),
-                    arguments: [resources.scriptURL.path, resources.frameworkURL.path] + arguments,
-                    standardInput: Data(),
-                    workingDirectoryURL: URL(fileURLWithPath: FileManager.default.currentDirectoryPath),
-                    timeout: 15,
-                    maximumOutputBytes: 1,
-                    maximumErrorBytes: 64 * 1_024
+                guard commandLifecycle.isCurrent(generation),
+                      let process = buildProcess(arguments)
+                else {
+                    succeeded = false
+                    break
+                }
+                process.standardOutput = FileHandle.nullDevice
+                process.standardError = FileHandle.nullDevice
+                process.standardInput = FileHandle.nullDevice
+                let token = UUID()
+                guard commandLifecycle.register(process, for: token, expectedGeneration: generation) else {
+                    succeeded = false
+                    break
+                }
+                defer { commandLifecycle.unregister(token) }
+                do {
+                    try process.run()
+                } catch {
+                    succeeded = false
+                    break
+                }
+                if !commandLifecycle.isCurrent(generation) {
+                    Self.terminate(process)
+                    succeeded = false
+                    break
+                }
+                let timedOut = LockedFlag()
+                let timeoutWork = DispatchWorkItem { [weak process] in
+                    guard let process, process.isRunning else { return }
+                    timedOut.mark()
+                    Self.terminate(process)
+                }
+                DispatchQueue.global(qos: .utility).asyncAfter(
+                    deadline: .now() + commandTimeout,
+                    execute: timeoutWork
                 )
-                guard let output,
-                      !output.didTimeout,
-                      output.status == 0 else {
+                process.waitUntilExit()
+                timeoutWork.cancel()
+                guard !timedOut.isMarked,
+                      commandLifecycle.isCurrent(generation),
+                      process.terminationReason == .exit,
+                      process.terminationStatus == 0
+                else {
                     succeeded = false
                     break
                 }
@@ -212,11 +329,11 @@ final class MediaRemoteAdapterClient {
         return environment
     }
 
-    private func terminate(_ process: Process) {
+    nonisolated private static func terminate(_ process: Process) {
         guard process.isRunning else { return }
         process.terminate()
         let processIdentifier = process.processIdentifier
-        Task { @MainActor [process] in
+        Task.detached(priority: .utility) { [process] in
             try? await Task.sleep(nanoseconds: Self.terminationEscalationDelay)
             guard process.isRunning else { return }
             _ = Darwin.kill(processIdentifier, SIGKILL)
@@ -233,8 +350,79 @@ final class MediaRemoteAdapterClient {
         ["stream", "--no-diff", "--debounce=80", "--no-artwork"]
     }
 
+    nonisolated static func bundleNowPlayingArguments(bundleIdentifier: String) -> [String]? {
+        guard !bundleIdentifier.isEmpty,
+              bundleIdentifier.utf8.count <= 256,
+              bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines) == bundleIdentifier,
+              !bundleIdentifier.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7F })
+        else { return nil }
+        return ["get", "--bundle-id=\(bundleIdentifier)"]
+    }
+
     nonisolated static func decodeNowPlayingInfo(_ data: Data) -> MediaRemoteAdapterPayload? {
         try? JSONDecoder().decode(MediaRemoteAdapterPayload.self, from: data)
+    }
+
+    nonisolated static func decodeNowPlayingInfoList(_ data: Data) -> [MediaRemoteAdapterPayload] {
+        (try? JSONDecoder().decode([MediaRemoteAdapterPayload].self, from: data)) ?? []
+    }
+}
+
+private final class CommandLifecycleState: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stopGeneration: UInt64 = 0
+    private var commandProcesses: [UUID: Process] = [:]
+
+    func currentGeneration() -> UInt64 {
+        lock.lock()
+        defer { lock.unlock() }
+        return stopGeneration
+    }
+
+    func isCurrent(_ generation: UInt64) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return stopGeneration == generation
+    }
+
+    func register(_ process: Process, for token: UUID, expectedGeneration generation: UInt64) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard stopGeneration == generation else { return false }
+        commandProcesses[token] = process
+        return true
+    }
+
+    func unregister(_ token: UUID) {
+        lock.lock()
+        commandProcesses.removeValue(forKey: token)
+        lock.unlock()
+    }
+
+    func incrementGenerationAndDrainProcesses() -> [Process] {
+        lock.lock()
+        defer { lock.unlock() }
+        stopGeneration &+= 1
+        let processes = Array(commandProcesses.values)
+        commandProcesses.removeAll()
+        return processes
+    }
+}
+
+private final class LockedFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var marked = false
+
+    var isMarked: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return marked
+    }
+
+    func mark() {
+        lock.lock()
+        marked = true
+        lock.unlock()
     }
 }
 

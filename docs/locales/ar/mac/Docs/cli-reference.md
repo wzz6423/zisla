@@ -174,6 +174,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `live-activity` (حزمة SDK المحلية للأنشطة المباشرة)
+
+تستخدم الأنشطة المباشرة مخطط JSON ذا الإصدار `schemaVersion: 1` (بحد أقصى 16 KiB لكل طلب، وبحد أقصى 32 سجلًا نشطًا)، وتظهر في تبويب الرئيسية داخل الجزيرة مع إمكانية العرض الاختياري على الجزيرة المطوية (`--show-in-collapsed`).
+
+```text
+zislactl live-activity push|update --id <id> --source <source> --title <title> --value <value>
+  [--subtitle <text>] [--symbol <SF Symbol>] [--progress <0-1>]
+  [--tone <neutral|info|success|warning|error>] [--ttl <1-604800>]
+  [--priority <-1000..1000>] [--show-in-collapsed] [--action-url <URL>]
+zislactl live-activity remove --id <id>
+zislactl live-activity list
+```
+
+- يتصل `zislactl` أولًا بالمقبس `~/Library/Application Support/zisla/live-activity.sock` (بصلاحية `0600` ومحمِي من الروابط الرمزية)، ويعود تلقائيًا إلى SQLite عندما لا يكون Zisla قيد التشغيل. أصبح `zislactl` مدمجًا في `Contents/Helpers/zislactl` داخل التطبيق: استدعاؤه من `zisla-debug.app` يستهدف `~/Library/Application Support/zisla-debug/` تلقائيًا، وعيّن `ZISLA_DEBUG=1` عند استخدام ملف ثنائي مستقل.
+- يقوم `push` بإنشاء النشاط أو استبداله؛ ويحدّث `update` معرّفًا موجودًا فقط (رمز الخروج `65` عند عدم وجوده)؛ ويحذف `remove` معرّفًا موجودًا (رمز الخروج `65` عند عدم وجوده)؛ ويطبع `list` أسطر JSON Lines مرتبة حسب الأولوية والحداثة.
+- يقبل `actionURL` فقط `https` و`http` أو مسارات `zisla://` المسموح بها (`home`، `dashboard`، `settings`، `plugins`، `module`، `open`) دون بيانات اعتماد أو شرطة مائلة عكسية أو مسافات أو اجتياز مسار أو أحرف تحكم.
+- الإضافة الرسمية **النشاط المباشر** (`dev.zisla.live-activity`، فئة التطوير) **مُعطّلة افتراضيًا** ويجب تفعيلها من الإعدادات → الإضافات قبل بدء المقبس أو خادم HTTP. كما أن واجهة HTTP JSON الاختيارية على `127.0.0.1` فقط **مُعطّلة افتراضيًا** ويمكن تفعيلها من الإعدادات → الإضافات → النشاط المباشر. تتطلب جميع المسارات (`GET /v1/live-activities`، `POST /v1/live-activities`، `PUT /v1/live-activities/<id>`، `DELETE /v1/live-activities/<id>`) الترويسة `Authorization: Bearer <token>` بمطابقة ثابتة الزمن للرمز القابل للتدوير ذي الصلاحية `0600` في `~/Library/Application Support/zisla/live-activity.token`، مع التحقق من ترويسة `Host`، وحد 16 KiB للطلب (رفض الطلبات المجزأة أو الزائدة بالرمز `413`)، وحدود للتزامن ومعدل الطلبات.
+
 ## `response-poll` / `response-wait` / `response-clear`
 
 خيار «الموافقة والرد السريع للذكاء الاصطناعي داخل الجزيرة» (الإعدادات ← الذكاء الاصطناعي) معطّل افتراضيًا. عند تفعيله، تعرض صفوف المهام المنتظرة (`blocked`) أزرار سماح ورفض وردّ سريع لوضع ردود منظّمة محليًا لخطافات `zislactl` دون قراءة الأوامر أو نص الإجابات.

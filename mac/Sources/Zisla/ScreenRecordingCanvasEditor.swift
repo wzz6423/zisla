@@ -87,6 +87,7 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
     private(set) var hoveredHandle: RecordingCanvasHandle?
     private var handleMorphs: [RecordingCanvasHandle: BoundingBoxResizeGeometry.SpringChannel] = [:]
     private var handleFills: [RecordingCanvasHandle: BoundingBoxResizeGeometry.SpringChannel] = [:]
+    private let reduceMotion: () -> Bool
     private(set) var handleDisplayLink: CADisplayLink?
     private(set) weak var handleDisplayLinkProxy: DisplayLinkProxy?
     private var lastHandleTimestamp: CFTimeInterval = 0
@@ -99,7 +100,15 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
     private let hdrSelectionHandles = CAShapeLayer()
     private let hdrActiveHandle = CAShapeLayer()
 
-    override init(frame frameRect: NSRect) {
+    convenience override init(frame frameRect: NSRect) {
+        self.init(
+            frame: frameRect,
+            reduceMotion: { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+        )
+    }
+
+    init(frame frameRect: NSRect, reduceMotion: @escaping () -> Bool) {
+        self.reduceMotion = reduceMotion
         super.init(frame: frameRect)
         backingImageView.imageScaling = .scaleAxesIndependently
         addSubview(backingImageView)
@@ -291,7 +300,7 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
 
     private func syncHandleMotionTargets() {
         let active = BoundingBoxResizeGeometry.activeHandle(dragging: resizeHandle, hovered: hoveredHandle)
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || window == nil
+        let reduceMotion = reduceMotion() || window == nil
         var needsStep = false
         for handle in RecordingCanvasHandle.allCases {
             var morph = handleMorphs[handle] ?? BoundingBoxResizeGeometry.SpringChannel()
@@ -336,7 +345,7 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
         let now = link.timestamp
         let dt = lastHandleTimestamp > 0 ? max(0, now - lastHandleTimestamp) : (1.0 / 60.0)
         lastHandleTimestamp = now
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let reduceMotion = reduceMotion()
         var moving = false
         for handle in RecordingCanvasHandle.allCases {
             var morph = handleMorphs[handle] ?? BoundingBoxResizeGeometry.SpringChannel()
