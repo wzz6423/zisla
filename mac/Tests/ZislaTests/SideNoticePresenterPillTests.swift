@@ -199,7 +199,10 @@ struct SideNoticePresenterPillTests {
                                   progress: nil, status: status, updatedAt: fixture.date)
         fixture.queue.enqueue(IslandNotice(id: AIMascotLibrary.activeNoticeID(for: task), title: task.title),
                               expiresAfter: nil)
-        fixture.queue.enqueue(IslandNotice(id: "media-active-fixture", title: "Music"), expiresAfter: nil)
+        fixture.queue.enqueue(IslandNotice(
+            id: "media-active-fixture", title: "Music",
+            metadata: [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "1"]
+        ), expiresAfter: nil)
         let icons = [
             IslandStatusIcon(id: "cpu", content: .metric(.cpu, text: "20%", image: nil, style: .detailed), tooltip: "CPU"),
         ]
@@ -243,7 +246,10 @@ struct SideNoticePresenterPillTests {
                                        progress: nil, status: .succeeded, updatedAt: fixture.date)
         fixture.queue.enqueue(IslandNotice(id: AIMascotLibrary.activeNoticeID(for: firstTask), title: firstTask.title),
                               expiresAfter: nil)
-        fixture.queue.enqueue(IslandNotice(id: "media-active-fixture", title: "Music"), expiresAfter: nil)
+        fixture.queue.enqueue(IslandNotice(
+            id: "media-active-fixture", title: "Music",
+            metadata: [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "1"]
+        ), expiresAfter: nil)
         fixture.presenter.setStatusIcons([])
         let initial = try #require(fixture.presenter.compactFrame(for: fixture.screen,
                                                                   notices: fixture.queue.left + fixture.queue.right, at: fixture.date))
@@ -338,7 +344,8 @@ struct SideNoticePresenterPillTests {
         fixture.settings.settings.mediaShowLyricsAndInfo = true
         fixture.queue.enqueue(IslandNotice(id: "media-active-fixture", title: "Music"), expiresAfter: nil)
         fixture.media.publishSnapshot(NowPlayingSnapshot(title: String(repeating: "Long title ", count: 8), artist: "Artist", album: nil,
-                                                         artworkData: nil, duration: 60, elapsedTime: 0, timestamp: fixture.date, isPlaying: false))
+                                                         artworkData: nil, duration: 60, elapsedTime: 0, timestamp: fixture.date, isPlaying: false,
+                                                         lyrics: SyncedLyrics(lines: [.init(time: 0, text: "Lyric")])))
         fixture.presenter.setStatusIcons([IslandStatusIcon(id: "cpu",
                                                            content: .metric(.cpu, text: String(repeating: "1234567890", count: 8), image: nil, style: .detailed), tooltip: "CPU")])
         let initial = try #require(fixture.presenter.compactFrame(for: fixture.screen,
@@ -413,7 +420,10 @@ struct SideNoticePresenterPillTests {
                                   progress: nil, status: .succeeded, updatedAt: fixture.date)
         fixture.queue.enqueue(IslandNotice(id: AIMascotLibrary.activeNoticeID(for: task), title: task.title),
                               expiresAfter: nil)
-        fixture.queue.enqueue(IslandNotice(id: "media-active-fixture", title: "Music"), expiresAfter: nil)
+        fixture.queue.enqueue(IslandNotice(
+            id: "media-active-fixture", title: "Music",
+            metadata: [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "1"]
+        ), expiresAfter: nil)
         fixture.presenter.setStatusIcons(icons)
         let initial = try #require(host.rootView.content.displayState.compactLayout).frame
 
@@ -594,7 +604,8 @@ struct SideNoticePresenterPillTests {
         let idle = try #require(fixture.presenter.compactFrame(for: fixture.screen, notices: [], at: fixture.date))
         #expect(idle.size == CGSize(width: 200, height: 32))
         let ai = (0..<3).map { IslandNotice(id: "ai-active-codex-\($0)", title: "Codex") }
-        let ordinary = [IslandNotice(id: "media-active-camera", title: "Music"),
+        let ordinary = [IslandNotice(id: "media-active-camera", title: "Music",
+                                     metadata: [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "1"]),
                         IslandNotice(id: "browser-download-camera", title: "Download", progress: 0.4),
                         IslandNotice(id: "video-download-camera", title: "Download", progress: 0.4),
                         IslandNotice(id: "voice-processing-camera", title: "Voice", detail: "Processing"),
@@ -689,7 +700,8 @@ struct SideNoticePresenterPillTests {
     func cameraDetailsUseTheShorterFrameAndNotchSizingStaysUnchanged() throws {
         let fixture = try Fixture(edge: .top)
         defer { fixture.close() }
-        let notice = IslandNotice(id: "media-active-left", title: "Music", side: .left)
+        let notice = IslandNotice(id: "media-active-left", title: "Music", side: .left,
+                                  metadata: [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "1"])
         fixture.settings.settings.mediaCompactStyle = .detailed
         fixture.settings.settings.islandPlacement = IslandPlacement()
         let camera = try #require(fixture.presenter.compactFrame(for: fixture.screen, notices: [notice], at: fixture.date))
@@ -1204,7 +1216,8 @@ struct SideNoticePresenterPillTests {
                                         frame: CGRect(x: 20_000, y: 0, width: 1800, height: 1100),
                                         visibleFrame: CGRect(x: 20_000, y: 0, width: 1800, height: 1076))
         fixture.media.publishSnapshot(NowPlayingSnapshot(title: "A longer media title", artist: "Artist", album: nil,
-                                                         artworkData: nil, duration: 60, elapsedTime: 0, timestamp: fixture.date, isPlaying: true))
+                                                         artworkData: nil, duration: 60, elapsedTime: 0, timestamp: fixture.date, isPlaying: true,
+                                                         lyrics: SyncedLyrics(lines: [.init(time: 0, text: "Lyric")])))
         let notice = IslandNotice(id: "media-active-resize", title: "Music", side: .left)
         fixture.queue.enqueue(notice, expiresAfter: nil)
         fixture.presenter.setScreenLocked(false)
@@ -1238,7 +1251,7 @@ struct SideNoticePresenterPillTests {
         fixture.settings.settings.mediaVisualizationStyle = .glow
         var item = NowPlayingSnapshot(title: "Track", artist: "Artist", album: nil, artworkData: nil,
                                       duration: 60, elapsedTime: 0, timestamp: fixture.date, isPlaying: true,
-                                      lyrics: SyncedLyrics(lines: []))
+                                      lyrics: SyncedLyrics(lines: [.init(time: 10, text: "Later")]))
         fixture.media.publishSnapshot(item)
         fixture.queue.enqueue(IslandNotice(id: "media-active-canvas", title: "Music"), expiresAfter: nil)
         fixture.presenter.setScreenLocked(false)
@@ -1304,7 +1317,8 @@ struct SideNoticePresenterPillTests {
         fixture.queue.removeAll()
         fixture.queue.enqueue(IslandNotice(id: "media-active-resize", title: "Music"), expiresAfter: nil)
         fixture.media.publishSnapshot(NowPlayingSnapshot(title: "A longer media title", artist: "Artist", album: nil,
-                                                         artworkData: nil, duration: 60, elapsedTime: 0, timestamp: fixture.date, isPlaying: true))
+                                                         artworkData: nil, duration: 60, elapsedTime: 0, timestamp: fixture.date, isPlaying: true,
+                                                         lyrics: SyncedLyrics(lines: [.init(time: 0, text: "Lyric")])))
         fixture.presenter.setStatusIcons([])
         let long = try #require(state.compactLayout).frame
         #expect(long.width > short.width)
@@ -1456,7 +1470,8 @@ struct SideNoticePresenterPillTests {
         fixture.queue.enqueue(IslandNotice(id: "media-active-resize", title: "Music"), expiresAfter: nil)
         fixture.settings.settings.mediaCompactStyle = .detailed
         fixture.media.publishSnapshot(NowPlayingSnapshot(title: "A longer media title", artist: "Artist", album: nil,
-                                                         artworkData: nil, duration: 60, elapsedTime: 0, timestamp: fixture.date, isPlaying: true))
+                                                         artworkData: nil, duration: 60, elapsedTime: 0, timestamp: fixture.date, isPlaying: true,
+                                                         lyrics: SyncedLyrics(lines: [.init(time: 0, text: "Lyric")])))
         fixture.presenter.setStatusIcons([])
         fixture.reducesMotion = true
         fixture.settings.settings.mediaCompactStyle = .compact
@@ -1498,7 +1513,8 @@ struct SideNoticePresenterPillTests {
         fixture.queue.enqueue(IslandNotice(id: "media-active-resize", title: "Music"), expiresAfter: nil)
         fixture.settings.settings.mediaCompactStyle = .detailed
         fixture.media.publishSnapshot(NowPlayingSnapshot(title: "A longer media title", artist: "Artist", album: nil,
-                                                         artworkData: nil, duration: 60, elapsedTime: 0, timestamp: fixture.date, isPlaying: true))
+                                                         artworkData: nil, duration: 60, elapsedTime: 0, timestamp: fixture.date, isPlaying: true,
+                                                         lyrics: SyncedLyrics(lines: [.init(time: 0, text: "Lyric")])))
         fixture.presenter.setStatusIcons([])
         fixture.settings.settings.mediaCompactStyle = .compact
         fixture.presenter.setStatusIcons([])
@@ -1509,6 +1525,91 @@ struct SideNoticePresenterPillTests {
         for _ in 0..<10 { await Task.yield() }
         #expect(!panel.isVisible && panel.frame == stopped)
         #expect(host.rootView.content.displayState.compactLayout == nil)
+    }
+
+    @Test(arguments: [IslandLayoutStyle.notch, .pill])
+    func presenterTransitionsLiveBetweenCompactAndDetailedAsSyncedLyricsChange(style: IslandLayoutStyle) async throws {
+        let fixture = try Fixture(edge: .top)
+        defer { fixture.close() }
+        fixture.reducesMotion = true
+        fixture.settings.settings.islandLayoutStyle = style
+        fixture.settings.settings.islandShowMoreInformation = false
+        fixture.settings.settings.mediaCompactStyle = .detailed
+        fixture.settings.settings.mediaShowLyricsAndInfo = true
+        let host = try activeHost(fixture)
+        let synced = SyncedLyrics(lines: [.init(time: 0, text: "A synchronized lyric line")])
+        var item = NowPlayingSnapshot(title: "Track", artist: "Artist", album: nil, artworkData: nil,
+                                      duration: 60, elapsedTime: 0, timestamp: fixture.date, isPlaying: true,
+                                      isVideo: false, lyrics: nil)
+        fixture.media.publishSnapshot(item)
+        fixture.queue.enqueue(IslandNotice(id: "media-active-live", title: "Music"), expiresAfter: nil)
+        for _ in 0..<10 { await Task.yield() }
+        let compactWidth = try #require(host.rootView.content.displayState.compactLayout).frame.width
+
+        item.lyrics = synced
+        fixture.media.publishSnapshot(item)
+        for _ in 0..<10 { await Task.yield() }
+        let detailedWidth = try #require(host.rootView.content.displayState.compactLayout).frame.width
+        #expect(detailedWidth > compactWidth)
+
+        item.isVideo = true
+        fixture.media.publishSnapshot(item)
+        for _ in 0..<10 { await Task.yield() }
+        #expect(try #require(host.rootView.content.displayState.compactLayout).frame.width == compactWidth)
+
+        item.isVideo = false
+        fixture.media.publishSnapshot(item)
+        for _ in 0..<10 { await Task.yield() }
+        #expect(try #require(host.rootView.content.displayState.compactLayout).frame.width == detailedWidth)
+
+        item.lyrics = SyncedLyrics(lines: [])
+        fixture.media.publishSnapshot(item)
+        for _ in 0..<10 { await Task.yield() }
+        #expect(try #require(host.rootView.content.displayState.compactLayout).frame.width == compactWidth)
+        #expect(fixture.settings.settings.mediaCompactStyle == .detailed)
+    }
+
+    @Test(arguments: [false, true])
+    func persistentPetNoticePolicyTracksSyncedLyricsForDetailedMedia(physicalNotch: Bool) throws {
+        let screen = physicalNotch ? Self.notchedScreen : ScreenSnapshot(
+            displayID: 7,
+            frame: CGRect(x: 0, y: 0, width: 1_440, height: 900),
+            visibleFrame: CGRect(x: 0, y: 0, width: 1_440, height: 876),
+            menuBarHeightFallback: 24
+        )
+        let layout = ScreenLayoutEngine().layout(for: screen)
+        var settings = FeatureSettings(mediaCompactStyle: .detailed, islandLayoutStyle: .notch)
+        settings.mediaShowLyricsAndInfo = true
+        settings.collapsedProgressGlowEnabled = false
+        let notices = [IslandNotice(id: "media-active-left", title: "Music", side: .left,
+                                    metadata: [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "1"])]
+        let noLyrics = NowPlayingSnapshot(title: "Track", artist: "Artist", album: nil, artworkData: nil,
+                                          duration: 60, elapsedTime: 0, isPlaying: true, isVideo: false, lyrics: nil)
+        let withLyrics = NowPlayingSnapshot(title: "Track", artist: "Artist", album: nil, artworkData: nil,
+                                            duration: 60, elapsedTime: 0, isPlaying: true, isVideo: false,
+                                            lyrics: SyncedLyrics(lines: [.init(time: 10, text: "Later")]))
+        let videoWithLyrics = NowPlayingSnapshot(title: "Video", artist: "Channel", album: nil, artworkData: nil,
+                                                 duration: 60, elapsedTime: 0, isPlaying: true, isVideo: true,
+                                                 lyrics: SyncedLyrics(lines: [.init(time: 0, text: "Subtitle")]))
+        let compactBar = SideNoticeLayoutEngine().compactBarFrame(for: layout)
+        let detailedBar = SideNoticeLayoutEngine().compactBarFrame(for: layout, expandsForDetailedMedia: true)
+
+        let noLyricsFrame = PersistentPetNoticePolicy.compactFrame(
+            for: layout, notices: notices, settings: settings, browserDownloadCount: 0, mediaItem: noLyrics
+        )
+        let videoFrame = PersistentPetNoticePolicy.compactFrame(
+            for: layout, notices: notices, settings: settings, browserDownloadCount: 0, mediaItem: videoWithLyrics
+        )
+        let syncedFrame = PersistentPetNoticePolicy.compactFrame(
+            for: layout, notices: notices, settings: settings, browserDownloadCount: 0, mediaItem: withLyrics
+        )
+        #expect(noLyricsFrame == compactBar)
+        #expect(videoFrame == compactBar)
+        #expect(syncedFrame == detailedBar)
+        #expect(CollapsedPetLayout.petFrame(for: layout, compactBarFrame: noLyricsFrame, side: .left)
+            == CollapsedPetLayout.petFrame(for: layout, compactBarFrame: compactBar, side: .left))
+        #expect(CollapsedPetLayout.petFrame(for: layout, compactBarFrame: syncedFrame, side: .left)
+            == CollapsedPetLayout.petFrame(for: layout, compactBarFrame: detailedBar, side: .left))
     }
 
     private func readingSpeeds(_ host: NSView, beforeFrame: @MainActor (Double) throws -> Void) async throws

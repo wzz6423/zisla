@@ -474,6 +474,256 @@ struct AIProgressInlineInteractionTests {
         #expect(findObject(label: AppLocalization.string("发送失败", locale: locale)) != nil)
     }
 
+    @Test
+    @MainActor
+    func taskProgressRowResetsDraftAndErrorWhenInlineBarHidesAndReappears() async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let task = AIProgressTask(
+            id: "gemini-session-cycle",
+            provider: .gemini,
+            title: "Gemini",
+            detail: "gemini-2.5-pro",
+            progress: nil,
+            status: .blocked,
+            updatedAt: now
+        )
+        let locale = AppLanguage.english.locale
+
+        @MainActor
+        final class CycleState: ObservableObject {
+            @Published var showsInlineInteraction = true
+            var shouldFail = true
+            var submissions: [(AITaskResponseDecision, String?)] = []
+        }
+        let state = CycleState()
+
+        struct CycleContainer: View {
+            @ObservedObject var state: CycleState
+            let task: AIProgressTask
+            let locale: Locale
+            let submit: @MainActor (AITaskResponseDecision, String?) async throws -> AITaskResponse
+
+            var body: some View {
+                TaskProgressRow(
+                    task: task,
+                    showsInlineInteraction: state.showsInlineInteraction,
+                    pendingResponse: nil,
+                    locale: locale,
+                    onSubmitResponse: submit
+                )
+                .environment(\.colorScheme, .dark)
+                .environment(\.locale, locale)
+            }
+        }
+
+        let host = NSHostingView(rootView: CycleContainer(
+            state: state,
+            task: task,
+            locale: locale,
+            submit: { decision, message in
+                state.submissions.append((decision, message))
+                if state.shouldFail {
+                    throw AIStateRepositoryError.storageFailure("disk full")
+                }
+                return AITaskResponse(taskID: task.id, provider: task.provider, decision: decision, message: message, createdAt: now)
+            }
+        ))
+        host.sizingOptions = []
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 380, height: 160),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+
+        func settle() async {
+            for _ in 0..<8 {
+                host.layoutSubtreeIfNeeded()
+                host.displayIfNeeded()
+                await withCheckedContinuation { continuation in
+                    DispatchQueue.main.async { continuation.resume() }
+                }
+            }
+        }
+
+        func findObject(label: String, role: NSAccessibility.Role? = nil) -> NSObject? {
+            accessibilityObjects(host).first { object in
+                (role == nil || value(object, "accessibilityRole") as? String == role?.rawValue)
+                    && ["accessibilityLabel", "accessibilityValue", "accessibilityTitle"].contains {
+                        value(object, $0) as? String == label
+                    }
+            }
+        }
+
+        func descendants(in view: NSView) -> [NSView] {
+            view.subviews.flatMap { [$0] + descendants(in: $0) }
+        }
+
+        let sendLabel = AppLocalization.string("发送快捷回复", locale: locale)
+        let allowLabel = AppLocalization.format("允许 %@", locale: locale, [task.title])
+        let failedLabel = AppLocalization.string("发送失败", locale: locale)
+        let press = NSSelectorFromString("accessibilityPerformPress")
+
+        await settle()
+        let firstTextView = try #require(descendants(in: host).compactMap { $0 as? NSTextView }.first { $0.isEditable })
+        firstTextView.string = "abandoned draft"
+        NotificationCenter.default.post(name: NSText.didChangeNotification, object: firstTextView)
+        await settle()
+
+        let sendButton = try #require(findObject(label: sendLabel, role: .button))
+        try #require(sendButton.responds(to: press))
+        _ = sendButton.perform(press)
+        for _ in 0..<20 where state.submissions.isEmpty {
+            await settle()
+        }
+        await settle()
+        #expect(state.submissions.count == 1)
+        #expect(findObject(label: failedLabel) != nil)
+
+        state.showsInlineInteraction = false
+        await settle()
+        #expect(findObject(label: sendLabel, role: .button) == nil)
+        #expect(findObject(label: failedLabel) == nil)
+
+        state.shouldFail = false
+        state.showsInlineInteraction = true
+        await settle()
+        let secondTextView = try #require(descendants(in: host).compactMap { $0 as? NSTextView }.first { $0.isEditable })
+        #expect(secondTextView.string.isEmpty)
+        #expect(findObject(label: failedLabel) == nil)
+
+        let allowButton = try #require(findObject(label: allowLabel, role: .button))
+        try #require(allowButton.responds(to: press))
+        _ = allowButton.perform(press)
+        for _ in 0..<20 where state.submissions.count < 2 {
+            await settle()
+        }
+        #expect(state.submissions.count == 2)
+        #expect(state.submissions[1].0 == .allow)
+        #expect(state.submissions[1].1 == nil)
+    }
+
+    @Test
+    @MainActor
+    func taskProgressRowSanitizesCarriageReturnAndDisablesOversizeReplyWithoutBlockingAllow() async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let task = AIProgressTask(
+            id: "gemini-session-sanitize",
+            provider: .gemini,
+            title: "Gemini",
+            detail: "gemini-2.5-pro",
+            progress: nil,
+            status: .blocked,
+            updatedAt: now
+        )
+        let locale = AppLanguage.english.locale
+
+        @MainActor
+        final class SubmitRecorder {
+            var submissions: [(AITaskResponseDecision, String?)] = []
+        }
+        let recorder = SubmitRecorder()
+
+        let host = NSHostingView(rootView: TaskProgressRow(
+            task: task,
+            showsInlineInteraction: true,
+            pendingResponse: nil,
+            locale: locale,
+            onSubmitResponse: { decision, message in
+                recorder.submissions.append((decision, message))
+                let response = AITaskResponse(taskID: task.id, provider: task.provider, decision: decision, message: message, createdAt: now)
+                #expect(response.isValid)
+                return response
+            }
+        )
+        .environment(\.colorScheme, .dark)
+        .environment(\.locale, locale))
+        host.sizingOptions = []
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 380, height: 160),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+
+        func settle() async {
+            for _ in 0..<8 {
+                host.layoutSubtreeIfNeeded()
+                host.displayIfNeeded()
+                await withCheckedContinuation { continuation in
+                    DispatchQueue.main.async { continuation.resume() }
+                }
+            }
+        }
+
+        func findObject(label: String, role: NSAccessibility.Role? = nil) -> NSObject? {
+            accessibilityObjects(host).first { object in
+                (role == nil || value(object, "accessibilityRole") as? String == role?.rawValue)
+                    && ["accessibilityLabel", "accessibilityValue", "accessibilityTitle"].contains {
+                        value(object, $0) as? String == label
+                    }
+            }
+        }
+
+        func descendants(in view: NSView) -> [NSView] {
+            view.subviews.flatMap { [$0] + descendants(in: $0) }
+        }
+
+        let sendLabel = AppLocalization.string("发送快捷回复", locale: locale)
+        let allowLabel = AppLocalization.format("允许 %@", locale: locale, [task.title])
+        let press = NSSelectorFromString("accessibilityPerformPress")
+
+        await settle()
+        let textView = try #require(descendants(in: host).compactMap { $0 as? NSTextView }.first { $0.isEditable })
+
+        textView.string = "line1\rline2"
+        NotificationCenter.default.post(name: NSText.didChangeNotification, object: textView)
+        await settle()
+        #expect(textView.string == "line1 line2")
+
+        let sendButton = try #require(findObject(label: sendLabel, role: .button))
+        #expect(value(sendButton, "isAccessibilityEnabled") as? Bool == true)
+        try #require(sendButton.responds(to: press))
+        _ = sendButton.perform(press)
+        for _ in 0..<20 where recorder.submissions.isEmpty {
+            await settle()
+        }
+        await settle()
+        #expect(recorder.submissions.count == 1)
+        #expect(recorder.submissions[0].0 == .reply)
+        #expect(recorder.submissions[0].1 == "line1 line2")
+        #expect(textView.string.isEmpty)
+
+        textView.string = String(repeating: "a", count: AITaskResponse.maximumMessageBytes + 1)
+        NotificationCenter.default.post(name: NSText.didChangeNotification, object: textView)
+        await settle()
+
+        let oversizeSendButton = try #require(findObject(label: sendLabel, role: .button))
+        #expect(value(oversizeSendButton, "isAccessibilityEnabled") as? Bool == false)
+
+        let allowButton = try #require(findObject(label: allowLabel, role: .button))
+        try #require(allowButton.responds(to: press))
+        _ = allowButton.perform(press)
+        for _ in 0..<20 where recorder.submissions.count < 2 {
+            await settle()
+        }
+        #expect(recorder.submissions.count == 2)
+        #expect(recorder.submissions[1].0 == .allow)
+        #expect(recorder.submissions[1].1 == nil)
+    }
+
     @Test(arguments: AppLanguage.allCases, [false, true])
     func settingsSearchTracksInlineInteractionVisibility(language: AppLanguage, aiEnabled: Bool) {
         let settings = FeatureSettings(aiProgressEnabled: aiEnabled)

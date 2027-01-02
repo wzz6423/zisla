@@ -189,4 +189,51 @@ struct PluginDirectoryTests {
             })
         }
     #endif
+
+    @Test
+    func supportsOptionalMarketplaceMetadataCategoryFilteringAndValidation() throws {
+        var rich: [String: Any] = entry("community.ci", "CI Watcher")
+        rich["summary"] = "Shows live build status."
+        rich["category"] = "developer"
+        rich["tags"] = ["CI", "Status"]
+        rich["capabilities"] = ["live-activity", "status-card"]
+
+        let minimal = entry("community.minimal", "Minimal")
+        let catalog = try decode([], [rich, minimal])
+        #expect(catalog.thirdParty.first?.category == .developer)
+        #expect(catalog.thirdParty.first?.tags == ["CI", "Status"])
+        #expect(catalog.thirdParty.last?.summary == nil)
+
+        let devOnly = PluginDirectoryResults(
+            catalog: catalog,
+            installed: [],
+            filter: .thirdParty,
+            category: .developer,
+            query: "live-activity",
+            locale: en
+        )
+        #expect(devOnly.thirdParty.map(\.id) == ["community.ci"])
+
+        let mediaOnly = PluginDirectoryResults(
+            catalog: catalog,
+            installed: [],
+            filter: .thirdParty,
+            category: .media,
+            query: "",
+            locale: en
+        )
+        #expect(mediaOnly.isEmpty)
+
+        var badCategory: [String: Any] = entry("bad.cat")
+        badCategory["category"] = "invalid"
+        #expect(throws: PluginDirectoryError.invalidCatalog) { try decode([badCategory]) }
+
+        var badCapability: [String: Any] = entry("bad.cap")
+        badCapability["capabilities"] = ["../escape"]
+        #expect(throws: PluginDirectoryError.invalidCatalog) { try decode([badCapability]) }
+
+        var dupTags: [String: Any] = entry("bad.tags")
+        dupTags["tags"] = ["Build", "build"]
+        #expect(throws: PluginDirectoryError.invalidCatalog) { try decode([dupTags]) }
+    }
 }

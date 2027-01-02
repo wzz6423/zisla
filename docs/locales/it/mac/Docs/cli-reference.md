@@ -174,6 +174,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `live-activity` (SDK locale Attività live)
+
+Le attività live usano lo schema JSON versionato `schemaVersion: 1` (max 16 KiB per richiesta, max 32 record attivi) e compaiono nella scheda Home dell’isola, con proiezione opzionale sull’isola compressa (`--show-in-collapsed`).
+
+```text
+zislactl live-activity push|update --id <id> --source <source> --title <title> --value <value>
+  [--subtitle <text>] [--symbol <SF Symbol>] [--progress <0-1>]
+  [--tone <neutral|info|success|warning|error>] [--ttl <1-604800>]
+  [--priority <-1000..1000>] [--show-in-collapsed] [--action-url <URL>]
+zislactl live-activity remove --id <id>
+zislactl live-activity list
+```
+
+- `zislactl` si connette prima a `~/Library/Application Support/zisla/live-activity.sock` (`0600`, protetto da symlink) e ripiega su SQLite quando Zisla non è in esecuzione. `zislactl` è incluso in `Contents/Helpers/zislactl`: eseguirlo da `zisla-debug.app` punta automaticamente a `~/Library/Application Support/zisla-debug/`; imposta `ZISLA_DEBUG=1` con un binario autonomo.
+- `push` crea o sostituisce l’attività; `update` aggiorna un ID esistente (codice `65` se assente); `remove` elimina un ID esistente (codice `65` se assente); `list` stampa JSON Lines ordinate per priorità e data.
+- `actionURL` consente solo `https`, `http` o route `zisla://` autorizzate (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) senza credenziali, backslash, spazi, traversal o caratteri di controllo.
+- Il plugin ufficiale **Attività live** (`dev.zisla.live-activity`, categoria Sviluppo) è **disattivo per impostazione predefinita** e va abilitato in Impostazioni → Plugin prima che si avviino il socket o il server HTTP. Anche l’API HTTP JSON opzionale su loopback (`127.0.0.1`) è **disattiva per impostazione predefinita** e attivabile in Impostazioni → Plugin → Attività live. Tutte le route (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) richiedono `Authorization: Bearer <token>` confrontato a tempo costante con il token ruotabile `0600` in `~/Library/Application Support/zisla/live-activity.token`, verificano l’header `Host`, limitano il payload a 16 KiB (`413` per chunked o eccesso) e applicano limiti di concorrenza e frequenza.
+
 ## `response-poll` / `response-wait` / `response-clear`
 
 L’opzione «Approvazione e risposta rapida IA nell’isola» (Impostazioni → IA) è disattivata per impostazione predefinita. Se abilitata, le attività IA in attesa (`blocked`) mostrano Consenti, Rifiuta e risposta rapida per accodare risposte strutturate in locale per gli hook di `zislactl`, senza leggere prompt né testi delle risposte.

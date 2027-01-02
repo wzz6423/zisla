@@ -886,7 +886,8 @@ struct LipReadingTests {
             encoding: .utf8
         )
         #expect(pluginDirectory.contains("case .lipReading: Binding(get: { lipReading.isEnabled }"))
-        #expect(pluginDirectory.contains("if enabled.wrappedValue, plugin.section == .glide"))
+        #expect(pluginDirectory.contains("if enabled.wrappedValue, plugin.hasSettingsPage"))
+        #expect(BuiltInOfficialPlugin.all.first { $0.section == .lipReading }?.hasSettingsPage == false)
         #expect(pluginDirectory.contains(#"Toggle(AppLocalization.text("启用"), isOn: enabled)"#))
     }
 

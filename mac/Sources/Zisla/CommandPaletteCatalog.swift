@@ -53,6 +53,8 @@ enum CommandPaletteCatalog {
             .aiMonitor: ["AI", "token"],
             .agentChat: ["agent chat", "智能体对话"],
             .orbit: ["Grok Bot", "桌面助手"],
+            .devPorts: ["harbor", "dev ports", "local ports", "ports", "localhost", "server", "端口", "本地端口"],
+            .shortcutsPanel: ["Relay", "Shortcuts", "Apple Shortcuts", "快捷指令", "快捷指令面板"],
             .agenda: ["天气", "日历", "weather", "calendar"],
             .volumeMixer: ["音量", "亮度", "屏幕亮度", "应用音量", "麦克风", "volume", "brightness", "app volume", "microphone"],
             .toolbox: ["工具箱", "timer", "pomodoro"],
@@ -90,9 +92,12 @@ enum CommandPaletteCatalog {
             items.append(command(.keepDisplayAwake, "保持亮屏", IslandModule.toolbox.title,
                                  ToolboxReminder.displayAwakeSymbol, aliases: ["亮屏"]))
         }
+        let sectionAliases: [SettingsSection: [String]] = [
+            .cloudShare: ["Beam", "Cloud Share", "云端分享", "S3", "R2", "二维码", "QR"],
+        ]
         items += SettingsSection.allCases.filter { $0.isVisible(settings: settings, enabledPlugins: enabledPlugins) }.map { section in
             command(.section(section, nil), section.title, "设置", section.symbol,
-                    aliases: [section.rawValue, "settings", "preferences"])
+                    aliases: [section.rawValue, "settings", "preferences"] + (sectionAliases[section] ?? []))
         }
         if settings.commandPaletteAppleShortcutsEnabled {
             items += shortcuts.map { shortcut in

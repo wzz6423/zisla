@@ -1,4 +1,5 @@
 import Foundation
+import os
 import ZislaCore
 
 extension ClipboardAssistantDetector {
@@ -38,23 +39,33 @@ extension ClipboardAssistantDetector {
     }
 
     private static let addressLabels = #"地址|收[货貨]地址|address|shipping address|住所|配送先住所|주소|배송지|adresse|lieferadresse|dirección|direccion|endereço|endereco|indirizzo|adres|адрес|العنوان|عنوان|ที่อยู่|alamat|địa chỉ|dia chi"#
+    private static let addressLabelPrefixPattern = "(?i)^(?:" + addressLabels + #")\s*[:：]\s*"#
+    private static let addressDetector = OSAllocatedUnfairLock<NSDataDetector>(
+        uncheckedState: try! NSDataDetector(types: NSTextCheckingResult.CheckingType.address.rawValue)
+    )
 
     private static func addressDetection(_ text: String, countryCode: String?) -> ClipboardAssistantDetection? {
-        let address = text.replacingOccurrences(
-            of: "(?i)^(?:" + addressLabels + #")\s*[:：]\s*"#, with: "", options: .regularExpression
-        )
+        let address = ClipboardAssistantRegexCache.regex(addressLabelPrefixPattern)
+            .map { $0.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "") }
+            ?? text
         guard !address.contains("\n"), !address.contains("://") else { return nil }
         let chinese = smartMatch(#"^(?:中国)?[\p{Han}]{2,}(?:省|市|自治区|特别行政区)[\p{Han}0-9（）()·\s-]{1,}(?:路|街|道|巷|弄)[0-9一二三四五六七八九十百]+号[\p{Han}0-9A-Za-z（）()·\s-]*$"#, address) != nil
         let western = smartMatch(#"(?i)^\d{1,6}[A-Z]?\s+[\p{L}\d .'-]{2,}\s(?:street|st\.?|road|rd\.?|avenue|ave\.?|boulevard|blvd\.?|drive|dr\.?|lane|ln\.?|way|court|ct\.?|place|pl\.?|parkway|pkwy\.?)(?:[ ,]+[\p{L}\d ,.#'-]+)?$"#, address) != nil
             || smartMatch(#"(?i)^(?:rue|avenue|boulevard|straße|strasse)\s+[\p{L} .'-]+\s+\d{1,5}(?:[ ,]+[\p{L}\d ,.'-]+)?$"#, address) != nil
         let japanese = smartMatch(#"^[\p{Han}ぁ-んァ-ヶ]{2,}(?:都|道|府|県)[\p{Han}ぁ-んァ-ヶ0-9-]+(?:丁目|番地|番|号)[\p{Han}ぁ-んァ-ヶ0-9-]*$"#, address) != nil
         let localChinese = smartMatch(#"^[\p{Han}]{2,}(?:路|街|道|巷|弄)[0-9一二三四五六七八九十百]+号[\p{Han}0-9A-Za-z（）()·\s-]*$"#, address) != nil
-        let addressDetector = try! NSDataDetector(types: NSTextCheckingResult.CheckingType.address.rawValue)
-        let detected = addressDetector.firstMatch(in: address, range: NSRange(address.startIndex..., in: address))
-        let completeAddress = detected?.range == NSRange(address.startIndex..., in: address)
-            && detected?.addressComponents?[.street] != nil
-            && (detected?.addressComponents?[.city] != nil || detected?.addressComponents?[.zip] != nil)
-        guard chinese || western || japanese || localChinese || completeAddress else { return nil }
+        let matchesKnownPattern = chinese || western || japanese || localChinese
+        if !matchesKnownPattern {
+            let fullRange = NSRange(address.startIndex..., in: address)
+            // NSDataDetector is not Sendable and is more expensive than the regex fast paths.
+            let detected = addressDetector.withLockUnchecked {
+                $0.firstMatch(in: address, range: fullRange)
+            }
+            let completeAddress = detected?.range == fullRange
+                && detected?.addressComponents?[.street] != nil
+                && (detected?.addressComponents?[.city] != nil || detected?.addressComponents?[.zip] != nil)
+            guard completeAddress else { return nil }
+        }
         let overseasChinese = ["台湾", "台灣", "香港", "澳门", "澳門"].contains { address.contains($0) }
         let usesBaidu = !overseasChinese && (chinese || (localChinese && countryCode?.uppercased() == "CN"))
         let service: ClipboardAssistantService = usesBaidu ? .baiduMaps : .googleMaps
@@ -507,8 +518,8 @@ extension ClipboardAssistantDetector {
     }
 
     private static func smartMatch(_ pattern: String, _ text: String) -> [String]? {
-        let expression = try! NSRegularExpression(pattern: pattern)
-        guard let result = expression.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
+        guard let expression = ClipboardAssistantRegexCache.regex(pattern),
+              let result = expression.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
         return (0..<result.numberOfRanges).map {
             Range(result.range(at: $0), in: text).map { String(text[$0]) } ?? ""
         }

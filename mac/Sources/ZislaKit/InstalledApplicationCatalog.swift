@@ -212,28 +212,72 @@ public final class InstalledApplicationCatalog: @unchecked Sendable {
         return applications
     }
 
-    static func installedApplication(at url: URL) -> InstalledApplication? {
-        let bundle = Bundle(url: url)
-        guard let bundleIdentifier = bundle?.bundleIdentifier, !bundleIdentifier.isEmpty else {
+    static func installedApplication(
+        at url: URL,
+        preferredLanguages: [String] = Locale.preferredLanguages
+    ) -> InstalledApplication? {
+        guard let bundle = Bundle(url: url),
+              let bundleIdentifier = bundle.bundleIdentifier, !bundleIdentifier.isEmpty
+        else {
             return nil
         }
-        let info = bundle?.infoDictionary ?? [:]
-        let localizedInfo = bundle?.localizedInfoDictionary ?? [:]
+        let info = bundle.infoDictionary ?? [:]
+        let localizedInfo = bundle.localizedInfoDictionary ?? [:]
+        let loctableNames = Self.loctableNames(in: bundle, preferredLanguages: preferredLanguages)
         let fileBaseName = url.deletingPathExtension().lastPathComponent
         // Localized display names come first so the toast reads in the system
         // language; the remaining candidates widen what copied text can match.
-        let candidates = [
-            localizedInfo["CFBundleDisplayName"] as? String,
-            localizedInfo["CFBundleName"] as? String,
-            info["CFBundleDisplayName"] as? String,
-            info["CFBundleName"] as? String,
-            fileBaseName,
-        ].compactMap { $0 }
+        let candidates = (
+            [
+                localizedInfo["CFBundleDisplayName"] as? String,
+                localizedInfo["CFBundleName"] as? String,
+            ].compactMap { $0 }
+                + loctableNames
+                + [
+                    info["CFBundleDisplayName"] as? String,
+                    info["CFBundleName"] as? String,
+                    fileBaseName,
+                ].compactMap { $0 }
+        ).filter { !$0.isEmpty }
         guard let displayName = candidates.first else { return nil }
         return InstalledApplication(
             bundleIdentifier: bundleIdentifier,
             displayName: displayName,
             matchKeys: Set(candidates.map(matchKey(for:)))
         )
+    }
+
+    static func loctableNames(
+        in bundle: Bundle,
+        preferredLanguages: [String] = Locale.preferredLanguages
+    ) -> [String] {
+        guard let loctableURL = bundle.url(forResource: "InfoPlist", withExtension: "loctable"),
+              let table = NSDictionary(contentsOf: loctableURL) as? [String: Any]
+        else { return [] }
+        var names: [String] = []
+        for locKey in preferredLoctableKeys(for: preferredLanguages) {
+            guard let dict = table[locKey] as? [String: Any] else { continue }
+            if let display = dict["CFBundleDisplayName"] as? String, !display.isEmpty { names.append(display) }
+            if let name = dict["CFBundleName"] as? String, !name.isEmpty { names.append(name) }
+        }
+        return names
+    }
+
+    static func preferredLoctableKeys(for preferredLanguages: [String] = Locale.preferredLanguages) -> [String] {
+        var keys: [String] = []
+        for lang in preferredLanguages {
+            let underscored = lang.replacingOccurrences(of: "-", with: "_")
+            keys.append(lang)
+            if underscored != lang { keys.append(underscored) }
+            if lang.hasPrefix("zh-Hans") || lang == "zh-CN" {
+                keys.append(contentsOf: ["zh_CN", "zh-Hans", "zh"])
+            } else if lang.hasPrefix("zh-Hant") || lang == "zh-TW" || lang == "zh-HK" {
+                keys.append(contentsOf: ["zh_TW", "zh_HK", "zh-Hant"])
+            } else if let base = lang.split(separator: "-").first {
+                keys.append(String(base))
+            }
+        }
+        var seen = Set<String>()
+        return keys.filter { seen.insert($0).inserted }
     }
 }

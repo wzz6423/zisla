@@ -48,7 +48,11 @@ final class ScreenRecordingTeleprompterPanel: NSPanel {
     func installContent(model: ScreenRecordingStudioModel, languageStore: AppLanguageStore) {
         title = AppLocalization.text("提词器")
         let header = ScreenRecordingTeleprompterHeader(model: model, windowID: CGWindowID(windowNumber))
-        let view = TeleprompterView(recordingHeader: header) { model.showsTeleprompter = false }
+        let view = TeleprompterView(
+            recordingHeader: header,
+            lipReading: model.lipReading,
+            settingsStore: model.settingsStore
+        ) { model.showsTeleprompter = false }
         let host = NSHostingView(rootView: AppLanguageEnvironment(languageStore: languageStore, content: view))
         host.sizingOptions = []
         if let trackingArea, let previous = contentView { previous.removeTrackingArea(trackingArea) }

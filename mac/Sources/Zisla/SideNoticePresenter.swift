@@ -5,6 +5,12 @@ import ZislaCore
 import ZislaKit
 import SwiftUI
 
+struct CollapsedPetAnchor: Equatable {
+    let targetCompactFrame: CGRect
+    let panelCompactFrame: CGRect
+    let animation: Animation?
+}
+
 @MainActor
 final class SideNoticePresenter {
     private let queue: SideNoticeQueue
@@ -96,6 +102,14 @@ final class SideNoticePresenter {
         browserDownloads.$snapshots
             .map(\.count)
             .removeDuplicates()
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in self?.updatePanels() }
+            }
+            .store(in: &cancellables)
+        media.$snapshot
+            .map { $0?.hasSyncedLyrics }
+            .removeDuplicates()
+            .dropFirst()
             .sink { [weak self] _ in
                 Task { @MainActor [weak self] in self?.updatePanels() }
             }
@@ -254,6 +268,26 @@ final class SideNoticePresenter {
         panelsByDisplayID[displayID]?.displayState.compactLayout?.frame
     }
 
+    func petAnchor(
+        on displayID: CGDirectDisplayID,
+        for layout: ScreenOverlayLayout,
+        configuration: ScreenLayoutConfiguration
+    ) -> CollapsedPetAnchor? {
+        guard let panels = panelsByDisplayID[displayID] else { return nil }
+        if let anchor = panels.petAnchor {
+            guard panels.compactConfiguration == configuration,
+                  panels.compactScreenFrame == layout.screenFrame else {
+                return nil
+            }
+            return anchor
+        }
+        return CollapsedPetAnchor(
+            targetCompactFrame: layout.collapsedFrame,
+            panelCompactFrame: layout.collapsedFrame,
+            animation: nil
+        )
+    }
+
     func hasOtherCompactContent(on displayID: CGDirectDisplayID, excludingNoticeIDs: Set<String>) -> Bool {
         let snapshots = screenSnapshotProvider()
         guard let snapshot = snapshots.first(where: { $0.displayID == displayID }),
@@ -390,18 +424,21 @@ final class SideNoticePresenter {
             let screenLayout = ScreenLayoutEngine(configuration: configuration).layout(for: snapshot)
             displayState.update(\.statusIcons, to: configuration.statusIconSize == nil || (noticesEnabled && resultSweep.current != nil)
                 ? [] : availableStatusIcons)
-            onCompactLayoutChanged?(snapshot.displayID, configuration.expandsForDetailedStatus,
-                                    configuration.compactStatusLength, configuration.compactStatusSideWidth,
-                                    configuration.statusIconSize)
             let scopedSuppression = suppression.scoped(to: snapshot.displayID)
             if isScreenshotActive || isPlacementSelectionActive || systemAVHUDDisplayID == snapshot.displayID
                 || scopedSuppression.isScreenLocked || scopedSuppression.isVoiceRecording
                 || scopedSuppression.isClipboardAssistantVisible || scopedSuppression.isTransientNoticePresented {
                 panels.orderOut()
+                onCompactLayoutChanged?(snapshot.displayID, configuration.expandsForDetailedStatus,
+                                        configuration.compactStatusLength, configuration.compactStatusSideWidth,
+                                        configuration.statusIconSize)
                 continue
             }
             if scopedSuppression.isIslandExpanded {
                 if panels.bubbleDismissTask == nil { panels.orderOut() }
+                onCompactLayoutChanged?(snapshot.displayID, configuration.expandsForDetailedStatus,
+                                        configuration.compactStatusLength, configuration.compactStatusSideWidth,
+                                        configuration.statusIconSize)
                 continue
             }
             displayState.update(\.islandEdge, to: screenLayout.edge)
@@ -421,7 +458,7 @@ final class SideNoticePresenter {
             let compactBarFrame = presentation?.frame
                 ?? (screenLayout.style == .pill ? screenLayout.collapsedFrame : layoutEngine.compactBarFrame(for: snapshot))
             displayState.update(\.compactWingHeight, to: screenLayout.edge.isVertical ? compactBarFrame.width : compactBarFrame.height)
-            updateCompactBar(
+            let refreshesPetAnchor = updateCompactBar(
                 screen: snapshot,
                 settings: settings,
                 presentation: presentation,
@@ -431,6 +468,12 @@ final class SideNoticePresenter {
                 presentsNewCompactStatus: presentsNewCompactStatus,
                 at: date
             )
+            onCompactLayoutChanged?(snapshot.displayID, configuration.expandsForDetailedStatus,
+                                    configuration.compactStatusLength, configuration.compactStatusSideWidth,
+                                    configuration.statusIconSize)
+            if refreshesPetAnchor {
+                onBubbleLayoutChanged?()
+            }
         }
     }
 
@@ -491,10 +534,13 @@ final class SideNoticePresenter {
             configuration.statusIconSize = information.size
             return configuration
         }
+        let systemMonitorAvailable = !isSweeping && availableStatusIcons.contains(where: \.isSystemMonitor)
         let sizing = layoutEngine.compactBarSizing(
             for: statusHidden && !isSweeping ? [] : notices, settings: settings,
             browserDownloadCount: settings.showsBrowserDownloadProgress
-                ? browserDownloads.snapshots.count : 0
+                ? browserDownloads.snapshots.count : 0,
+            systemMonitorAvailable: systemMonitorAvailable,
+            mediaItem: media.snapshot
         )
         configuration.expandsForDetailedStatus = sizing?.expandsForDetailedStatus == true
         configuration.compactStatusLength = sizing?.customPillLength
@@ -577,7 +623,9 @@ final class SideNoticePresenter {
         } else {
             let statusFrame = layoutEngine.compactBarFrame(
                 for: snapshot, notices: notices, settings: settings,
-                browserDownloadCount: settings.showsBrowserDownloadProgress ? browserDownloads.snapshots.count : 0
+                browserDownloadCount: settings.showsBrowserDownloadProgress ? browserDownloads.snapshots.count : 0,
+                systemMonitorAvailable: !isSweeping && availableStatusIcons.contains(where: \.isSystemMonitor),
+                mediaItem: media.snapshot
             )
             if let frame = Self.resultSweepFrame(
                 statusFrame: statusFrame,
@@ -661,18 +709,18 @@ final class SideNoticePresenter {
         rejoiningActiveSpace: Bool,
         presentsNewCompactStatus: Bool,
         at date: Date
-    ) {
+    ) -> Bool {
         let displayState = panels.displayState
         panels.bubbleDismissTask?.cancel()
         panels.bubbleDismissTask = nil
         displayState.update(\.isRecyclingIntoExpandedIsland, to: false)
         let showsCompactBar = presentation != nil
         if !showsCompactBar {
-            if panels.targetCompactFrame == nil, panels.compactResizeTask != nil { return }
+            if panels.targetCompactFrame == nil, panels.compactResizeTask != nil { return false }
             guard panels.compactBar?.isVisible == true,
                   !displayState.isIdleNotch || !displayState.bubbles.isEmpty || !displayState.recyclingBubbles.isEmpty else {
                 panels.hideCompactBar()
-                return
+                return false
             }
         }
         let isIdleNotch = presentation?.isIdleNotch ?? displayState.isIdleNotch
@@ -694,6 +742,7 @@ final class SideNoticePresenter {
         let panel = ensureCompactBarPanel(in: panels)
         let previousCanvas = displayState.compactLayout?.panelFrame
         let previousOccupiedFrame = panels.occupiedFrame
+        let previousPetAnchor = panels.petAnchor
         if !panel.isVisible {
             let anchor = layout.collapsedFrame
             let canvas = reducesMotion ? targetPanelFrame : anchor.union(targetPanelFrame).integral
@@ -734,15 +783,34 @@ final class SideNoticePresenter {
             } : []
             if !showsCompactBar && !animated {
                 panels.hideCompactBar()
-                if !previousBubbles.isEmpty { onBubbleLayoutChanged?() }
-                return
+                return !previousBubbles.isEmpty || previousPetAnchor != nil
             }
             let panelFrame = animated ? panel.frame.union(targetPanelFrame).integral : targetPanelFrame
             panels.occupiedFrame = animated ? (previousOccupiedFrame ?? targetOccupiedFrame).union(targetOccupiedFrame)
                 : targetOccupiedFrame
+            let targetPetFrame = presentation?.occupiedFrame ?? frame
+            let previousPetTarget = previousPetAnchor?.targetCompactFrame ?? layout.collapsedFrame
+            let previousPetCanvas = previousPetAnchor?.panelCompactFrame ?? layout.collapsedFrame
+            let petCanvas = animated ? previousPetCanvas.union(targetPetFrame) : targetPetFrame
             let previous = displayState.compactLayout?.frame ?? panel.frame
             let isGrowing = displayState.islandEdge.isVertical
                 ? frame.height > previous.height : frame.width > previous.width
+            let petAnimation: Animation?
+            if !animated || targetPetFrame == previousPetTarget {
+                petAnimation = nil
+            } else if frame == previous, Set(previousBubbles.map(\.side)) != Set(bubbles.map(\.side)) {
+                petAnimation = ZislaMotion.islandBubble
+            } else {
+                let grows = frame != previous ? isGrowing : (displayState.islandEdge.isVertical
+                    ? targetPetFrame.height > previousPetTarget.height
+                    : targetPetFrame.width > previousPetTarget.width)
+                petAnimation = grows ? ZislaMotion.islandReveal : ZislaMotion.islandRecycle
+            }
+            panels.petAnchor = CollapsedPetAnchor(
+                targetCompactFrame: targetPetFrame,
+                panelCompactFrame: petCanvas,
+                animation: petAnimation
+            )
             displayState.compactLayout = CompactStatusBarLayout(
                 frame: frame, panelFrame: panelFrame,
                 animation: animated ? (isGrowing ? ZislaMotion.islandReveal : ZislaMotion.islandRecycle) : nil
@@ -755,7 +823,6 @@ final class SideNoticePresenter {
             if panelFrame != targetPanelFrame || !showsCompactBar || !nextRetained.isEmpty
                 || panels.occupiedFrame != targetOccupiedFrame {
                 let delay = nextRetained.isEmpty ? ZislaMotion.islandRecycleSettleDelay : ZislaMotion.islandBubbleSettleDelay
-                let refreshesBubbleLayout = !bubbles.isEmpty || !nextRetained.isEmpty
                 panels.compactResizeTask = Task { @MainActor [weak self, weak panels, weak panel, waitForCompactResize] in
                     try? await waitForCompactResize(delay)
                     guard !Task.isCancelled, let panels, let panel else { return }
@@ -763,6 +830,11 @@ final class SideNoticePresenter {
                     panels.displayState.update(\.recyclingBubbles, to: [])
                     if showsCompactBar {
                         panels.occupiedFrame = targetOccupiedFrame
+                        panels.petAnchor = CollapsedPetAnchor(
+                            targetCompactFrame: targetPetFrame,
+                            panelCompactFrame: targetPetFrame,
+                            animation: nil
+                        )
                         panels.displayState.compactLayout = CompactStatusBarLayout(
                             frame: frame, panelFrame: targetPanelFrame, animation: nil
                         )
@@ -770,7 +842,7 @@ final class SideNoticePresenter {
                     } else {
                         panels.hideCompactBar()
                     }
-                    if refreshesBubbleLayout { self?.onBubbleLayoutChanged?() }
+                    self?.onBubbleLayoutChanged?()
                 }
             }
         }
@@ -785,10 +857,9 @@ final class SideNoticePresenter {
         ) {
             panel.orderFrontRegardless()
         }
-        if (previousCanvas != displayState.compactLayout?.panelFrame || previousOccupiedFrame != panels.occupiedFrame)
-            && (!previousBubbles.isEmpty || !bubbles.isEmpty) {
-            onBubbleLayoutChanged?()
-        }
+        return panels.petAnchor != previousPetAnchor
+            || ((previousCanvas != displayState.compactLayout?.panelFrame || previousOccupiedFrame != panels.occupiedFrame)
+                && (!previousBubbles.isEmpty || !bubbles.isEmpty))
     }
 
     private func ensureCompactBarPanel(in panels: DisplayPanels) -> IslandPanel {
@@ -919,6 +990,8 @@ final class SideNoticePresenter {
                 pointerLocation: point
             )
         }
+
+        guard mainFrame.contains(point) else { return nil }
 
         let selectedPriority = SideNoticeLayoutEngine.selectedCompactStatusPriority(
             for: notices,
@@ -1080,6 +1153,7 @@ private final class DisplayPanels {
     var compactScreenFrame: CGRect?
     var targetCompactFrame: CGRect?
     var occupiedFrame: CGRect?
+    var petAnchor: CollapsedPetAnchor?
     var compactResizeTask: Task<Void, Never>?
     var bubbleDismissTask: Task<Void, Never>?
 
@@ -1092,6 +1166,7 @@ private final class DisplayPanels {
         cancelCompactResize()
         targetCompactFrame = nil
         occupiedFrame = nil
+        petAnchor = nil
         compactBar?.orderOut(nil)
         displayState.update(\.compactLayout, to: nil)
         displayState.update(\.bubbles, to: [])

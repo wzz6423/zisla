@@ -47,6 +47,18 @@ struct FeatureSettingsCompatibilityTests {
         }
     }
 
+    @Test func liveActivityDefaultsOffAndPreservesExplicitChoice() throws {
+        #expect(!FeatureSettings.default.liveActivityEnabled)
+        let decoder = JSONDecoder()
+        for json in ["{}", #"{"liveActivityEnabled":null}"#] {
+            let legacy = try decoder.decode(FeatureSettings.self, from: Data(json.utf8))
+            #expect(!legacy.liveActivityEnabled)
+        }
+        let enabled = FeatureSettings(liveActivityEnabled: true)
+        let restored = try decoder.decode(FeatureSettings.self, from: JSONEncoder().encode(enabled))
+        #expect(restored.liveActivityEnabled)
+    }
+
     @Test func shelfLANTransferDefaultsOnAndPreservesExplicitChoices() throws {
         #expect(FeatureSettings.default.shelfLANTransferEnabled)
         let decoder = JSONDecoder()

@@ -8,15 +8,25 @@ final class OrbitVoice: ObservableObject {
     let input: VoiceInputController
     @Published private(set) var mode: Mode?
     private var settle: Task<Void, Never>?
+    private let settleDelay: Duration
     private var prefix = ""
     private var pendingID: UUID?
     private weak var activeChat: AgentChatSession?
     private(set) var isSubmittingVoice = false
 
-    init(lipReading: LipReadingPlugin? = nil) {
-        let controller = VoiceInputController(transcriptOnly: true)
-        controller.lipReading = lipReading
-        input = controller
+    init(
+        lipReading: LipReadingPlugin? = nil,
+        input: VoiceInputController? = nil,
+        settleDelay: Duration = .milliseconds(1350)
+    ) {
+        if let input {
+            self.input = input
+        } else {
+            let controller = VoiceInputController(transcriptOnly: true)
+            controller.lipReading = lipReading
+            self.input = controller
+        }
+        self.settleDelay = settleDelay
     }
 
     func begin(_ mode: Mode, chat: AgentChatSession) {
@@ -36,10 +46,12 @@ final class OrbitVoice: ObservableObject {
         chat.draft = prefix + text
         guard mode == .conversation else { return }
         settle?.cancel()
+        let settleDelay = settleDelay
         settle = Task { [weak self] in
-            do { try await Task.sleep(for: .milliseconds(1350)) } catch { return }
+            do { try await Task.sleep(for: settleDelay) } catch { return }
             guard let self else { return }
             _ = await self.input.stopAndWaitForFinalTranscript()
+            guard !Task.isCancelled, self.mode == .conversation, self.activeChat === chat else { return }
             guard !self.input.transcript.isEmpty else { self.stop(); return }
             chat.draft = self.prefix + self.input.transcript
             guard chat.canSend else { self.stop(); return }

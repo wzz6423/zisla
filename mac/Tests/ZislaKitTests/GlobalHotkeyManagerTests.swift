@@ -85,7 +85,10 @@ struct GlobalHotkeyManagerTests {
         _ = keys.handle(.flagsChanged, keyCode: 61, modifiers: [.rightOption])
         keys.cancel()
         _ = keys.handle(.flagsChanged, keyCode: 61, modifiers: [.rightOption])
-        try await Task.sleep(for: .milliseconds(260))
+        let deadline = ContinuousClock.now + .seconds(2)
+        while starts != [.audioAndLip, .voiceOnly], ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
         #expect(starts == [.audioAndLip, .voiceOnly])
         keys.cancel()
         keys.cancel()
