@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 import ZislaCore
@@ -243,8 +244,58 @@ struct MarkdownVaultPluginTests {
         }
         #expect(AppLocalization.string(MarkdownVaultPlugin.titleKey, locale: Locale(identifier: "en")) == "Folio")
         #expect(AppLocalization.string(MarkdownVaultPlugin.titleKey, locale: Locale(identifier: "zh-Hans")) == "Folio")
-        #expect(AppLocalization.string("切换到 Folio", locale: Locale(identifier: "en")) == "Switch to Folio")
         #expect(AppLocalization.string("添加笔记库", locale: Locale(identifier: "ar")) == "إضافة خزنة")
+    }
+
+    @Test @MainActor
+    func pluginForwardsRepeatedStoreErrorsToZislaTransientMessageAndNotices() throws {
+        let suite = "zisla.md-errors.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let store = MarkdownVaultStore(defaults: defaults, configKey: "cfg")
+        let settingsStore = FeatureSettingsStore(defaults: defaults)
+        let notices = SideNoticeQueue()
+        var transientMessages: [String] = []
+        let plugin = MarkdownVaultPlugin(
+            settingsStore: settingsStore,
+            store: store,
+            notices: notices,
+            onTransientMessage: { transientMessages.append($0) }
+        )
+
+        // Two identical consecutive errors must both surface through Zisla's notice channels.
+        #expect(plugin.store.createEmptyNote() == nil)
+        #expect(plugin.store.createEmptyNote() == nil)
+
+        let expected = AppLocalization.string("尚未添加笔记库", locale: AppLocalization.currentLanguage.locale)
+        #expect(transientMessages == [expected, expected])
+        let notice = try #require(notices.left.first { $0.id == MarkdownVaultPlugin.errorNoticeID })
+        #expect(notice.kind == .error)
+        #expect(notice.detail == expected)
+
+        plugin.shutdown()
+        #expect(!notices.left.contains { $0.id == MarkdownVaultPlugin.errorNoticeID })
+    }
+
+    @Test @MainActor
+    func promoteModalAboveIslandRePromotesPanelWhenAppKitResetsLevelToModalPanel() {
+        let panel = NSPanel(
+            contentRect: CGRect(x: 0, y: 0, width: 320, height: 180),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        let observer = MarkdownVaultPlugin.promoteModalAboveIsland(panel)
+        defer { observer.invalidate() }
+
+        #expect(panel.level == WindowPlacement.modalWindowLevel)
+        #expect(panel.level.rawValue > IslandPanel.onTopLevel.rawValue)
+        #expect(panel.collectionBehavior.contains(.moveToActiveSpace))
+        #expect(panel.collectionBehavior.contains(.fullScreenAuxiliary))
+
+        panel.level = .modalPanel
+        #expect(panel.level == WindowPlacement.modalWindowLevel)
     }
 
     private static let directKeys = [
@@ -262,8 +313,6 @@ struct MarkdownVaultPluginTests {
         "编辑",
         "分栏",
         "预览",
-        "切换到系统备忘录",
-        "切换到 Folio",
         "刷新笔记库",
         "新建笔记",
         "搜索标题、标签或正文",

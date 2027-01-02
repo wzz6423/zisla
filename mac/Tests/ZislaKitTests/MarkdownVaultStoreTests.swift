@@ -487,4 +487,79 @@ struct MarkdownVaultStoreTests {
         #expect(!symlinkTrashed)
         #expect(FileManager.default.fileExists(atPath: secret.path))
     }
+
+    @Test
+    func createEmptyNoteSkipsInaccessibleFirstVaultClearsMismatchedSearchAndEmitsRepeatedErrorRevisions() async throws {
+        let valid = try makeFixture()
+        let missing = try makeFixture()
+        defer {
+            valid.defaults.removePersistentDomain(forName: valid.suite)
+            missing.defaults.removePersistentDomain(forName: missing.suite)
+            try? FileManager.default.removeItem(at: valid.root)
+            try? FileManager.default.removeItem(at: missing.root)
+        }
+
+        // Empty vault list emits repeated errorRevision updates with the empty-vault message.
+        let emptyStore = MarkdownVaultStore(defaults: valid.defaults, configKey: "empty-cfg")
+        #expect(emptyStore.createEmptyNote() == nil)
+        #expect(emptyStore.errorMessage == "尚未添加笔记库")
+        #expect(emptyStore.errorRevision == 1)
+        #expect(emptyStore.createEmptyNote() == nil)
+        #expect(emptyStore.errorMessage == "尚未添加笔记库")
+        #expect(emptyStore.errorRevision == 2)
+
+        // [inaccessibleVault, validVault] skips the broken vault and clears a mismatched search query.
+        let brokenEntry = MarkdownVaultEntry(
+            displayName: "Broken",
+            path: missing.root.appendingPathComponent("does-not-exist", isDirectory: true).path
+        )
+        let validEntry = MarkdownVaultEntry(
+            displayName: "Valid",
+            path: valid.root.path
+        )
+        let config = MarkdownVaultStore.Configuration(vaults: [brokenEntry, validEntry])
+        valid.defaults.set(try JSONEncoder().encode(config), forKey: "multi-cfg")
+        let multiStore = MarkdownVaultStore(defaults: valid.defaults, configKey: "multi-cfg")
+        multiStore.searchQuery = "nonexistent-filter"
+
+        let created = try #require(multiStore.createEmptyNote())
+        #expect(created.summary.vaultID == validEntry.id)
+        #expect(created.summary.relativePath == "Untitled.md")
+        #expect(created.content.isEmpty)
+        #expect(multiStore.searchQuery.isEmpty)
+        #expect(multiStore.selectedNoteID == created.summary.id)
+        #expect(multiStore.filteredNotes.contains { $0.id == created.summary.id })
+
+        // Only an inaccessible vault fails repeatedly and increments errorRevision each time.
+        let onlyBrokenConfig = MarkdownVaultStore.Configuration(vaults: [brokenEntry])
+        missing.defaults.set(try JSONEncoder().encode(onlyBrokenConfig), forKey: "broken-cfg")
+        let brokenStore = MarkdownVaultStore(defaults: missing.defaults, configKey: "broken-cfg")
+        #expect(brokenStore.createEmptyNote() == nil)
+        #expect(brokenStore.errorMessage == MarkdownVaultError.invalidVaultRoot.localizationKey)
+        #expect(brokenStore.errorRevision == 1)
+        #expect(brokenStore.createEmptyNote() == nil)
+        #expect(brokenStore.errorMessage == MarkdownVaultError.invalidVaultRoot.localizationKey)
+        #expect(brokenStore.errorRevision == 2)
+
+        // Dirty note with an external conflict aborts createEmptyNote and increments errorRevision.
+        let conflictFixture = try makeFixture()
+        defer {
+            conflictFixture.defaults.removePersistentDomain(forName: conflictFixture.suite)
+            try? FileManager.default.removeItem(at: conflictFixture.root)
+        }
+        let existingURL = conflictFixture.root.appendingPathComponent("Alpha.md")
+        try Data("# v1".utf8).write(to: existingURL)
+        let conflictStore = MarkdownVaultStore(defaults: conflictFixture.defaults, configKey: "conflict-cfg")
+        let conflictEntry = try conflictStore.addVault(url: conflictFixture.root)
+        await conflictStore.refreshAll().value
+        conflictStore.selectNote(id: "\(conflictEntry.id.uuidString):Alpha.md")
+        conflictStore.updateDraft("# local edit")
+        try Data("# external change".utf8).write(to: existingURL)
+        #expect(!conflictStore.flushPendingSave())
+        #expect(conflictStore.hasConflict)
+        let revisionBefore = conflictStore.errorRevision
+        #expect(conflictStore.createEmptyNote() == nil)
+        #expect(conflictStore.errorRevision == revisionBefore + 1)
+        #expect(conflictStore.errorMessage == "文件已在外部被修改，请先重新加载或确认覆盖保存。")
+    }
 }

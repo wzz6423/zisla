@@ -69,6 +69,7 @@ struct MarkdownVaultEditorView: NSViewRepresentable {
         if text.isEmpty, focusRequestNonce > 0 {
             DispatchQueue.main.async { [weak textView] in
                 guard let textView, let window = textView.window else { return }
+                (window as? IslandPanel)?.takeKeyboardFocus()
                 window.makeFirstResponder(textView)
             }
         }
@@ -129,6 +130,7 @@ struct MarkdownVaultEditorView: NSViewRepresentable {
             coordinator.lastFocusNonce = focusRequestNonce
             DispatchQueue.main.async { [weak textView] in
                 guard let textView, let window = textView.window else { return }
+                (window as? IslandPanel)?.takeKeyboardFocus()
                 window.makeFirstResponder(textView)
             }
         }

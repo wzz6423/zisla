@@ -164,7 +164,7 @@ CI 比较远程索引和提交的副本，逐项检查访问页、源码及许�
 
 ## Folio（本地 Markdown / Obsidian 笔记库）
 
-在「设置 → 插件」启用「Folio」（`dev.zisla.markdown-vault`，默认关闭）。启用后会在「设置 → 插件」分组显示独立设置页，并在灵动岛新增 `plugin:dev.zisla.markdown-vault` 页面（可在「灵动岛功能顺序」排序，也支持在开启系统随记时双向切换数据源）。本机插件包不能占用该 ID。
+在「设置 → 插件」启用「Folio」（`dev.zisla.markdown-vault`，默认关闭）。启用后会在「设置 → 插件」分组显示独立设置页，并在灵动岛新增 `plugin:dev.zisla.markdown-vault` 页面（可在「灵动岛功能顺序」排序，错误提示统一接入 Zisla 通知）。本机插件包不能占用该 ID。
 
 - **笔记库与权限边界：** 仅在用户点击「添加笔记库」时通过 `NSOpenPanel` 与安全作用域书签授权访问所选文件夹（无需完全磁盘访问权限），停用或移除时自动释放作用域。自动检测 `.obsidian` 目录并显示 Obsidian 标记，只读检测且绝不修改 `.obsidian/`。
 - **扫描与安全限制：** 通过 `openat`/`O_NOFOLLOW` 逐级校验并拒绝 `../`、绝对路径、非法文件名字符与逃逸符号链接；跳过 `.git`、`.obsidian` 与 `.trash`；单文件上限 2 MiB，目录深度上限 8，笔记数量上限 2,000。

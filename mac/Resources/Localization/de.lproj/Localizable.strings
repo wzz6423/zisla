@@ -4869,7 +4869,6 @@
 "读写笔记文件失败。" = "Die Notizdatei konnte nicht gelesen oder geschrieben werden.";
 "选择笔记库" = "Vault auswählen";
 "分栏" = "Geteilt";
-"切换到系统备忘录" = "Zu Apple Notizen wechseln";
 "切换到本地 Markdown" = "Zu lokalem Markdown wechseln";
 "刷新笔记库" = "Vaults aktualisieren";
 "新建笔记" = "Neue Notiz";
@@ -4895,7 +4894,6 @@
 "暂无笔记" = "Noch keine Notizen";
 "无匹配笔记" = "Keine passenden Notizen";
 "选择或新建笔记" = "Notiz auswählen oder erstellen";
-"切换到 Folio" = "Zu Folio wechseln";
 "用默认应用打开" = "Mit Standard-App öffnen";
 "复制 Markdown 源码" = "Markdown-Quelltext kopieren";
 "复制为纯文本" = "Als Nur-Text kopieren";

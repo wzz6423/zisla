@@ -4868,7 +4868,6 @@
 "读写笔记文件失败。" = "Failed to read or write the note file.";
 "选择笔记库" = "Choose Vault";
 "分栏" = "Split";
-"切换到系统备忘录" = "Switch to Apple Notes";
 "切换到本地 Markdown" = "Switch to Local Markdown";
 "刷新笔记库" = "Refresh Vaults";
 "新建笔记" = "New Note";
@@ -4894,7 +4893,6 @@
 "暂无笔记" = "No notes yet";
 "无匹配笔记" = "No matching notes";
 "选择或新建笔记" = "Select or create a note";
-"切换到 Folio" = "Switch to Folio";
 "用默认应用打开" = "Open with Default App";
 "复制 Markdown 源码" = "Copy Markdown Source";
 "复制为纯文本" = "Copy as Plain Text";

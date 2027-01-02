@@ -4868,7 +4868,6 @@
 "读写笔记文件失败。" = "Not dosyası okunamadı veya yazılamadı.";
 "选择笔记库" = "Kasa Seç";
 "分栏" = "Bölünmüş";
-"切换到系统备忘录" = "Apple Notlar’a Geç";
 "切换到本地 Markdown" = "Yerel Markdown’a Geç";
 "刷新笔记库" = "Kasaları Yenile";
 "新建笔记" = "Yeni Not";
@@ -4894,7 +4893,6 @@
 "暂无笔记" = "Henüz not yok";
 "无匹配笔记" = "Eşleşen not yok";
 "选择或新建笔记" = "Bir not seçin veya oluşturun";
-"切换到 Folio" = "Folio’ya Geç";
 "用默认应用打开" = "Varsayılan Uygulamayla Aç";
 "复制 Markdown 源码" = "Markdown Kaynağını Kopyala";
 "复制为纯文本" = "Düz Metin Olarak Kopyala";

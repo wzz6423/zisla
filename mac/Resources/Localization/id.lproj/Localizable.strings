@@ -4868,7 +4868,6 @@
 "读写笔记文件失败。" = "Gagal membaca atau menulis file catatan.";
 "选择笔记库" = "Pilih Vault";
 "分栏" = "Terpisah";
-"切换到系统备忘录" = "Beralih ke Catatan Apple";
 "切换到本地 Markdown" = "Beralih ke Markdown Lokal";
 "刷新笔记库" = "Muat ulang vault";
 "新建笔记" = "Catatan Baru";
@@ -4894,7 +4893,6 @@
 "暂无笔记" = "Belum ada catatan";
 "无匹配笔记" = "Tidak ada catatan yang cocok";
 "选择或新建笔记" = "Pilih atau buat catatan";
-"切换到 Folio" = "Beralih ke Folio";
 "用默认应用打开" = "Buka dengan Aplikasi Default";
 "复制 Markdown 源码" = "Salin Sumber Markdown";
 "复制为纯文本" = "Salin sebagai Teks Biasa";

@@ -583,7 +583,13 @@ final class AppModel: ObservableObject {
         )
     }()
     private(set) lazy var scrollReverser = ScrollReverserPlugin(settingsStore: settingsStore)
-    private(set) lazy var markdownVault = MarkdownVaultPlugin(settingsStore: settingsStore)
+    private(set) lazy var markdownVault = MarkdownVaultPlugin(
+        settingsStore: settingsStore,
+        notices: notices,
+        onTransientMessage: { [weak self] message in
+            self?.transientMessage = message
+        }
+    )
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
     private(set) lazy var dailyBriefing = DailyBriefingController(

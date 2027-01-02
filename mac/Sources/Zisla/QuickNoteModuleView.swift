@@ -27,7 +27,6 @@ struct QuickNoteModuleView: View {
                 service: service,
                 onRefresh: { Task { await service.refresh() } },
                 onCreate: { Task { await createNew() } },
-                onSwitchToMarkdownVault: model.markdownVault.isEnabled ? { model.selectModule(.markdownVault) } : nil,
                 row: noteRow
             )
             .frame(width: 152)
@@ -289,7 +288,6 @@ struct QuickNoteListColumn<Row: View>: View {
     @ObservedObject var service: QuickNotesService
     let onRefresh: () -> Void
     let onCreate: () -> Void
-    var onSwitchToMarkdownVault: (() -> Void)?
     let row: (NotesAppBridge.NoteSummary, Int?) -> Row
 
     var body: some View {
@@ -301,9 +299,6 @@ struct QuickNoteListColumn<Row: View>: View {
                 Text("\(service.notes.count)")
                     .font(.islandMicro())
                     .foregroundStyle(.secondary)
-                if let onSwitchToMarkdownVault {
-                    IconButton(symbol: MarkdownVaultPlugin.symbol, help: AppLocalization.text("切换到 Folio"), size: .compact, action: onSwitchToMarkdownVault)
-                }
                 IconButton(symbol: "arrow.clockwise", help: AppLocalization.text("刷新备忘录"), size: .compact, action: onRefresh)
                 MechanicalCircularActionButton(
                     flatSymbol: "plus",

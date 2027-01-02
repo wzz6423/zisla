@@ -4868,7 +4868,6 @@
 "读写笔记文件失败。" = "Không thể đọc hoặc ghi tệp ghi chú.";
 "选择笔记库" = "Chọn kho";
 "分栏" = "Chia đôi";
-"切换到系统备忘录" = "Chuyển sang Ghi chú của Apple";
 "切换到本地 Markdown" = "Chuyển sang Markdown cục bộ";
 "刷新笔记库" = "Làm mới kho";
 "新建笔记" = "Ghi chú mới";
@@ -4894,7 +4893,6 @@
 "暂无笔记" = "Chưa có ghi chú";
 "无匹配笔记" = "Không có ghi chú phù hợp";
 "选择或新建笔记" = "Chọn hoặc tạo ghi chú";
-"切换到 Folio" = "Chuyển sang Folio";
 "用默认应用打开" = "Mở bằng ứng dụng mặc định";
 "复制 Markdown 源码" = "Sao chép mã nguồn Markdown";
 "复制为纯文本" = "Sao chép dạng văn bản thuần";

@@ -63,6 +63,7 @@ public final class MarkdownVaultStore: ObservableObject {
     @Published public private(set) var isScanning = false
     @Published public private(set) var hasConflict = false
     @Published public private(set) var errorMessage: String?
+    @Published public private(set) var errorRevision: UInt64 = 0
 
     public let service: MarkdownVaultService
     private let defaults: UserDefaults
@@ -179,7 +180,7 @@ public final class MarkdownVaultStore: ObservableObject {
         do {
             canonical = try service.validateVaultRoot(url)
         } catch {
-            errorMessage = (error as? MarkdownVaultError)?.localizationKey ?? error.localizedDescription
+            recordError((error as? MarkdownVaultError)?.localizationKey ?? error.localizedDescription)
             throw error
         }
         let canonicalPath = canonical.path(percentEncoded: false)
@@ -353,12 +354,16 @@ public final class MarkdownVaultStore: ObservableObject {
         recomputeFilteredNotes()
 
         let scanError = outcome.errorMessage ?? initialError
-        errorMessage = scanError
+        if let scanError {
+            recordError(scanError)
+        } else {
+            errorMessage = nil
+        }
 
         if let currentID = selectedNoteID, notes.contains(where: { $0.id == currentID }) {
             if !isDirty {
                 selectNote(id: currentID)
-                if errorMessage == nil {
+                if errorMessage == nil, let scanError {
                     errorMessage = scanError
                 }
             }
@@ -366,7 +371,7 @@ public final class MarkdownVaultStore: ObservableObject {
         }
         if let first = notes.first {
             selectNote(id: first.id)
-            if errorMessage == nil {
+            if errorMessage == nil, let scanError {
                 errorMessage = scanError
             }
         } else {
@@ -396,7 +401,7 @@ public final class MarkdownVaultStore: ObservableObject {
               let entry = vaults.first(where: { $0.id == summary.vaultID }),
               let rootURL = acquireRootURL(for: entry)
         else {
-            errorMessage = MarkdownVaultError.noteNotFound.localizationKey
+            recordError(MarkdownVaultError.noteNotFound.localizationKey)
             return
         }
         do {
@@ -412,7 +417,7 @@ public final class MarkdownVaultStore: ObservableObject {
             hasConflict = false
             errorMessage = nil
         } catch {
-            errorMessage = (error as? MarkdownVaultError)?.localizationKey ?? error.localizedDescription
+            recordError((error as? MarkdownVaultError)?.localizationKey ?? error.localizedDescription)
         }
     }
 
@@ -500,10 +505,10 @@ public final class MarkdownVaultStore: ObservableObject {
             return true
         } catch MarkdownVaultError.conflict {
             hasConflict = true
-            errorMessage = MarkdownVaultError.conflict(current: document.version).localizationKey
+            recordError(MarkdownVaultError.conflict(current: document.version).localizationKey)
             return false
         } catch {
-            errorMessage = (error as? MarkdownVaultError)?.localizationKey ?? error.localizedDescription
+            recordError((error as? MarkdownVaultError)?.localizationKey ?? error.localizedDescription)
             return false
         }
     }
@@ -530,15 +535,23 @@ public final class MarkdownVaultStore: ObservableObject {
         baseName: String = "Untitled"
     ) -> MarkdownVaultDocument? {
         if isDirty {
-            if hasConflict || !flushPendingSave() {
+            if hasConflict {
+                let conflictKey = loadedDocument.map { MarkdownVaultError.conflict(current: $0.version).localizationKey }
+                    ?? "文件已在外部被修改，请先重新加载或确认覆盖保存。"
+                recordError(conflictKey)
+                return nil
+            }
+            if !flushPendingSave() {
                 return nil
             }
         }
         cancelPendingSave()
-        guard let entry = vaultID.flatMap({ id in vaults.first(where: { $0.id == id }) }) ?? vaults.first,
-              let rootURL = acquireRootURL(for: entry)
-        else {
-            errorMessage = MarkdownVaultError.invalidVaultRoot.localizationKey
+        guard !vaults.isEmpty else {
+            recordError("尚未添加笔记库")
+            return nil
+        }
+        guard let (entry, rootURL) = resolveTargetVault(for: vaultID) else {
+            recordError(MarkdownVaultError.invalidVaultRoot.localizationKey)
             return nil
         }
         do {
@@ -549,6 +562,9 @@ public final class MarkdownVaultStore: ObservableObject {
                 baseName: baseName
             )
             updateIndexEntry(with: created)
+            if !searchQuery.isEmpty, !filteredNotes.contains(where: { $0.id == created.summary.id }) {
+                searchQuery = ""
+            }
             selectedNoteID = created.summary.id
             loadedDocument = created
             draftText = created.content
@@ -557,7 +573,7 @@ public final class MarkdownVaultStore: ObservableObject {
             errorMessage = nil
             return created
         } catch {
-            errorMessage = (error as? MarkdownVaultError)?.localizationKey ?? error.localizedDescription
+            recordError((error as? MarkdownVaultError)?.localizationKey ?? error.localizedDescription)
             return nil
         }
     }
@@ -565,15 +581,23 @@ public final class MarkdownVaultStore: ObservableObject {
     @discardableResult
     public func createNote(title: String, in vaultID: UUID? = nil) -> MarkdownVaultDocument? {
         if isDirty {
-            if hasConflict || !flushPendingSave() {
+            if hasConflict {
+                let conflictKey = loadedDocument.map { MarkdownVaultError.conflict(current: $0.version).localizationKey }
+                    ?? "文件已在外部被修改，请先重新加载或确认覆盖保存。"
+                recordError(conflictKey)
+                return nil
+            }
+            if !flushPendingSave() {
                 return nil
             }
         }
         cancelPendingSave()
-        guard let entry = vaultID.flatMap({ id in vaults.first(where: { $0.id == id }) }) ?? vaults.first,
-              let rootURL = acquireRootURL(for: entry)
-        else {
-            errorMessage = MarkdownVaultError.invalidVaultRoot.localizationKey
+        guard !vaults.isEmpty else {
+            recordError("尚未添加笔记库")
+            return nil
+        }
+        guard let (entry, rootURL) = resolveTargetVault(for: vaultID) else {
+            recordError(MarkdownVaultError.invalidVaultRoot.localizationKey)
             return nil
         }
         do {
@@ -585,6 +609,9 @@ public final class MarkdownVaultStore: ObservableObject {
                 frontmatterTemplate: frontmatterTemplate
             )
             updateIndexEntry(with: created)
+            if !searchQuery.isEmpty, !filteredNotes.contains(where: { $0.id == created.summary.id }) {
+                searchQuery = ""
+            }
             selectedNoteID = created.summary.id
             loadedDocument = created
             draftText = created.content
@@ -593,7 +620,7 @@ public final class MarkdownVaultStore: ObservableObject {
             errorMessage = nil
             return created
         } catch {
-            errorMessage = (error as? MarkdownVaultError)?.localizationKey ?? error.localizedDescription
+            recordError((error as? MarkdownVaultError)?.localizationKey ?? error.localizedDescription)
             return nil
         }
     }
@@ -615,7 +642,7 @@ public final class MarkdownVaultStore: ObservableObject {
               let entry = vaults.first(where: { $0.id == summary.vaultID }),
               let rootURL = acquireRootURL(for: entry)
         else {
-            errorMessage = MarkdownVaultError.noteNotFound.localizationKey
+            recordError(MarkdownVaultError.noteNotFound.localizationKey)
             return nil
         }
         do {
@@ -640,7 +667,7 @@ public final class MarkdownVaultStore: ObservableObject {
             errorMessage = nil
             return renamed
         } catch {
-            errorMessage = (error as? MarkdownVaultError)?.localizationKey ?? error.localizedDescription
+            recordError((error as? MarkdownVaultError)?.localizationKey ?? error.localizedDescription)
             return nil
         }
     }
@@ -653,7 +680,7 @@ public final class MarkdownVaultStore: ObservableObject {
         guard let summary = notes.first(where: { $0.id == id }),
               let targetURL = fileURL(for: summary)
         else {
-            errorMessage = MarkdownVaultError.noteNotFound.localizationKey
+            recordError(MarkdownVaultError.noteNotFound.localizationKey)
             return false
         }
         let remover = trashItem ?? { url in
@@ -662,7 +689,7 @@ public final class MarkdownVaultStore: ObservableObject {
         do {
             try remover(targetURL)
         } catch {
-            errorMessage = (error as? MarkdownVaultError)?.localizationKey ?? MarkdownVaultError.ioFailure(error.localizedDescription).localizationKey
+            recordError((error as? MarkdownVaultError)?.localizationKey ?? MarkdownVaultError.ioFailure(error.localizedDescription).localizationKey)
             return false
         }
 
@@ -788,8 +815,33 @@ public final class MarkdownVaultStore: ObservableObject {
             selectNote(id: match.id)
             return selectedNoteID == match.id
         }
-        errorMessage = MarkdownVaultError.noteNotFound.localizationKey
+        recordError(MarkdownVaultError.noteNotFound.localizationKey)
         return false
+    }
+
+    private func recordError(_ localizationKey: String) {
+        errorMessage = localizationKey
+        errorRevision &+= 1
+    }
+
+    private func resolveTargetVault(for vaultID: UUID?) -> (entry: MarkdownVaultEntry, rootURL: URL)? {
+        if let vaultID {
+            guard let entry = vaults.first(where: { $0.id == vaultID }),
+                  let rootURL = acquireRootURL(for: entry)
+            else { return nil }
+            return (entry, rootURL)
+        }
+        if let activeVaultID = loadedDocument?.summary.vaultID,
+           let activeEntry = vaults.first(where: { $0.id == activeVaultID }),
+           let rootURL = acquireRootURL(for: activeEntry) {
+            return (activeEntry, rootURL)
+        }
+        for entry in vaults {
+            if let rootURL = acquireRootURL(for: entry) {
+                return (entry, rootURL)
+            }
+        }
+        return nil
     }
 
     // MARK: - Lifecycle

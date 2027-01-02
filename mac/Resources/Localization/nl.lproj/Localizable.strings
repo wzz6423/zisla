@@ -4868,7 +4868,6 @@
 "读写笔记文件失败。" = "Kan het notitiebestand niet lezen of schrijven.";
 "选择笔记库" = "Kies kluis";
 "分栏" = "Gesplitst";
-"切换到系统备忘录" = "Overschakelen naar Apple Notities";
 "切换到本地 Markdown" = "Overschakelen naar lokaal Markdown";
 "刷新笔记库" = "Kluizen vernieuwen";
 "新建笔记" = "Nieuwe notitie";
@@ -4894,7 +4893,6 @@
 "暂无笔记" = "Nog geen notities";
 "无匹配笔记" = "Geen overeenkomende notities";
 "选择或新建笔记" = "Selecteer of maak een notitie";
-"切换到 Folio" = "Overschakelen naar Folio";
 "用默认应用打开" = "Openen met standaardapp";
 "复制 Markdown 源码" = "Markdown-bron kopiëren";
 "复制为纯文本" = "Kopiëren als platte tekst";

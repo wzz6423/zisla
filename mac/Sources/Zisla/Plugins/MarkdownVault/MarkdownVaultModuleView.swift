@@ -49,6 +49,7 @@ struct MarkdownVaultModuleView: View {
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.islandVisualStyle) private var visualStyle
     @Environment(\.islandHaptic) private var haptic
 
@@ -124,16 +125,6 @@ struct MarkdownVaultModuleView: View {
                     .font(.islandMicro())
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
-                if model.settingsStore.settings.quickNotesEnabled {
-                    IconButton(
-                        symbol: "note.text",
-                        help: AppLocalization.string("切换到系统备忘录", locale: locale),
-                        size: .compact
-                    ) {
-                        _ = store.flushPendingSave()
-                        model.selectModule(.quickNotes)
-                    }
-                }
                 IconButton(
                     symbol: "folder.badge.plus",
                     help: AppLocalization.string("添加笔记库", locale: locale),
@@ -152,8 +143,7 @@ struct MarkdownVaultModuleView: View {
                     flatSymbol: "plus",
                     iconAnimation: .penOnPaper,
                     accentColor: .accentColor,
-                    help: AppLocalization.string("新建笔记", locale: locale),
-                    isDisabled: store.vaults.isEmpty
+                    help: AppLocalization.string("新建笔记", locale: locale)
                 ) {
                     createNewEmptyNote()
                 }
@@ -182,13 +172,16 @@ struct MarkdownVaultModuleView: View {
                             .font(.system(size: 10))
                             .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
+                    .buttonStyle(.plain)
                     .accessibilityLabel(AppLocalization.string("清除", locale: locale))
                 }
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
-            .islandGlassSurface(.input, cornerRadius: 8)
+            .background(
+                reduceTransparency ? Color.black.opacity(0.6) : Color.fillControl,
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+            )
             .padding(.horizontal, 4)
 
             Group {
@@ -206,13 +199,6 @@ struct MarkdownVaultModuleView: View {
                             .buttonStyle(.plain)
                             .font(.islandMicro())
                             .foregroundStyle(.secondary)
-                        if let error = store.errorMessage {
-                            Text(AppLocalization.string(error, locale: locale))
-                                .font(.islandMicro())
-                                .foregroundStyle(Color.zislaWarning)
-                                .multilineTextAlignment(.center)
-                                .lineLimit(2)
-                        }
                     }
                     .padding(8)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -414,11 +400,6 @@ struct MarkdownVaultModuleView: View {
 
             if store.hasConflict {
                 conflictBanner
-            } else if !store.vaults.isEmpty, let error = store.errorMessage {
-                Text(AppLocalization.string(error, locale: locale))
-                    .font(.islandMicro())
-                    .foregroundStyle(Color.zislaWarning)
-                    .lineLimit(2)
             }
 
             if let doc = store.loadedDocument {

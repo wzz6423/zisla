@@ -4868,7 +4868,6 @@
 "读写笔记文件失败。" = "Impossibile leggere o scrivere il file della nota.";
 "选择笔记库" = "Scegli vault";
 "分栏" = "Diviso";
-"切换到系统备忘录" = "Passa a Note di Apple";
 "切换到本地 Markdown" = "Passa a Markdown locale";
 "刷新笔记库" = "Aggiorna vault";
 "新建笔记" = "Nuova nota";
@@ -4894,7 +4893,6 @@
 "暂无笔记" = "Nessuna nota";
 "无匹配笔记" = "Nessuna nota corrispondente";
 "选择或新建笔记" = "Seleziona o crea una nota";
-"切换到 Folio" = "Passa a Folio";
 "用默认应用打开" = "Apri con l’app predefinita";
 "复制 Markdown 源码" = "Copia sorgente Markdown";
 "复制为纯文本" = "Copia come testo semplice";
