@@ -271,6 +271,7 @@ public actor DownloadService {
 
         let canUseBilibiliNativeDownloader = request.mode == .video
             && request.formatSelection == nil
+            && request.browserCookieSource == nil
             && BilibiliDirectDownloader.supportsURL(request.urlString)
         if canUseBilibiliNativeDownloader {
             return try await downloadBilibiliVideo(
