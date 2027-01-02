@@ -264,6 +264,8 @@ final class AppModel: ObservableObject {
                 refreshAgendaIfEnabled()
             case .quickNotes:
                 if settingsStore.settings.quickNotesEnabled { Task { await quickNotes.refresh() } }
+            case .markdownVault:
+                markdownVault.refreshIfEnabled()
             case .aiMonitor:
                 if settingsStore.settings.aiProgressEnabled { aiMonitor.loadUsageHistory() }
             default:
@@ -554,6 +556,7 @@ final class AppModel: ObservableObject {
         if cloudShare.isEnabled { sections.insert(.cloudShare) }
         if settingsStore.settings.shortcutsPanelEnabled { sections.insert(.shortcutsPanel) }
         if scrollReverser.isEnabled { sections.insert(.scrollReverser) }
+        if markdownVault.isEnabled { sections.insert(.markdownVault) }
         return sections
     }
 
@@ -580,6 +583,13 @@ final class AppModel: ObservableObject {
         )
     }()
     private(set) lazy var scrollReverser = ScrollReverserPlugin(settingsStore: settingsStore)
+    private(set) lazy var markdownVault = MarkdownVaultPlugin(
+        settingsStore: settingsStore,
+        notices: notices,
+        onTransientMessage: { [weak self] message in
+            self?.transientMessage = message
+        }
+    )
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
     private(set) lazy var dailyBriefing = DailyBriefingController(
@@ -955,6 +965,7 @@ final class AppModel: ObservableObject {
             quickNotes.objectWillChange,
             agentChat.objectWillChange,
             orbit.objectWillChange,
+            markdownVault.objectWillChange,
             mail.objectWillChange,
             voiceHistory.objectWillChange,
             aiAgent.objectWillChange,
@@ -1455,6 +1466,7 @@ final class AppModel: ObservableObject {
             shortcutsPanel.shutdown()
         }
         scrollReverser.shutdown()
+        markdownVault.shutdown()
         shelfContextActions.cancel()
         shelfLANTransfer.stop()
         cloudShare.shutdown()

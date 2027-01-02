@@ -55,6 +55,7 @@ enum CommandPaletteCatalog {
             .orbit: ["Grok Bot", "桌面助手"],
             .devPorts: ["harbor", "dev ports", "local ports", "ports", "localhost", "server", "端口", "本地端口"],
             .shortcutsPanel: ["Relay", "Shortcuts", "Apple Shortcuts", "快捷指令", "快捷指令面板"],
+            .markdownVault: ["folio", "markdown", "obsidian", "vault", "md", "笔记库", "本地 Markdown", "wikilink"],
             .agenda: ["天气", "日历", "weather", "calendar"],
             .volumeMixer: ["音量", "亮度", "屏幕亮度", "应用音量", "麦克风", "volume", "brightness", "app volume", "microphone"],
             .toolbox: ["工具箱", "timer", "pomodoro"],

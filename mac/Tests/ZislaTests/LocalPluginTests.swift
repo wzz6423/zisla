@@ -311,6 +311,10 @@ struct LocalPluginTests {
                 credentialStore: EmptyCloudShareCredentialStore(),
                 temporaryDirectory: fixture.root.appendingPathComponent("tmp")
             )
+            let markdownVault = MarkdownVaultPlugin(
+                settingsStore: settingsStore,
+                store: MarkdownVaultStore(defaults: defaults, configKey: "test.md-vault.\(suite)")
+            )
             let glide = GlidePlugin(store: store, language: languageStore, defaults: defaults)
             let agentChat = AgentChatPlugin(defaults: defaults, isOrbit: false)
             let orbit = AgentChatPlugin(defaults: defaults, isOrbit: true)
@@ -388,6 +392,7 @@ struct LocalPluginTests {
                         cloudShare: cloudShare,
                         shortcutsPanel: shortcutsPanel,
                         scrollReverser: scrollReverser,
+                        markdownVault: markdownVault,
                         query: .constant(""),
                         environment: environment,
                         openURL: opened
@@ -444,7 +449,7 @@ struct LocalPluginTests {
 
                 // Non-Git website preview plugin and official plugins never show a Star button.
                 #expect(!debugLabels.contains { $0.contains("Website Preview Plugin") && $0.contains("Star") })
-                for officialName in [GlidePlugin.name, AgentChatPlugin.titleKey, IslandModuleOrder.orbit.title, LipReadingPlugin.titleKey, DevPortsPlugin.titleKey, ScrollReverserPlugin.titleKey] {
+                for officialName in [GlidePlugin.name, AgentChatPlugin.titleKey, IslandModuleOrder.orbit.title, LipReadingPlugin.titleKey, DevPortsPlugin.titleKey, ScrollReverserPlugin.titleKey, MarkdownVaultPlugin.titleKey] {
                     #expect(!debugLabels.contains { $0.contains(officialName) && $0.contains("Star") })
                 }
 

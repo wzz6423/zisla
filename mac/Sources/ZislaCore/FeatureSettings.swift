@@ -745,6 +745,7 @@ public enum IslandModuleOrder: String, Codable, CaseIterable, Sendable, Equatabl
     case orbit = "plugin:dev.zisla.orbit"
     case devPorts = "plugin:dev.zisla.dev-ports"
     case shortcutsPanel = "plugin:dev.zisla.shortcuts-panel"
+    case markdownVault = "plugin:dev.zisla.markdown-vault"
 
     public static let defaultOrder: [Self] = [
         .dashboard, .shelf, .clipboard, .download, .agenda, .toolbox,
@@ -787,6 +788,7 @@ public enum IslandModuleOrder: String, Codable, CaseIterable, Sendable, Equatabl
         case .orbit: "Orbit"
         case .devPorts: "Harbor"
         case .shortcutsPanel: "Relay"
+        case .markdownVault: "本地 Markdown"
         }
     }
 }
@@ -1160,6 +1162,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var voiceLipReadingEnabled: Bool
     public var liveActivityEnabled: Bool
     public var cloudShareEnabled: Bool
+    public var markdownVaultEnabled: Bool
     public var voiceLipReadingDefaultMode: VoiceInputRecognitionMode
     public var scrollReverserEnabled: Bool
     public var scrollReverserReverseMouseVertical: Bool
@@ -1410,6 +1413,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         voiceLipReadingEnabled: Bool = false,
         liveActivityEnabled: Bool = false,
         cloudShareEnabled: Bool = false,
+        markdownVaultEnabled: Bool = false,
         voiceLipReadingDefaultMode: VoiceInputRecognitionMode = .voiceOnly,
         scrollReverserEnabled: Bool = false,
         scrollReverserReverseMouseVertical: Bool = true,
@@ -1633,6 +1637,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.voiceLipReadingEnabled = voiceLipReadingEnabled
         self.liveActivityEnabled = liveActivityEnabled
         self.cloudShareEnabled = cloudShareEnabled
+        self.markdownVaultEnabled = markdownVaultEnabled
         self.voiceLipReadingDefaultMode = voiceLipReadingDefaultMode
         self.scrollReverserEnabled = scrollReverserEnabled
         self.scrollReverserReverseMouseVertical = scrollReverserReverseMouseVertical
@@ -1876,6 +1881,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case voiceLipReadingEnabled
         case liveActivityEnabled
         case cloudShareEnabled
+        case markdownVaultEnabled
         case voiceLipReadingDefaultMode
         case scrollReverserEnabled
         case scrollReverserReverseMouseVertical
@@ -2432,6 +2438,10 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             Bool.self,
             forKey: .cloudShareEnabled
         ) ?? defaults.cloudShareEnabled
+        markdownVaultEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .markdownVaultEnabled
+        ) ?? defaults.markdownVaultEnabled
         voiceLipReadingDefaultMode = try container.decodeIfPresent(
             VoiceInputRecognitionMode.self,
             forKey: .voiceLipReadingDefaultMode

@@ -281,6 +281,7 @@ struct BuiltInOfficialPlugin: Equatable, Identifiable {
         section == .glide || section == .agentChat || section == .orbit
             || section == .devPorts || section == .cloudShare || section == .shortcutsPanel
             || section == .liveActivity || section == .scrollReverser
+            || section == .markdownVault
     }
 
     static func ownsTask(_ task: AIProgressTask) -> Bool {
@@ -302,6 +303,7 @@ struct BuiltInOfficialPlugin: Equatable, Identifiable {
             category: .developer
         ),
         Self(id: ScrollReverserPlugin.id, section: .scrollReverser, keywords: ["Invert", "Scroll Reverser", "滚轮反转", "自然滚动", "Scroll", "Mouse", "Trackpad", "滚轮", "鼠标", "触控板"], category: .utilities),
+        Self(id: MarkdownVaultPlugin.id, section: .markdownVault, keywords: ["Folio", "Markdown", "Obsidian", "Vault", "MD", "笔记库", "本地 Markdown", "wikilink"], category: .productivity),
     ]
 }
 

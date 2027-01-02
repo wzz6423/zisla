@@ -90,6 +90,7 @@ struct PluginSettingsView: View {
     @ObservedObject var cloudShare: CloudSharePlugin
     @ObservedObject var shortcutsPanel: ShortcutsPanelPlugin
     @ObservedObject var scrollReverser: ScrollReverserPlugin
+    @ObservedObject var markdownVault: MarkdownVaultPlugin
     var filter: PluginDirectoryFilter = .all
     @Binding var query: String
     var liveActivityEnabled: Binding<Bool> = .constant(false)
@@ -199,6 +200,7 @@ struct PluginSettingsView: View {
         case .shortcutsPanel: Binding(get: { shortcutsPanel.isEnabled }, set: { shortcutsPanel.isEnabled = $0 })
         case .liveActivity: liveActivityEnabled
         case .scrollReverser: Binding(get: { scrollReverser.isEnabled }, set: { scrollReverser.setEnabled($0) })
+        case .markdownVault: Binding(get: { markdownVault.isEnabled }, set: { markdownVault.isEnabled = $0 })
         default: $agentChat.options.enabled
         }
         return HStack(spacing: 12) {

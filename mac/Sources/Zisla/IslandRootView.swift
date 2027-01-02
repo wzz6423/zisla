@@ -341,6 +341,13 @@ struct IslandRootView: View {
                                                                     onSettingsSectionRequested(.shortcutsPanel)
                                                                 }
                                                             )
+                                                        case .markdownVault:
+                                                            MarkdownVaultModuleView(
+                                                                plugin: model.markdownVault,
+                                                                model: model,
+                                                                onOpenSettings: { onSettingsSectionRequested(.markdownVault) },
+                                                                onTransientInteractionChanged: onTransientInteractionChanged
+                                                            )
                                                         case .volumeMixer:
                                                             ApplicationVolumeMixerModuleView(
                                                                 service: model.applicationVolumes,

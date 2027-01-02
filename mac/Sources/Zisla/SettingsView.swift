@@ -18,6 +18,7 @@ struct SettingsView: View {
     @ObservedObject private var devPorts: DevPortsPlugin
     @ObservedObject private var shortcutsPanel: ShortcutsPanelPlugin
     @ObservedObject private var scrollReverser: ScrollReverserPlugin
+    @ObservedObject private var markdownVault: MarkdownVaultPlugin
     private let aiMonitor: AIStateMonitor
     private let clipboardAssistant: ClipboardAssistantController
     private let immediateCleanup: ImmediateCleanupController
@@ -87,6 +88,7 @@ struct SettingsView: View {
         _devPorts = ObservedObject(wrappedValue: model.devPorts)
         _shortcutsPanel = ObservedObject(wrappedValue: model.shortcutsPanel)
         _scrollReverser = ObservedObject(wrappedValue: model.scrollReverser)
+        _markdownVault = ObservedObject(wrappedValue: model.markdownVault)
         aiMonitor = model.aiMonitor
         clipboardAssistant = model.clipboardAssistant
         immediateCleanup = model.immediateCleanup
@@ -526,6 +528,7 @@ struct SettingsView: View {
             AnyView(PluginSettingsView(library: pluginLibrary, glide: glide, agentChat: agentChat, orbit: orbit,
                                        lipReading: lipReading, devPorts: devPorts, cloudShare: model.cloudShare,
                                        shortcutsPanel: shortcutsPanel, scrollReverser: scrollReverser,
+                                       markdownVault: markdownVault,
                                        filter: pluginFilter, query: $pluginQuery,
                                        liveActivityEnabled: Binding(
                                            get: { settingsStore.settings.liveActivityEnabled },
@@ -550,6 +553,8 @@ struct SettingsView: View {
             AnyView(LiveActivitySettingsView(server: model.liveActivityServer))
         case .scrollReverser:
             AnyView(ScrollReverserSettingsView(plugin: scrollReverser))
+        case .markdownVault:
+            AnyView(MarkdownVaultSettingsView(plugin: markdownVault))
         case .keyboardSound:
             AnyView(LiveObservedSection(model.keyboardSound) {
                 keyboardSoundContent
@@ -1937,6 +1942,7 @@ struct SettingsView: View {
                             && ($0 != .orbit || orbit.options.enabled)
                             && ($0 != .devPorts || devPorts.isEnabled)
                             && ($0 != .shortcutsPanel || shortcutsPanel.isEnabled)
+                            && ($0 != .markdownVault || markdownVault.isEnabled)
                     }
                 ForEach(Array(order.enumerated()), id: \.element) { index, module in
                     if index > 0 { rowDivider }
@@ -5531,6 +5537,7 @@ struct SettingsView: View {
         case .orbit: IslandModule.orbit.symbol
         case .devPorts: DevPortsPlugin.symbol
         case .shortcutsPanel: ShortcutsPanelPlugin.symbol
+        case .markdownVault: MarkdownVaultPlugin.symbol
         case .aiMonitor: "chart.xyaxis.line"
         case .keyboardSound: "keyboard.badge.ellipsis"
         case .mail: "envelope.fill"
