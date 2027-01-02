@@ -562,7 +562,7 @@ enum ScreenshotLongCaptureMatcher {
         placement: ScreenshotLongCapturePlacement,
         overlap: Int
     ) -> Double? {
-        guard overlap > 0 else { return nil }
+        guard overlap > 0, overlap <= min(previousAxisLength, nextAxisLength) else { return nil }
         let step = max(1, overlap / refinedMaximumSampleCount)
         var difference = 0
         var gradientMagnitude = 0
@@ -579,8 +579,8 @@ enum ScreenshotLongCaptureMatcher {
                 previousAxis = axis
                 nextAxis = nextAxisLength - overlap + axis
             }
-            guard previousAxis >= 0, previousAxis < previousAxisLength,
-                  nextAxis >= 0, nextAxis < nextAxisLength
+            guard previousAxis >= step, previousAxis < previousAxisLength,
+                  nextAxis >= step, nextAxis < nextAxisLength
             else { return nil }
             let previousRow = previousAxis * profileLength
             let nextRow = nextAxis * profileLength

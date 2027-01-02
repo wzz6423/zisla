@@ -795,6 +795,98 @@ struct ScreenRecordingExportTests {
     }
 
     @Test
+    func mp4WriterPreCancelledTaskThrowsBeforeStartingWriter() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try await fixture.createVideo(frames: Array(0..<12), duration: 1)
+        let project = Self.project(duration: 1)
+        let timeline = try RecordingExportTimeline(project: project)
+        let media = try await RecordingExportMedia.prepare(project: project, directory: fixture.directory, timeline: timeline)
+        let renderer = try RecordingExportRenderer(project: project, size: CGSize(width: 160, height: 120))
+        let schedule = try RecordingExportFrameSchedule(duration: 1, configuration: .init(frameRate: 12))
+        let destination = fixture.root.appendingPathComponent("precancelled.mp4")
+        let writer = try RecordingExportMP4Writer(
+            url: destination, media: media, renderer: renderer, schedule: schedule, checkpoint: { _ in }
+        )
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try await writer.run { _ in }
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(writer.writer.status == .unknown)
+        #expect(!FileManager.default.fileExists(atPath: destination.path))
+    }
+
+    @Test
+    func mp4WriterAudioCheckpointCancellationDefersWriterCancelAndThrowsCancellation() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try await fixture.createVideo(withAudio: true, frames: Array(0..<24), duration: 2, audioDuration: 2)
+        let project = Self.project(duration: 2)
+        let timeline = try RecordingExportTimeline(project: project)
+        let media = try await RecordingExportMedia.prepare(project: project, directory: fixture.directory, timeline: timeline)
+        let renderer = try RecordingExportRenderer(project: project, size: CGSize(width: 160, height: 120))
+        let schedule = try RecordingExportFrameSchedule(duration: 2, configuration: .init(frameRate: 12))
+        let destination = fixture.root.appendingPathComponent("audio-cancel.mp4")
+        let audioGate = ExportGate()
+        let audioSampleCounter = AtomicCounter()
+        let writer = try RecordingExportMP4Writer(
+            url: destination, media: media, renderer: renderer, schedule: schedule,
+            checkpoint: { checkpoint in
+                if case .audioSample(let index) = checkpoint {
+                    audioSampleCounter.record(index)
+                    if index == 0 { audioGate.pause() }
+                }
+            }
+        )
+        let task = Task { try await writer.run { _ in } }
+        await audioGate.waitUntilPaused()
+        task.cancel()
+        #expect(writer.writer.status == .writing, "onCancel must not cancel AVAssetWriter concurrently with audio")
+        audioGate.resume()
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(writer.writer.status == .cancelled)
+        #expect(audioSampleCounter.maxValue == 0)
+    }
+
+    @Test
+    func mp4WriterAdaptorAppendFailureAfterCancellationThrowsCancellation() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try await fixture.createVideo(frames: Array(0..<12), duration: 1)
+        let project = Self.project(duration: 1)
+        let timeline = try RecordingExportTimeline(project: project)
+        let media = try await RecordingExportMedia.prepare(project: project, directory: fixture.directory, timeline: timeline)
+        let renderer = try RecordingExportRenderer(project: project, size: CGSize(width: 160, height: 120))
+        let schedule = try RecordingExportFrameSchedule(duration: 1, configuration: .init(frameRate: 12))
+        let destination = fixture.root.appendingPathComponent("append-cancel.mp4")
+        let renderGate = ExportGate()
+        let frames = try GatedExportFrames(base: RecordingLegacyExportFrames(media: media, renderer: renderer), gate: renderGate)
+        let writer = try RecordingExportMP4Writer(
+            url: destination, frames: frames, audioComposition: nil, audioTracks: [], audioMix: AVMutableAudioMix(),
+            duration: 1, adjustsSpeed: false, schedule: schedule, checkpoint: { _ in }
+        )
+        let task = Task { try await writer.run { _ in } }
+        await renderGate.waitUntilPaused()
+        task.cancel()
+        writer.writer.cancelWriting()
+        renderGate.resume()
+        await #expect(throws: CancellationError.self) { try await task.value }
+    }
+
+    @Test
+    func exportCancellationIgnoresSecondaryFailureAfterCancellationRequested() {
+        let cancellation = RecordingExportCancellation()
+        cancellation.cancel()
+        cancellation.fail(CocoaError(.fileWriteOutOfSpace))
+        #expect(throws: CancellationError.self) { try cancellation.check() }
+
+        let failure = RecordingExportCancellation()
+        failure.fail(CocoaError(.fileWriteOutOfSpace))
+        #expect(throws: CocoaError.self) { try failure.check() }
+    }
+
+    @Test
     func rejectsUnsafeDestinationMissingOrCorruptMediaAndOutOfRangeEdits() async throws {
         let fixture = try Fixture()
         defer { fixture.remove() }
@@ -1307,6 +1399,34 @@ struct ScreenRecordingExportTests {
         static func solid(red: Double, green: Double, blue: Double) -> CIImage {
             CIImage(color: CIColor(red: red, green: green, blue: blue)).cropped(to: CGRect(x: 0, y: 0, width: 160, height: 120))
         }
+    }
+
+    private final class AtomicCounter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var maximum = -1
+        var maxValue: Int { lock.withLock { maximum } }
+        func record(_ value: Int) { lock.withLock { maximum = max(maximum, value) } }
+    }
+
+    private final class GatedExportFrames: RecordingExportFrameProviding, @unchecked Sendable {
+        private let base: RecordingLegacyExportFrames
+        private let gate: ExportGate
+        var canvas: CGRect { base.canvas }
+        var context: CIContext { base.context }
+        var preservesHDR: Bool { base.preservesHDR }
+
+        init(base: RecordingLegacyExportFrames, gate: ExportGate) {
+            self.base = base
+            self.gate = gate
+        }
+
+        func render(at time: CMTime) throws -> CIImage {
+            let image = try base.render(at: time)
+            if time == .zero { gate.pause() }
+            return image
+        }
+
+        func cancel() { base.cancel() }
     }
 
     private final class ExportGate: @unchecked Sendable {

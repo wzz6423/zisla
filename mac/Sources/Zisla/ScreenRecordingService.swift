@@ -158,6 +158,14 @@ final class ScreenRecordingService: ObservableObject {
         self.dependencies = dependencies
     }
 
+    isolated deinit {
+        run?.cancelTick?()
+        run?.cancelTick = nil
+        run?.startTask?.cancel()
+        run?.stopTask?.cancel()
+        cameraRun?.startTask?.cancel()
+    }
+
     func prepareCameraPreview(configuration: RecordingCaptureConfiguration) async throws {
         guard run == nil else { return }
         setPortraitEffects(configuration.portraitEffects)
