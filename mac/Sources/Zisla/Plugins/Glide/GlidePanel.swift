@@ -1380,6 +1380,7 @@ private struct GlideScrollableTextFieldRepresentable: NSViewRepresentable {
             let sanitized = textView.string
                 .replacingOccurrences(of: "\r\n", with: " ")
                 .replacingOccurrences(of: "\n", with: " ")
+                .replacingOccurrences(of: "\r", with: " ")
             if textView.string != sanitized {
                 let selection = textView.selectedRange()
                 textView.string = sanitized
