@@ -17,6 +17,7 @@ struct SettingsView: View {
     @ObservedObject private var lipReading: LipReadingPlugin
     @ObservedObject private var devPorts: DevPortsPlugin
     @ObservedObject private var shortcutsPanel: ShortcutsPanelPlugin
+    @ObservedObject private var scrollReverser: ScrollReverserPlugin
     private let aiMonitor: AIStateMonitor
     private let clipboardAssistant: ClipboardAssistantController
     private let immediateCleanup: ImmediateCleanupController
@@ -85,6 +86,7 @@ struct SettingsView: View {
         _lipReading = ObservedObject(wrappedValue: model.lipReading)
         _devPorts = ObservedObject(wrappedValue: model.devPorts)
         _shortcutsPanel = ObservedObject(wrappedValue: model.shortcutsPanel)
+        _scrollReverser = ObservedObject(wrappedValue: model.scrollReverser)
         aiMonitor = model.aiMonitor
         clipboardAssistant = model.clipboardAssistant
         immediateCleanup = model.immediateCleanup
@@ -523,7 +525,7 @@ struct SettingsView: View {
         case .plugins:
             AnyView(PluginSettingsView(library: pluginLibrary, glide: glide, agentChat: agentChat, orbit: orbit,
                                        lipReading: lipReading, devPorts: devPorts, cloudShare: model.cloudShare,
-                                       shortcutsPanel: shortcutsPanel,
+                                       shortcutsPanel: shortcutsPanel, scrollReverser: scrollReverser,
                                        filter: pluginFilter, query: $pluginQuery,
                                        liveActivityEnabled: Binding(
                                            get: { settingsStore.settings.liveActivityEnabled },
@@ -546,6 +548,8 @@ struct SettingsView: View {
             AnyView(ShortcutsPanelSettingsView(plugin: shortcutsPanel))
         case .liveActivity:
             AnyView(LiveActivitySettingsView(server: model.liveActivityServer))
+        case .scrollReverser:
+            AnyView(ScrollReverserSettingsView(plugin: scrollReverser))
         case .keyboardSound:
             AnyView(LiveObservedSection(model.keyboardSound) {
                 keyboardSoundContent

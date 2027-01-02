@@ -553,6 +553,7 @@ final class AppModel: ObservableObject {
         if devPorts.isEnabled { sections.insert(.devPorts) }
         if cloudShare.isEnabled { sections.insert(.cloudShare) }
         if settingsStore.settings.shortcutsPanelEnabled { sections.insert(.shortcutsPanel) }
+        if scrollReverser.isEnabled { sections.insert(.scrollReverser) }
         return sections
     }
 
@@ -578,6 +579,7 @@ final class AppModel: ObservableObject {
             }
         )
     }()
+    private(set) lazy var scrollReverser = ScrollReverserPlugin(settingsStore: settingsStore)
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
     private(set) lazy var dailyBriefing = DailyBriefingController(
@@ -1452,6 +1454,7 @@ final class AppModel: ObservableObject {
         if didCreateShortcutsPanel {
             shortcutsPanel.shutdown()
         }
+        scrollReverser.shutdown()
         shelfContextActions.cancel()
         shelfLANTransfer.stop()
         cloudShare.shutdown()
@@ -4446,6 +4449,9 @@ final class AppModel: ObservableObject {
             calendar.start()
         } else {
             calendar.stop()
+        }
+        if settings.scrollReverserEnabled {
+            scrollReverser.syncIfEnabled(requestPermissions: false)
         }
         desktopPins.configure(settings)
         meetingCountdown.configure()

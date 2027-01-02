@@ -160,7 +160,8 @@ final class ShelfLANTransfer: NSObject, ObservableObject, NSWindowDelegate {
                                                 attributes: [.posixPermissions: 0o700])
         stagingDirectory = directory
         defer {
-            if stagingDirectory == directory { removeStagingDirectory() }
+            if stagingDirectory == directory { stagingDirectory = nil }
+            try? FileManager.default.removeItem(at: directory)
         }
         let name = ScreenRecordingStudioModel.fileName(urls.count == 1 ? first.lastPathComponent : "Archive", extension: "zip")
         let destination = directory.appendingPathComponent(name)

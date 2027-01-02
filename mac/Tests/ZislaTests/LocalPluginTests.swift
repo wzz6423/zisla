@@ -318,10 +318,12 @@ struct LocalPluginTests {
                 settingsStore: settingsStore,
                 store: ShortcutsPanelStore(fileURL: fixture.root.appendingPathComponent("shortcuts-pins.json"))
             )
+            let scrollReverser = ScrollReverserPlugin(settingsStore: settingsStore)
             defer {
                 glide.shutdown()
                 cloudShare.shutdown()
                 shortcutsPanel.shutdown()
+                scrollReverser.shutdown()
             }
 
             let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
@@ -385,6 +387,7 @@ struct LocalPluginTests {
                         devPorts: devPorts,
                         cloudShare: cloudShare,
                         shortcutsPanel: shortcutsPanel,
+                        scrollReverser: scrollReverser,
                         query: .constant(""),
                         environment: environment,
                         openURL: opened
@@ -441,7 +444,7 @@ struct LocalPluginTests {
 
                 // Non-Git website preview plugin and official plugins never show a Star button.
                 #expect(!debugLabels.contains { $0.contains("Website Preview Plugin") && $0.contains("Star") })
-                for officialName in [GlidePlugin.name, AgentChatPlugin.titleKey, IslandModuleOrder.orbit.title, LipReadingPlugin.titleKey, DevPortsPlugin.titleKey] {
+                for officialName in [GlidePlugin.name, AgentChatPlugin.titleKey, IslandModuleOrder.orbit.title, LipReadingPlugin.titleKey, DevPortsPlugin.titleKey, ScrollReverserPlugin.titleKey] {
                     #expect(!debugLabels.contains { $0.contains(officialName) && $0.contains("Star") })
                 }
 

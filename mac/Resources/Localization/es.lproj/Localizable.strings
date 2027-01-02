@@ -4778,6 +4778,23 @@
 "%@ 正在运行" = "Ejecutando %@";
 "%@ 运行失败：%@" = "Error al ejecutar %@: %@";
 
+"Invert" = "Invert";
+"滚轮反转" = "Invertir desplazamiento";
+"独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Invierte de forma independiente el desplazamiento vertical y horizontal del ratón y el trackpad, con exclusiones por app.";
+"需要辅助功能权限才能反转滚动方向。" = "Se requiere permiso de Accesibilidad para invertir el desplazamiento.";
+"无法启动滚动事件监听，请检查辅助功能权限。" = "No se pudo iniciar la supervisión de eventos de desplazamiento. Comprueba el permiso de Accesibilidad.";
+"滚动方向" = "Dirección de desplazamiento";
+"反转鼠标垂直滚动" = "Invertir desplazamiento vertical del ratón";
+"反转鼠标水平滚动" = "Invertir desplazamiento horizontal del ratón";
+"反转触控板垂直滚动" = "Invertir desplazamiento vertical del trackpad";
+"反转触控板水平滚动" = "Invertir desplazamiento horizontal del trackpad";
+"鼠标与触控板独立设置。开启对应选项后，滚动方向将立即反转。" = "El ratón y el trackpad se configuran por separado. Los cambios se aplican al instante.";
+"排除的应用" = "Apps excluidas";
+"在以下应用中保持系统原始滚动方向（按 Bundle ID 匹配，忽略大小写）。" = "Mantiene la dirección de desplazamiento del sistema en estas apps (coincidencia por ID de paquete sin distinción de mayúsculas).";
+"从运行中应用添加" = "Añadir desde apps en ejecución";
+"暂无排除的应用" = "No hay apps excluidas";
+"没有可添加的运行中应用" = "No hay apps en ejecución disponibles para añadir";
+
 "开启语音跟随" = "Activar seguimiento por voz";
 "停止语音跟随" = "Detener seguimiento por voz";
 "正在准备语音跟随…" = "Preparando seguimiento por voz…";

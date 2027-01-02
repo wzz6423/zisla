@@ -4778,6 +4778,23 @@
 "%@ 正在运行" = "Đang chạy %@";
 "%@ 运行失败：%@" = "Chạy %@ thất bại: %@";
 
+"Invert" = "Invert";
+"滚轮反转" = "Đảo chiều cuộn";
+"独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Đảo chiều cuộn dọc và ngang độc lập cho chuột và bàn di chuột, hỗ trợ loại trừ theo ứng dụng.";
+"需要辅助功能权限才能反转滚动方向。" = "Cần quyền Trợ năng để đảo chiều cuộn.";
+"无法启动滚动事件监听，请检查辅助功能权限。" = "Không thể bắt đầu theo dõi sự kiện cuộn. Hãy kiểm tra quyền Trợ năng.";
+"滚动方向" = "Hướng cuộn";
+"反转鼠标垂直滚动" = "Đảo chiều cuộn dọc chuột";
+"反转鼠标水平滚动" = "Đảo chiều cuộn ngang chuột";
+"反转触控板垂直滚动" = "Đảo chiều cuộn dọc bàn di chuột";
+"反转触控板水平滚动" = "Đảo chiều cuộn ngang bàn di chuột";
+"鼠标与触控板独立设置。开启对应选项后，滚动方向将立即反转。" = "Chuột và bàn di chuột được cấu hình riêng. Thay đổi có hiệu lực ngay.";
+"排除的应用" = "Ứng dụng loại trừ";
+"在以下应用中保持系统原始滚动方向（按 Bundle ID 匹配，忽略大小写）。" = "Giữ hướng cuộn hệ thống trong các ứng dụng này (khớp Bundle ID không phân biệt hoa thường).";
+"从运行中应用添加" = "Thêm từ ứng dụng đang chạy";
+"暂无排除的应用" = "Chưa có ứng dụng nào được loại trừ";
+"没有可添加的运行中应用" = "Không có ứng dụng đang chạy nào để thêm";
+
 "开启语音跟随" = "Bật cuộn theo giọng nói";
 "停止语音跟随" = "Dừng cuộn theo giọng nói";
 "正在准备语音跟随…" = "Đang chuẩn bị cuộn theo giọng nói…";

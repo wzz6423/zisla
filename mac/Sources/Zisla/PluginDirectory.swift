@@ -280,7 +280,7 @@ struct BuiltInOfficialPlugin: Equatable, Identifiable {
     var hasSettingsPage: Bool {
         section == .glide || section == .agentChat || section == .orbit
             || section == .devPorts || section == .cloudShare || section == .shortcutsPanel
-            || section == .liveActivity
+            || section == .liveActivity || section == .scrollReverser
     }
 
     static func ownsTask(_ task: AIProgressTask) -> Bool {
@@ -301,6 +301,7 @@ struct BuiltInOfficialPlugin: Equatable, Identifiable {
             keywords: ["Live Activity", "Live Activity SDK", "实时活动 SDK", "zislactl", "HTTP", "Unix Socket", "Webhook", "CI"],
             category: .developer
         ),
+        Self(id: ScrollReverserPlugin.id, section: .scrollReverser, keywords: ["Invert", "Scroll Reverser", "滚轮反转", "自然滚动", "Scroll", "Mouse", "Trackpad", "滚轮", "鼠标", "触控板"], category: .utilities),
     ]
 }
 

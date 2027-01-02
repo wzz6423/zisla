@@ -708,6 +708,23 @@ struct ScreenshotLongCaptureAutoScrollTests {
         #expect(AppLocalization.string("暂停滚动", language: .arabic) == "إيقاف التمرير مؤقتًا")
     }
 
+    @Test(arguments: [ScreenshotLongCapturePlacement.append, .prepend])
+    func outOfRangeOverlapReturnsFalseWithoutTrapping(placement: ScreenshotLongCapturePlacement) throws {
+        let height = 48
+        let image = try #require(Self.page(width: 64, height: height))
+        let match = ScreenshotLongCaptureMatch(
+            placement: placement,
+            overlapPixels: height + 1,
+            overlapFraction: CGFloat(height + 1) / CGFloat(height)
+        )
+        #expect(!ScreenshotLongCaptureMatcher.isReliableMotion(
+            previous: image,
+            next: image,
+            direction: .vertical,
+            match: match
+        ))
+    }
+
     private static func page(width: Int, height: Int) -> CGImage? {
         var pixels = [UInt8](repeating: 255, count: width * height * 4)
         for y in 0..<height {

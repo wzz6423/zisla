@@ -153,6 +153,15 @@ CI 比较远程索引和提交的副本，逐项检查访问页、源码及许�
 
 在「设置 → 插件」启用 Relay（ID 为 `dev.zisla.shortcuts-panel`，默认关闭，本机插件清单不可覆盖；搜索关键字与命令面板别名保留 `Relay`、`Shortcuts`、`Apple Shortcuts`、`快捷指令`、`快捷指令面板`）。启用后，侧栏「插件」分组显示「Relay」设置页，灵动岛新增展开页 `plugin:dev.zisla.shortcuts-panel`（复用 `large` / `system` 401 pt 布局，支持在「灵动岛功能顺序」中调整位置）。插件复用 `AppleShortcutService`：`list()` 使用 `AIAgentProcessRunner`（`standardInput: nil`），启动或停用时不会自动执行 `shortcuts list`，仅在首次打开设置页或灵动岛模块以及手动点击「刷新」时读取；`run()` 通过伪终端（`openpty` 同时挂载标准输入输出，确保 `isatty(0)` 与 `isatty(1)` 均为 `1`）启动 `/usr/bin/shortcuts run <UUID>`，并保留独立 `stderr` 管道以捕获与净化错误信息，同时在父进程立即关闭子端 FD、异步排空 PTY 输出、支持超时与任务取消以及 `openpty` 失败时直接报错。用户可以固定/取消固定常用快捷指令、通过拖动或上下按钮调整顺序、为每条固定指令自定义 SF Symbol 图标与强调色；灵动岛模块采用固定双列列表布局，提供快速搜索、刷新按钮及可关闭的最新运行失败横幅（行内仅保留状态图标、红色边框与完整 tooltip，避免窄行截断报错）。点击指令后异步执行并显示进度指示，阻止同一指令并发重复启动，并在收起态通过 `SideNoticeQueue` 展示运行中、已完成与失败反馈。停用插件会立即取消进行中的刷新与运行任务、清空瞬时状态与收起态通知并回退当前页面。固定配置通过原子写入保存在 `~/Library/Application Support/zisla/ShortcutsPanel/pins.json`，解码时向后兼容并忽略旧版 `layout` 字段以及损坏或重复条目，刷新后已删除的指令会标记为「已缺失」。
 
+## Invert（滚轮反转）
+
+在「设置 → 插件」启用 Invert（`dev.zisla.scroll-reverser`，默认关闭，本机插件清单不可覆盖）。启用后，侧栏「插件」分组显示「Invert」独立设置页；插件目录与命令面板保留 `Invert`、`Scroll Reverser`、`滚轮反转`、`自然滚动`、`鼠标`、`触控板` 搜索词，命令面板始终保留开关（关闭状态下也可直接重新开启）。
+
+- 通过 `CGEventTap` 区分鼠标滚动（离散滚轮 `isContinuous == 0`，以及 `scrollPhase == 0 && momentumPhase == 0` 的连续平滑滚动鼠标）与触控板／妙控鼠标（`isContinuous != 0` 且 `scrollPhase != 0 || momentumPhase != 0`），提供四项独立开关：反转鼠标垂直滚动（默认开启）、反转鼠标水平滚动、反转触控板垂直滚动、反转触控板水平滚动。
+- 反转时忽略所启用轴增量全为 `0` 的事件（如阶段结束、惯性结束或合成零增量事件），并按 Pilotmoon Scroll Reverser 顺序同步取反行 → 16.16 定点 → 点增量，防护 `Int32.min` / `Int64.min` 溢出、保持 `0` 不变。
+- 支持通过 `.app` 文件选择器和运行中应用列表维护排除列表，按 Bundle ID 忽略大小写匹配；命中的应用保持系统原始滚动方向。事件回调优先读取 `.eventTargetUnixProcessID` 并查询锁保护的 `[pid_t: String]` 映射表（在 `start()` 通过 `NSWorkspace.shared.runningApplications` 初始化，并由 `didLaunchApplicationNotification` / `didTerminateApplicationNotification` 增量维护），仅在 `targetPID <= 0` 或未命中时回退至缓存的活跃应用 Bundle ID，回调内不发起同步 IPC 或 AppKit 调用。
+- 仅需辅助功能权限（不再请求或展示输入监控权限）；仅在用户主动开启插件或点击授权按钮时请求权限，启动阶段不会弹出系统权限请求。正常运行时设置页不显示顶部状态卡片或权限卡片，仅在缺少辅助功能权限或监听启动失败时于顶部展示一条精简提示卡片（含「打开系统设置」或「重试」按钮）。`ScrollReverserPlugin` 监听 `NSApplication.didBecomeActiveNotification`，授权返回 Zisla 后无需进入子页面即可自动启动监听，禁用状态下也会刷新权限状态；处理 `.tapDisabledByTimeout` 与 `.tapDisabledByUserInput` 自动重新启用事件监听；停用、退出应用或对象销毁时，依次解绑回调上下文、移除活跃应用与进程生命周期监听、禁用 tap、移除 `CFRunLoopSource` 并调用 `CFMachPortInvalidate`。
+
 ## 扩展接口设计
 
 一个插件对应一个功能。它可以提供一个展开页、一个收起态来源、若干设置项，也可以省略其中任意一项。默认情况下，每项贡献都排在同一范围的全部内置项之后。用户分别调整展开页、收起态和设置的排序。

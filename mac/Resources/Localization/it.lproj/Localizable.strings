@@ -4778,6 +4778,23 @@
 "%@ 正在运行" = "%@ è in esecuzione";
 "%@ 运行失败：%@" = "Esecuzione di %@ non riuscita: %@";
 
+"Invert" = "Invert";
+"滚轮反转" = "Inverti scorrimento";
+"独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Inverte in modo indipendente lo scorrimento verticale e orizzontale di mouse e trackpad, con esclusioni per app.";
+"需要辅助功能权限才能反转滚动方向。" = "È richiesta l’autorizzazione Accessibilità per invertire lo scorrimento.";
+"无法启动滚动事件监听，请检查辅助功能权限。" = "Impossibile avviare il monitoraggio dello scorrimento. Controlla l’autorizzazione Accessibilità.";
+"滚动方向" = "Direzione di scorrimento";
+"反转鼠标垂直滚动" = "Inverti scorrimento verticale del mouse";
+"反转鼠标水平滚动" = "Inverti scorrimento orizzontale del mouse";
+"反转触控板垂直滚动" = "Inverti scorrimento verticale del trackpad";
+"反转触控板水平滚动" = "Inverti scorrimento orizzontale del trackpad";
+"鼠标与触控板独立设置。开启对应选项后，滚动方向将立即反转。" = "Mouse e trackpad sono configurati separatamente. Le modifiche si applicano subito.";
+"排除的应用" = "App escluse";
+"在以下应用中保持系统原始滚动方向（按 Bundle ID 匹配，忽略大小写）。" = "Mantiene la direzione di scorrimento di sistema in queste app (ID bundle senza distinzione tra maiuscole e minuscole).";
+"从运行中应用添加" = "Aggiungi dalle app attive";
+"暂无排除的应用" = "Nessuna app esclusa";
+"没有可添加的运行中应用" = "Nessuna app attiva disponibile da aggiungere";
+
 "开启语音跟随" = "Attiva scorrimento vocale";
 "停止语音跟随" = "Interrompi scorrimento vocale";
 "正在准备语音跟随…" = "Preparazione scorrimento vocale…";

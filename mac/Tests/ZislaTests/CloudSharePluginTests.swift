@@ -398,6 +398,122 @@ struct CloudSharePluginTests {
     }
 
     @Test @MainActor
+    func cancelledUploadUnwindDoesNotEraseSecondUploadStagingDirectory() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-stage-overlap-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let folderURL = root.appendingPathComponent("folder", isDirectory: true)
+        let tempDir = root.appendingPathComponent("tmp", isDirectory: true)
+        try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        let item = FileShelfItem(
+            id: UUID(),
+            url: folderURL,
+            addedAt: Date(),
+            bookmarkData: try ShelfDropPreset.Destination.makeBookmark(for: folderURL)
+        )
+
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let settingsStore = FeatureSettingsStore(defaults: defaults)
+        settingsStore.settings.cloudShareEnabled = true
+        let invocation = OSAllocatedUnfairLock(initialState: 0)
+        let firstStarted = AsyncStream<URL>.makeStream()
+        let secondStarted = AsyncStream<URL>.makeStream()
+        let secondFinished = AsyncStream<Void>.makeStream()
+        let firstGate = OSAllocatedUnfairLock<(released: Bool, continuation: CheckedContinuation<Void, Never>?)>(
+            initialState: (false, nil)
+        )
+        let secondGate = OSAllocatedUnfairLock<(released: Bool, continuation: CheckedContinuation<Void, Never>?)>(
+            initialState: (false, nil)
+        )
+        let releaseGate: @Sendable (OSAllocatedUnfairLock<(released: Bool, continuation: CheckedContinuation<Void, Never>?)>) -> Void = { gate in
+            let continuation = gate.withLock { state -> CheckedContinuation<Void, Never>? in
+                state.released = true
+                defer { state.continuation = nil }
+                return state.continuation
+            }
+            continuation?.resume()
+        }
+
+        let plugin = CloudSharePlugin(
+            shelf: FileShelfStore(storageURL: root.appendingPathComponent("shelf.json")),
+            settingsStore: settingsStore,
+            persistence: CloudSharePersistence(directory: root.appendingPathComponent("state")),
+            credentialStore: InMemoryCredentialStore(),
+            s3Provider: S3CloudShareProvider(transport: RecordingHTTPTransport(statusCodes: [])),
+            temporaryDirectory: tempDir,
+            archive: { _, destination in
+                let number = invocation.withLock { count -> Int in
+                    count += 1
+                    return count
+                }
+                let stagingDir = destination.deletingLastPathComponent()
+                if number == 1 {
+                    firstStarted.continuation.yield(stagingDir)
+                    firstStarted.continuation.finish()
+                    await withCheckedContinuation { continuation in
+                        let shouldResume = firstGate.withLock { state -> Bool in
+                            if !state.released { state.continuation = continuation }
+                            return state.released
+                        }
+                        if shouldResume { continuation.resume() }
+                    }
+                } else {
+                    defer {
+                        secondFinished.continuation.yield()
+                        secondFinished.continuation.finish()
+                    }
+                    secondStarted.continuation.yield(stagingDir)
+                    secondStarted.continuation.finish()
+                    await withCheckedContinuation { continuation in
+                        let shouldResume = secondGate.withLock { state -> Bool in
+                            if !state.released { state.continuation = continuation }
+                            return state.released
+                        }
+                        if shouldResume { continuation.resume() }
+                    }
+                }
+            }
+        )
+        defer {
+            releaseGate(firstGate)
+            releaseGate(secondGate)
+            plugin.shutdown()
+        }
+
+        plugin.startUpload(items: [item])
+        var firstIterator = firstStarted.stream.makeAsyncIterator()
+        let firstDir = try #require(await firstIterator.next())
+
+        plugin.cancelUpload()
+        plugin.startUpload(items: [item])
+        var secondIterator = secondStarted.stream.makeAsyncIterator()
+        let secondDir = try #require(await secondIterator.next())
+
+        #expect(firstDir != secondDir)
+        #expect(FileManager.default.fileExists(atPath: secondDir.path))
+
+        // Let upload #1 unwind and clear its own slot before shutdown runs.
+        releaseGate(firstGate)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while FileManager.default.fileExists(atPath: firstDir.path), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(!FileManager.default.fileExists(atPath: firstDir.path))
+        #expect(FileManager.default.fileExists(atPath: secondDir.path))
+
+        plugin.shutdown()
+        #expect(!FileManager.default.fileExists(atPath: secondDir.path))
+
+        releaseGate(secondGate)
+        for await _ in secondFinished.stream { break }
+    }
+
+    @Test @MainActor
     func switchingSelectionResetsUploadStateAndReopeningSameWindowPreservesReady() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-sel-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

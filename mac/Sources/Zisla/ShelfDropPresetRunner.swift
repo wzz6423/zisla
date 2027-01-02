@@ -261,9 +261,17 @@ struct ShelfDropPresetRunner: Sendable {
                 let suffix = "-\(index)"
                 let ext = original.pathExtension
                 let ending = ext.isEmpty ? suffix : suffix + "." + ext
-                var stem = original.deletingPathExtension
-                while !stem.isEmpty, stem.utf8.count + ending.utf8.count > 255 { stem.removeLast() }
-                candidate = stem + ending
+                if ending.utf8.count >= 255 {
+                    var truncated = name
+                    while !truncated.isEmpty, truncated.utf8.count + suffix.utf8.count > 255 {
+                        truncated.removeLast()
+                    }
+                    candidate = truncated + suffix
+                } else {
+                    var stem = original.deletingPathExtension
+                    while !stem.isEmpty, stem.utf8.count + ending.utf8.count > 255 { stem.removeLast() }
+                    candidate = stem + ending
+                }
             }
             let output = directory.appendingPathComponent(candidate)
             if moving {

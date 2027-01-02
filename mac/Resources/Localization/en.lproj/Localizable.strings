@@ -4778,6 +4778,23 @@
 "%@ 正在运行" = "%@ is running";
 "%@ 运行失败：%@" = "%@ failed: %@";
 
+"Invert" = "Invert";
+"滚轮反转" = "Scroll Reverser";
+"独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Independently reverse vertical and horizontal scrolling for mouse and trackpad, with per-app exclusions.";
+"需要辅助功能权限才能反转滚动方向。" = "Accessibility permission is required to reverse scrolling.";
+"无法启动滚动事件监听，请检查辅助功能权限。" = "Could not start scroll event monitoring. Check Accessibility permission.";
+"滚动方向" = "Scroll direction";
+"反转鼠标垂直滚动" = "Reverse mouse vertical scroll";
+"反转鼠标水平滚动" = "Reverse mouse horizontal scroll";
+"反转触控板垂直滚动" = "Reverse trackpad vertical scroll";
+"反转触控板水平滚动" = "Reverse trackpad horizontal scroll";
+"鼠标与触控板独立设置。开启对应选项后，滚动方向将立即反转。" = "Mouse and trackpad are configured separately. Changes apply immediately.";
+"排除的应用" = "Excluded apps";
+"在以下应用中保持系统原始滚动方向（按 Bundle ID 匹配，忽略大小写）。" = "Keep the system scroll direction in these apps (matched case-insensitively by bundle ID).";
+"从运行中应用添加" = "Add from running apps";
+"暂无排除的应用" = "No excluded apps";
+"没有可添加的运行中应用" = "No running apps available to add";
+
 "开启语音跟随" = "Enable Voice Follow";
 "停止语音跟随" = "Stop Voice Follow";
 "正在准备语音跟随…" = "Preparing Voice Follow…";
