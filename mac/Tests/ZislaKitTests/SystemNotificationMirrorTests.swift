@@ -329,6 +329,99 @@ struct SystemNotificationMirrorTests {
     }
 
     @Test
+    func resolvesMultiWordAppPrefixWithoutSubstringCollisionOrFalseSelfDrop() throws {
+        let fixture = Fixture()
+
+        let chrome = try #require(SystemNotificationMirror.parse(
+            .init(
+                subrole: "AXNotificationCenterBanner",
+                title: nil,
+                description: "Google Chrome Chrome, Update ready",
+                appIconDescription: nil,
+                staticTexts: ["Chrome", "Update ready"]
+            ),
+            resolveApplication: fixture.resolveApp,
+            ownBundleIdentifiers: fixture.ownBundles,
+            ownApplicationNames: fixture.ownNames
+        ))
+        #expect(chrome.appName == "Google Chrome")
+        #expect(chrome.appBundleIdentifier == "com.google.chrome")
+        #expect(chrome.title == "Chrome")
+        #expect(chrome.body == "Update ready")
+
+        let helper = try #require(SystemNotificationMirror.parse(
+            .init(
+                subrole: "AXNotificationCenterBanner",
+                title: nil,
+                description: "Zisla Helper Helper, Background sync done",
+                appIconDescription: nil,
+                staticTexts: ["Helper", "Background sync done"]
+            ),
+            resolveApplication: fixture.resolveApp,
+            ownBundleIdentifiers: fixture.ownBundles,
+            ownApplicationNames: fixture.ownNames
+        ))
+        #expect(helper.appName == "Zisla Helper")
+        #expect(helper.appBundleIdentifier == "dev.wzz.zisla.helper")
+        #expect(helper.title == "Helper")
+        #expect(helper.body == "Background sync done")
+    }
+
+    @Test
+    func resolvesDescriptionPrefixWhenTitleExceedsBodyMaxLength() throws {
+        let fixture = Fixture()
+        let longTitle = String(repeating: "a", count: 130)
+        let parsed = try #require(SystemNotificationMirror.parse(
+            .init(
+                subrole: "AXNotificationCenterBanner",
+                title: nil,
+                description: "Google Chrome \(longTitle), Update ready",
+                appIconDescription: nil,
+                staticTexts: [longTitle, "Update ready"]
+            ),
+            resolveApplication: fixture.resolveApp,
+            ownBundleIdentifiers: fixture.ownBundles,
+            ownApplicationNames: fixture.ownNames
+        ))
+        #expect(parsed.appName == "Google Chrome")
+        #expect(parsed.appBundleIdentifier == "com.google.chrome")
+        #expect(parsed.title == String(repeating: "a", count: SystemNotificationMirror.titleMaxLength) + "…")
+        #expect(parsed.body == "Update ready")
+    }
+
+    @Test
+    func cachesParsedBannersAcrossRepeatedLayoutEventsAndInvalidatesOnChange() throws {
+        let fixture = Fixture()
+        fixture.windows[101] = [fixture.bannerWindow(appIcon: "Slack", texts: ["Alice", "Build passed"])]
+        let mirror = SystemNotificationMirror(dependencies: fixture.dependencies)
+        defer { mirror.stop() }
+        var received: [SystemNotificationMirror.MirroredNotification] = []
+        mirror.setEnabled(true) { received.append($0) }
+
+        #expect(fixture.resolveCalls == 1)
+        let fireEvent = try #require(fixture.eventCallbacks[101])
+        for _ in 0..<10 {
+            fireEvent()
+            fixture.flushPendingReads()
+        }
+        #expect(fixture.resolveCalls == 1)
+        #expect(received.isEmpty)
+
+        fixture.windows[101] = [fixture.bannerWindow(appIcon: "Slack", texts: ["Alice", "Deploy finished"])]
+        fireEvent()
+        fixture.flushPendingReads()
+        #expect(fixture.resolveCalls == 2)
+        #expect(received.count == 1)
+        #expect(received.first?.body == "Deploy finished")
+
+        // Changing ownApplicationNames invalidates the cached parse result for unchanged banners.
+        fixture.applicationNames = ["Zisla", "zisla", "Slack"]
+        fireEvent()
+        fixture.flushPendingReads()
+        #expect(fixture.resolveCalls == 3)
+    }
+
+    @Test
     func rejectsSidebarHistoryWidgetsEmptyShellsAndSelfNotifications() throws {
         let fixture = Fixture()
         let mirror = SystemNotificationMirror(dependencies: fixture.dependencies)
@@ -568,6 +661,85 @@ struct SystemNotificationMirrorTests {
     }
 
     @Test
+    func inboxPausedExpiryCancellationRaceDoesNotPruneUntilResumed() async {
+        final class SleepGate: @unchecked Sendable {
+            private let lock = NSLock()
+            private var continuations: [CheckedContinuation<Void, Error>] = []
+            private(set) var waits = 0
+
+            func wait() async throws {
+                try Task.checkCancellation()
+                try await withCheckedThrowingContinuation { continuation in
+                    lock.withLock {
+                        waits += 1
+                        continuations.append(continuation)
+                    }
+                }
+            }
+
+            func resumeAll() {
+                let pending = lock.withLock {
+                    let current = continuations
+                    continuations.removeAll()
+                    return current
+                }
+                for continuation in pending {
+                    continuation.resume(returning: ())
+                }
+            }
+        }
+
+        var currentTime = Date(timeIntervalSince1970: 2_000)
+        let sleepGate = SleepGate()
+        defer { sleepGate.resumeAll() }
+        let inbox = MirroredNotificationInbox(
+            retentionSeconds: 60,
+            maxPerSource: 3,
+            maxTotal: 5,
+            now: { currentTime },
+            sleeper: { _ in try await sleepGate.wait() }
+        )
+
+        func makeNotice(_ id: String) -> IslandNotice {
+            SystemNotificationMirror.MirroredNotification(
+                id: id,
+                appName: "Slack",
+                appBundleIdentifier: "com.tinyspeck.slackmacgap",
+                title: "Title \(id)",
+                body: "Body \(id)",
+                createdAt: currentTime
+            ).makeNotice()
+        }
+
+        // Resume sleepGate and synchronously pause before the expiry task runs.
+        inbox.append(makeNotice("race"))
+        for _ in 0..<4 { await Task.yield() }
+        currentTime.addTimeInterval(120)
+        sleepGate.resumeAll()
+        inbox.setExpiryPaused(true)
+        for _ in 0..<4 { await Task.yield() }
+        #expect(inbox.notifications.map(\.id) == ["system-notification-race"])
+
+        // Direct pruneExpired while paused must also retain the entry.
+        inbox.pruneExpired()
+        #expect(inbox.notifications.map(\.id) == ["system-notification-race"])
+
+        inbox.setExpiryPaused(false)
+        #expect(inbox.isEmpty)
+
+        // Cancelling a resumed expiry task via replacement must not trigger an extra reschedule.
+        inbox.append(makeNotice("old"))
+        for _ in 0..<4 { await Task.yield() }
+        let waitsAfterOld = sleepGate.waits
+        sleepGate.resumeAll()
+        inbox.remove(id: "system-notification-old")
+        inbox.append(makeNotice("new"))
+        for _ in 0..<4 { await Task.yield() }
+        #expect(inbox.notifications.map(\.id) == ["system-notification-new"])
+        #expect(sleepGate.waits == waitsAfterOld + 1)
+    }
+
+    @Test
     func sideNoticeQueueDismissNotifiesCallbackWhileRemoveDoesNot() {
         let queue = SideNoticeQueue()
         defer { queue.removeAll() }
@@ -603,6 +775,7 @@ struct SystemNotificationMirrorTests {
         var windows: [pid_t: [SystemNotificationMirror.WindowSnapshot]] = [:]
         var processReads = 0
         var windowReads = 0
+        var resolveCalls = 0
         var cancelledReads = 0
         var observerUnavailable = false
         var processChanged: (@MainActor () -> Void)?
@@ -614,6 +787,7 @@ struct SystemNotificationMirrorTests {
         var uptime: TimeInterval = 100
         let ownBundles: Set<String> = ["dev.wzz.zisla", "com.wzz.zisla"]
         let ownNames: Set<String> = ["zisla"]
+        var applicationNames: Set<String> = ["Zisla", "zisla"]
 
         var dependencies: SystemNotificationMirror.Dependencies {
             .init(
@@ -640,7 +814,7 @@ struct SystemNotificationMirrorTests {
                 },
                 resolveApplication: self.resolveApp,
                 ownBundleIdentifiers: { self.ownBundles },
-                ownApplicationNames: { ["Zisla", "zisla"] },
+                ownApplicationNames: { self.applicationNames },
                 scheduleCoalescedRead: { action in
                     let id = self.nextReadID
                     self.nextReadID += 1
@@ -673,12 +847,15 @@ struct SystemNotificationMirrorTests {
         }
 
         func resolveApp(_ candidate: String) -> SystemNotificationMirror.ResolvedApplication? {
-            switch candidate.lowercased() {
+            resolveCalls += 1
+            return switch candidate.lowercased() {
             case "slack": .init(displayName: "Slack", bundleIdentifier: "com.tinyspeck.slackmacgap")
             case "mail": .init(displayName: "Mail", bundleIdentifier: "com.apple.mail")
             case "calendar": .init(displayName: "Calendar", bundleIdentifier: "com.apple.iCal")
+            case "google chrome": .init(displayName: "Google Chrome", bundleIdentifier: "com.google.chrome")
             case "脚本编辑器": .init(displayName: "脚本编辑器", bundleIdentifier: "com.apple.ScriptEditor2")
             case "zisla": .init(displayName: "Zisla", bundleIdentifier: "dev.wzz.zisla")
+            case "zisla helper": .init(displayName: "Zisla Helper", bundleIdentifier: "dev.wzz.zisla.helper")
             case "selfalias": .init(displayName: "SelfAlias", bundleIdentifier: "dev.wzz.zisla")
             default: nil
             }
