@@ -225,7 +225,7 @@ export const es = createCatalog({
       media: {
         title: 'Medios y sonidos ambientales del sistema',
         description:
-          'Controla lo que se reproduce desde la parte superior de la isla o elige un sonido ambiental de macOS. Puede detenerse al bloquear la pantalla, iniciar el salvapantallas o dormir el monitor. Elige una onda o un brillo de portada; el progreso también aparece en los diseños compactos y flotantes. Consulta todos los artistas de la canción y sigue la letra al ritmo de la música.',
+          'Controla lo que se reproduce desde la parte superior de la isla o elige un sonido ambiental de macOS. Puede detenerse al bloquear la pantalla, iniciar el salvapantallas o dormir el monitor. Elige una onda o un brillo de portada; el progreso también aparece en los diseños compactos y flotantes. Consulta todos los artistas de la canción y sigue la letra al ritmo de la música. En estado contraído, el modo detallado vuelve automáticamente al modo compacto cuando no hay letra sincronizada o se reproduce un vídeo. Si faltan metadatos globales de MediaRemote o pertenecen a otra aplicación, zisla consulta la aplicación de audio activa por su identificador de paquete para mostrar el título del contenido antes de recurrir al nombre de la aplicación.',
         detail: 'Control de reproducción · Letras sincronizadas · Parada automática',
       },
       browserDownloads: {

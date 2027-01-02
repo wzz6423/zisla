@@ -102,11 +102,9 @@ struct CompactPillStatusContent: View {
     ) -> String {
         if presentation.isMedia, settings.mediaCompactStyle == .detailed,
            settings.mediaShowLyricsAndInfo, let item {
-            if !item.isVideo {
-                return item.lyrics?.currentLine(at: item.elapsedTime(at: date) ?? 0)?
-                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            }
-            return MediaTextFormatting.lyricLine(item, lyrics: item.lyrics, date: date)
+            guard item.hasSyncedLyrics else { return "" }
+            return item.lyrics?.currentLine(at: item.elapsedTime(at: date) ?? 0)?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         }
         return presentation.text
     }
@@ -318,14 +316,44 @@ struct CompactPillStatusContent: View {
         .environment(\.layoutDirection, presentation.priority == .focusCountdown ? .leftToRight : layoutDirection)
     }
 
-    private var accessibilityDescription: String {
+    nonisolated static func accessibilityDescription(
+        for presentation: CompactPillStatusPresentation,
+        item: NowPlayingSnapshot?,
+        text: String,
+        showsDismissButton: Bool
+    ) -> String {
         if presentation.priority == .updateAvailable {
             return AppLocalization.text("%@有可用更新", presentation.notice.title)
         }
         if showsDismissButton { return text }
-        let identity = presentation.showsMediaIdentity && item?.isVideo == false
+        let identity = presentation.showsMediaIdentity && item?.hasSyncedLyrics == true
             ? item.map(MediaTextFormatting.titleArtistText) : nil
-        return [identity ?? presentation.notice.title, text].filter { !$0.isEmpty }.joined(separator: " ")
+        let title: String
+        if let identity {
+            title = identity
+        } else if presentation.isMedia {
+            let trimmedItemTitle = item?.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmedDetail = presentation.notice.detail?.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let trimmedItemTitle, !trimmedItemTitle.isEmpty {
+                title = trimmedItemTitle
+            } else if let trimmedDetail, !trimmedDetail.isEmpty {
+                title = trimmedDetail
+            } else {
+                title = presentation.notice.title
+            }
+        } else {
+            title = presentation.notice.title
+        }
+        return [title, text].filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    private var accessibilityDescription: String {
+        Self.accessibilityDescription(
+            for: presentation,
+            item: item,
+            text: text,
+            showsDismissButton: showsDismissButton
+        )
     }
 
     @ViewBuilder

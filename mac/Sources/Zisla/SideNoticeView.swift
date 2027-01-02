@@ -340,7 +340,8 @@ struct CompactStatusBarView: View {
             || (settingsStore.settings.islandShowMoreInformation && mediaNotice != nil))
             && settingsStore.settings.mediaCompactStyle == .detailed
             && settingsStore.settings.mediaShowLyricsAndInfo
-            && media.snapshot?.hasActiveTimedLyrics == true
+            && media.snapshot?.isPlaying == true
+            && media.snapshot?.hasSyncedLyrics == true
     }
 
     @ViewBuilder
@@ -349,7 +350,9 @@ struct CompactStatusBarView: View {
             for: presentationNotices,
             settings: settings,
             browserDownloadCount: settingsStore.settings.showsBrowserDownloadProgress
-                ? browserDownloads.snapshots.count : 0
+                ? browserDownloads.snapshots.count : 0,
+            systemMonitorAvailable: displayState.systemMonitorAvailable,
+            mediaItem: media.snapshot
         )
         if let notice = recordingOperationNotice {
             let layout = displayState.islandEdge.isVertical
@@ -429,7 +432,8 @@ struct CompactStatusBarView: View {
         guard settingsStore.settings.mediaCompactStyle == .detailed,
               mediaNotice != nil,
               let snapshot = media.snapshot,
-              snapshot.isPlaying
+              snapshot.isPlaying,
+              snapshot.hasSyncedLyrics
         else { return nil }
         return snapshot
     }
@@ -449,6 +453,14 @@ struct CompactStatusBarView: View {
     var recordingOperationNotice: IslandNotice? {
         SideNoticeLayoutEngine.screenRecordingOperationNotice(for: presentationNotices,
                                                               settings: settings)
+    }
+
+    private var devPortsBadgeNotice: IslandNotice? {
+        SideNoticeLayoutEngine.devPortsBadgeNotice(
+            for: presentationNotices,
+            settings: settings,
+            systemMonitorAvailable: displayState.systemMonitorAvailable
+        )
     }
 
     private var focusCountdownNotice: IslandNotice? {
@@ -767,7 +779,23 @@ struct CompactStatusBarView: View {
                 CompactAIAccountBalanceBar(notice: notice, height: height, edge: displayState.islandEdge)
             }
         case .systemMonitor, nil:
-            EmptyView()
+            if selectedCompactStatusPriority == nil, let devPortsBadgeNotice {
+                HStack(spacing: 0) {
+                    CompactDevPortsWing(
+                        notice: devPortsBadgeNotice,
+                        side: .left,
+                        height: height,
+                        usesTransparentBackground: compactWingsUseTransparentBackground
+                    )
+                    Spacer(minLength: 0)
+                    CompactDevPortsWing(
+                        notice: devPortsBadgeNotice,
+                        side: .right,
+                        height: height,
+                        usesTransparentBackground: compactWingsUseTransparentBackground
+                    )
+                }
+            }
         }
     }
 }
@@ -1349,8 +1377,16 @@ private struct CompactMediaWing: View {
         .background(usesTransparentBackground ? Color.clear : Color.black, in: CompactAIWingShape(side: side))
         .contentShape(CompactAIWingShape(side: side))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(AppLocalization.text("正在播放 %@", notice.title)))
-        .help(AppLocalization.text("正在播放：%@", notice.title))
+        .accessibilityLabel(Text(AppLocalization.text("正在播放 %@", accessibilityTitle)))
+        .help(AppLocalization.text("正在播放：%@", accessibilityTitle))
+    }
+
+    private var accessibilityTitle: String {
+        if let detail = notice.detail?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !detail.isEmpty {
+            return detail
+        }
+        return notice.title
     }
 
     private var artworkSize: CGFloat {
@@ -1373,8 +1409,8 @@ private struct CompactMediaWing: View {
         .background(usesTransparentBackground ? Color.clear : Color.black, in: CompactAIWingShape(side: side))
         .contentShape(CompactAIWingShape(side: side))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(AppLocalization.text("正在播放：%@", notice.detail ?? notice.title)))
-        .help(AppLocalization.text("正在播放：%@", notice.detail ?? notice.title))
+        .accessibilityLabel(Text(AppLocalization.text("正在播放：%@", accessibilityTitle)))
+        .help(AppLocalization.text("正在播放：%@", accessibilityTitle))
     }
 
     private var sourceSymbol: String {
@@ -1951,6 +1987,38 @@ private struct CompactBrowserDownloadWing: View {
             }
         }
         return AppLocalization.text("%@ 下载完成：%@", source, notice.title)
+    }
+}
+
+private struct CompactDevPortsWing: View {
+    var notice: IslandNotice
+    var side: NoticeSide
+    var height: CGFloat
+    var usesTransparentBackground = false
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        Group {
+            if side == .left {
+                Image(systemName: notice.symbolName ?? "network")
+                    .font(.system(size: min(14, height * 0.52), weight: .semibold))
+                    .foregroundStyle(.white)
+            } else {
+                Text(verbatim: notice.detail ?? "0")
+                    .font(.system(size: min(12, height * 0.48), weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+            }
+        }
+        .padding(.horizontal, CompactStatusMetrics.horizontalContentInset)
+        .frame(
+            width: SideNoticeLayoutEngine.compactStatusWingWidth(forCount: Int(notice.detail ?? "") ?? 0),
+            height: height,
+            alignment: side == .left ? .leading : .trailing
+        )
+        .background(usesTransparentBackground ? Color.clear : Color.black, in: CompactAIWingShape(side: side))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(AppLocalization.format("Harbor %ld", locale: locale, [Int(notice.detail ?? "") ?? 0]))
     }
 }
 

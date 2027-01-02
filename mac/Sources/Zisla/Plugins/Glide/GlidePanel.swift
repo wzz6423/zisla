@@ -1598,6 +1598,7 @@ final class GlideSidePanelController {
     private(set) var panel: IslandPanel?
     private let state = GlideSidePanelState()
     private let reduceMotion: () -> Bool
+    private let reduceTransparency: () -> Bool
     private let backdropSampler = GlideBackdropSampler()
     private let sampleBackdropLuminance: BackdropLuminanceSampler
     private var lastTargetFrame: CGRect?
@@ -1617,9 +1618,11 @@ final class GlideSidePanelController {
 
     init(
         reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
+        reduceTransparency: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency },
         sampleBackdropLuminance: BackdropLuminanceSampler? = nil
     ) {
         self.reduceMotion = reduceMotion
+        self.reduceTransparency = reduceTransparency
         let sampler = backdropSampler
         self.sampleBackdropLuminance = sampleBackdropLuminance ?? { sourceRect, displayID in
             await sampler.sample(sourceRect: sourceRect, displayID: displayID)
@@ -1661,7 +1664,7 @@ final class GlideSidePanelController {
         let usesDarkInk = GlideSidePanelLayout.usesDarkForeground(
             visualStyle: settingsStore.settings.islandVisualStyle,
             surfaceTone: surfaceTone,
-            reduceTransparency: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
+            reduceTransparency: reduceTransparency(),
             backdropIsLight: state.backdropIsLight
         )
         let desiredName: NSAppearance.Name = usesDarkInk ? .aqua : .darkAqua
@@ -1693,7 +1696,7 @@ final class GlideSidePanelController {
         displayID: CGDirectDisplayID?
     ) {
         let canSample = settingsStore.settings.islandVisualStyle == .transparent
-            && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+            && !reduceTransparency()
         guard canSample,
               let displayID,
               let sourceRect = GlideBackdropLuminance.displayLocalSourceRect(panelFrame: frame, screenFrame: screenFrame) else {

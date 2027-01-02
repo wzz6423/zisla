@@ -218,6 +218,7 @@ struct GlideInferenceAndPanelTests {
 
         let controller = GlideSidePanelController(
             reduceMotion: { true },
+            reduceTransparency: { false },
             sampleBackdropLuminance: { sourceRect, _ in
                 await gate.enterAndWait(sourceRect: sourceRect)
             }

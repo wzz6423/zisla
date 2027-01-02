@@ -64,6 +64,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case agentChat
     case orbit
     case lipReading
+    case devPorts
+    case cloudShare
     case imNotifications
     case permissions
     case updates
@@ -79,7 +81,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .screenshot, .recording: .capture
         case .ai, .voice: .aiAndVoice
         case .download, .saveLocations, .scheduledCleanup, .networkProxy, .pet, .recommendations: .others
-        case .glide, .agentChat, .orbit, .lipReading, .imNotifications: .plugins
+        case .glide, .agentChat, .orbit, .lipReading, .devPorts, .cloudShare, .imNotifications: .plugins
         case .permissions: .permissions
         case .updates: .recommendationsAndUpdates
         }
@@ -121,6 +123,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .agentChat: AgentChatPlugin.titleKey
         case .orbit: IslandModuleOrder.orbit.title
         case .lipReading: LipReadingPlugin.titleKey
+        case .devPorts: DevPortsPlugin.titleKey
+        case .cloudShare: CloudSharePlugin.titleKey
         case .imNotifications: IMNotificationsPlugin.titleKey
         case .permissions: "权限"
         case .updates: "反馈与更新"
@@ -159,6 +163,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .agentChat: AgentChatPlugin.symbol
         case .orbit: IslandModule.orbit.symbol
         case .lipReading: LipReadingPlugin.symbol
+        case .devPorts: DevPortsPlugin.symbol
+        case .cloudShare: CloudSharePlugin.symbol
         case .imNotifications: IMNotificationsPlugin.symbol
         case .permissions: "lock.shield"
         case .updates: "arrow.up.circle"
@@ -178,7 +184,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var iconColor: Color {
         switch self {
         case .general, .features, .informationOthers, .keyboardSound, .permissions: Color(nsColor: .systemGray)
-        case .info, .dailyBriefing, .systemAV, .mail, .saveLocations, .networkProxy, .weather, .glide, .agentChat, .orbit, .lipReading, .imNotifications: Color(nsColor: .systemBlue)
+        case .info, .dailyBriefing, .systemAV, .mail, .saveLocations, .networkProxy, .weather, .glide, .agentChat, .orbit, .lipReading, .devPorts, .cloudShare, .imNotifications: Color(nsColor: .systemBlue)
         case .clipboardAssistant, .screenshot, .imageTools, .ai, .recommendations, .plugins: Color(nsColor: .systemIndigo)
         case .notifications, .recording, .pdfTools, .audioTools, .voice, .scheduledCleanup: Color(nsColor: .systemRed)
         case .workflow, .download, .updates: Color(nsColor: .systemGreen)
@@ -267,6 +273,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .agentChat: "对话和工具结果会发送给所选模型。"
         case .orbit: "在灵动岛管理助手、语音和定时任务。"
         case .lipReading: LipReadingPlugin.subtitleKey
+        case .devPorts: DevPortsPlugin.subtitleKey
+        case .cloudShare: CloudSharePlugin.subtitleKey
         case .imNotifications: IMNotificationsPlugin.subtitleKey
         case .permissions: "管理 zisla 使用的系统权限。"
         case .updates: "提交问题反馈、管理版本检查与自动更新。"
@@ -280,7 +288,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .general, .features, .plugins, .info, .dailyBriefing, .notifications, .workflow, .informationOthers,
              .saveLocations, .scheduledCleanup, .networkProxy, .permissions:
             return true
-        case .glide, .agentChat, .orbit, .imNotifications:
+        case .glide, .agentChat, .orbit, .devPorts, .cloudShare, .imNotifications:
             return enabledPlugins.contains(self)
         case .lipReading:
             return false
@@ -305,7 +313,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .mail:
             return settings.mailEnabled
         case .ai:
-            return settings.aiProgressEnabled || !enabledPlugins.isEmpty
+            return settings.aiProgressEnabled || !enabledPlugins.isDisjoint(with: [.glide, .agentChat, .orbit])
         case .voice:
             return settings.voiceInputEnabled
         case .pet:

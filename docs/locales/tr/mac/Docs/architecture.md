@@ -68,7 +68,7 @@ Aynı Qoder satırında “Uluslararası” ve “Çin” seçeneklerini ayrı a
 
 ## Medya algılama
 
-MediaRemote başlık, kapak, ilerleme ve oynatma denetimlerini sağlar. Core Audio 14.4+ süreç nesnesi özellikleri, uygulamanın etkin bir çıkış akışı olduğunu doğrular ve meta veri yoksa alternatif kaynak uygulamayı belirler. Süreç listeleri ve çıkış durumu, özellik dinleyicileri ile sınırlandırılmış periyodik doğrulamayı birlikte kullanır. Ses içeriği hiçbir zaman yakalanmaz; Ekran Kaydı veya Erişilebilirlik izni istenmez. Duraklatılmış, durdurulmuş ve sessize alınmış kaynaklar medya alanında tutulmaz. Süreç listesi ve çıkış için Core Audio dinleyicileri ana iş parçacığı dışında sırayla kaydedilip kaldırılır ve eski oturumların sonuçları atılır.
+MediaRemote başlık, kapak, ilerleme ve oynatma denetimlerini sağlar. Core Audio 14.4+ süreç nesnesi özellikleri, uygulamanın etkin bir çıkış akışı olduğunu doğrular ve meta veri yoksa alternatif kaynak uygulamayı belirler. Süreç listeleri ve çıkış durumu, özellik dinleyicileri ile sınırlandırılmış periyodik doğrulamayı birlikte kullanır. Ses içeriği hiçbir zaman yakalanmaz; Ekran Kaydı veya Erişilebilirlik izni istenmez. Duraklatılmış, durdurulmuş ve sessize alınmış kaynaklar medya alanında tutulmaz. Süreç listesi ve çıkış için Core Audio dinleyicileri ana iş parçacığı dışında sırayla kaydedilip kaldırılır ve eski oturumların sonuçları atılır. Daraltılmış durumda eşzamanlı şarkı sözü yoksa veya video oynatılıyorsa ayrıntılı mod otomatik olarak kompakt moda döner. Genel MediaRemote meta verileri eksikse veya başka bir uygulamayı gösteriyorsa, uygulama adına dönmeden önce oynatılan içeriğin başlığını göstermek için zisla etkin ses uygulamasını paket kimliğiyle sorgular.
 
 ## Kayıt ve uygulama karıştırma
 
