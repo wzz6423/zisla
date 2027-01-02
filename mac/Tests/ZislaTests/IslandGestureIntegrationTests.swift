@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import SwiftUI
 import Testing
 import ZislaCore
 @testable import ZislaKit
@@ -329,6 +330,272 @@ struct IslandGestureIntegrationTests {
         isExpanded = true
         #expect(!monitor.handleLocal(try makeScrollEvent(deltaX: -40, deltaY: 0, phase: .changed, timestamp: 4.0)))
         #expect(actions.count == 2)
+    }
+
+    @Test(arguments: [false, true], [NSEvent.Phase.ended, .cancelled]) @MainActor
+    func phaseEndResetsRecognizerEvenWhenExpanded(isGlobal: Bool, endPhase: NSEvent.Phase) throws {
+        var isExpanded = false
+        let noticeFrame = CGRect(x: 600, y: 860, width: 200, height: 40)
+        var actions: [IslandGestureAction] = []
+
+        let monitor = IslandGestureMonitor(
+            settingsProvider: { .default },
+            isRightToLeftProvider: { false },
+            canHandleGesture: { true },
+            expandedWindowProvider: { nil },
+            expandedHeaderHeightProvider: { 129 },
+            isExpandedProvider: { isExpanded },
+            compactWindowProvider: { _ in false },
+            collapsedContextProvider: { point in
+                guard noticeFrame.contains(point) else { return nil }
+                return IslandGestureHitContext(
+                    target: IslandGestureTarget(zone: .collapsed, hasDismissibleNotice: true),
+                    dismissalIDs: [],
+                    dismissesAppTransientMessage: false,
+                    dismissesSystemAVHUD: true,
+                    pointerLocation: point
+                )
+            },
+            onAction: { action, _ in
+                actions.append(action)
+            }
+        )
+        monitor.mouseLocationProvider = { CGPoint(x: 700, y: 880) }
+        monitor.eventWindowProvider = { _ in nil }
+
+        func deliver(_ event: NSEvent) -> Bool {
+            if isGlobal {
+                monitor.handleGlobal(event)
+                return false
+            }
+            return monitor.handleLocal(event)
+        }
+
+        // Trigger while collapsed, end while expanded, then confirm the next collapsed swipe triggers.
+        let firstSwipe = try makeScrollEvent(deltaX: -40, deltaY: 0, phase: .began, timestamp: 1.0)
+        #expect(deliver(firstSwipe) == !isGlobal)
+        #expect(actions == [.dismissNotice])
+
+        isExpanded = true
+        let firstEnd = try makeScrollEvent(deltaX: 0, deltaY: 0, phase: endPhase, timestamp: 1.05)
+        #expect(deliver(firstEnd) == false)
+
+        isExpanded = false
+        let nextSwipe = try makeScrollEvent(deltaX: -40, deltaY: 0, phase: .changed, timestamp: 1.5)
+        #expect(deliver(nextSwipe) == !isGlobal)
+        #expect(actions == [.dismissNotice, .dismissNotice])
+
+        let resetEnd = try makeScrollEvent(deltaX: 0, deltaY: 0, phase: endPhase, timestamp: 1.55)
+        #expect(deliver(resetEnd) == false)
+
+        // Accumulate sub-threshold delta while collapsed, end while expanded, then confirm a small
+        // delta in the next gesture does not combine with stale state to cross the threshold.
+        let countBeforePartial = actions.count
+        let partialSwipe = try makeScrollEvent(deltaX: -20, deltaY: 0, phase: .began, timestamp: 2.0)
+        #expect(deliver(partialSwipe) == false)
+        #expect(actions.count == countBeforePartial)
+
+        isExpanded = true
+        let partialEnd = try makeScrollEvent(deltaX: 0, deltaY: 0, phase: endPhase, timestamp: 2.05)
+        #expect(deliver(partialEnd) == false)
+
+        isExpanded = false
+        let subThreshold = try makeScrollEvent(deltaX: -14, deltaY: 0, phase: .changed, timestamp: 2.5)
+        #expect(deliver(subThreshold) == false)
+        #expect(actions.count == countBeforePartial)
+    }
+
+    @Test @MainActor
+    func momentumDiscreteAndPhaseEndEventsSkipHitTestProviders() throws {
+        let expandedWindow = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 400, height: 200),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        expandedWindow.isReleasedWhenClosed = false
+        expandedWindow.orderBack(nil)
+        defer { expandedWindow.close() }
+
+        var isExpanded = false
+        var collapsedContextCalls = 0
+        var expandedHeaderHeightCalls = 0
+        let monitor = IslandGestureMonitor(
+            settingsProvider: { .default },
+            isRightToLeftProvider: { false },
+            canHandleGesture: { true },
+            expandedWindowProvider: { expandedWindow },
+            expandedHeaderHeightProvider: {
+                expandedHeaderHeightCalls += 1
+                return 129
+            },
+            isExpandedProvider: { isExpanded },
+            compactWindowProvider: { _ in false },
+            collapsedContextProvider: { point in
+                collapsedContextCalls += 1
+                return IslandGestureHitContext(
+                    target: IslandGestureTarget(zone: .collapsed, hasDismissibleNotice: true),
+                    dismissalIDs: [],
+                    dismissesAppTransientMessage: false,
+                    pointerLocation: point
+                )
+            },
+            onAction: { _, _ in }
+        )
+        monitor.mouseLocationProvider = { CGPoint(x: 700, y: 880) }
+
+        let mainMaxY = NSScreen.screens.first?.frame.maxY ?? 900
+        let hitLocation = CGPoint(x: 100, y: mainMaxY - 100)
+        // Use .changed with momentumPhase == .changed so the momentum guard is verified independently.
+        let momentumEvents = [
+            try makeScrollEvent(deltaX: -40, deltaY: 0, phase: [], momentumPhase: .changed, timestamp: 1.0, location: hitLocation),
+            try makeScrollEvent(deltaX: -40, deltaY: 0, phase: .changed, momentumPhase: .changed, timestamp: 1.1, location: hitLocation),
+        ]
+        let discreteEvent = try makeScrollEvent(deltaX: -40, deltaY: 0, phase: [], isContinuous: false, timestamp: 2.0, location: hitLocation)
+        let endedEvent = try makeScrollEvent(deltaX: 0, deltaY: 0, phase: .ended, timestamp: 3.0, location: hitLocation)
+        let events = momentumEvents + [discreteEvent, endedEvent]
+
+        // Ensure synthesized location lands inside expandedWindow so removing a fast-path triggers expandedHeaderHeightProvider.
+        let contentView = try #require(expandedWindow.contentView)
+        #expect(contentView.bounds.contains(contentView.convert(endedEvent.locationInWindow, from: nil)))
+
+        isExpanded = false
+        monitor.eventWindowProvider = { _ in nil }
+        for event in events {
+            #expect(!monitor.handleLocal(event))
+            monitor.handleGlobal(event)
+        }
+        #expect(collapsedContextCalls == 0)
+        #expect(expandedHeaderHeightCalls == 0)
+
+        isExpanded = true
+        monitor.eventWindowProvider = { _ in expandedWindow }
+        for event in events {
+            #expect(!monitor.handleLocal(event))
+            monitor.handleGlobal(event)
+        }
+        #expect(collapsedContextCalls == 0)
+        #expect(expandedHeaderHeightCalls == 0)
+    }
+
+    @Test @MainActor
+    func compactGestureTargetReturnsNilForBubbleGapAndRetractedBubbleDuringSettleWindow() async throws {
+        let suiteName = "IslandGestureIntegrationTests.BubbleBounds.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        let queue = SideNoticeQueue()
+        let sweep = AIResultSweepController()
+        let media = NowPlayingService(loadLyrics: { _, _, _ in .init(lyrics: nil, artistName: nil) })
+        let downloads = BrowserDownloadMonitor(directories: [], eventPaths: [])
+        let settings = FeatureSettingsStore(defaults: defaults)
+        settings.settings.islandLayoutStyle = .notch
+        settings.settings.sideNoticesEnabled = true
+        settings.settings.collapsedIslandBubblesEnabled = true
+
+        let now = Date(timeIntervalSince1970: 1_000)
+        media.publishSnapshot(NowPlayingSnapshot(
+            title: "Song",
+            artist: "Artist",
+            album: nil,
+            artworkData: nil,
+            duration: 60,
+            elapsedTime: 10,
+            timestamp: now,
+            isPlaying: true,
+            supportsControls: true
+        ))
+
+        let snapshot = ScreenSnapshot(
+            displayID: 7,
+            frame: CGRect(x: 20_000, y: 0, width: 1512, height: 982),
+            visibleFrame: CGRect(x: 20_000, y: 0, width: 1512, height: 950),
+            safeAreaInsets: ScreenInsets(top: 32),
+            auxiliaryTopLeftArea: CGRect(x: 20_000, y: 950, width: 716, height: 32),
+            auxiliaryTopRightArea: CGRect(x: 20_796, y: 950, width: 716, height: 32)
+        )
+
+        var pendingResize: CheckedContinuation<Void, Never>?
+        var recordedDelays: [Duration] = []
+        let presenter = SideNoticePresenter(
+            queue: queue,
+            resultSweep: sweep,
+            media: media,
+            pomodoro: PomodoroService(notificationRequestHandler: { _ in }, defaults: defaults),
+            browserDownloads: downloads,
+            settingsStore: settings,
+            languageStore: AppLanguageStore(defaults: defaults),
+            displayIDs: [snapshot.displayID],
+            isScreenLocked: true,
+            now: { now },
+            reduceMotion: { false },
+            waitForCompactResize: { delay in
+                recordedDelays.append(delay)
+                await withCheckedContinuation { continuation in
+                    pendingResize = continuation
+                }
+            },
+            screenSnapshotProvider: { [snapshot] }
+        )
+        presenter.isCompactPanelOccluded = { _, _ in false }
+        defer {
+            pendingResize?.resume()
+            pendingResize = nil
+            presenter.stop()
+            queue.removeAll()
+            sweep.cancel()
+            media.stop()
+            downloads.stop()
+            settings.flushPendingChanges()
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let mediaNotice = IslandNotice(id: "media-active-1", title: "Song", side: .left, createdAt: now)
+        let bubbleNotice = IslandNotice(id: "ordinary-bubble-1", title: "Alert", side: .right, createdAt: now)
+        queue.enqueue(mediaNotice, expiresAfter: nil)
+        queue.enqueue(bubbleNotice, expiresAfter: nil)
+        presenter.setScreenLocked(false)
+
+        let host = try #require(NSApp.windows.compactMap {
+            $0.contentView as? NSHostingView<AppLanguageEnvironment<CompactStatusBarView>>
+        }.first { $0.rootView.content.settingsStore === settings })
+        let state = host.rootView.content.displayState
+        let mainFrame = try #require(state.compactLayout?.frame)
+        let activeBubble = try #require(state.bubbles.first { $0.id == bubbleNotice.id })
+        #expect(activeBubble.side == .right)
+
+        let mainCenter = CGPoint(x: mainFrame.midX, y: mainFrame.midY)
+        let gapPoint = CGPoint(x: mainFrame.maxX + CollapsedIslandBubbles.gap / 2, y: mainFrame.midY)
+        let bubbleCenter = CGPoint(
+            x: mainFrame.maxX + CollapsedIslandBubbles.gap + activeBubble.width / 2,
+            y: mainFrame.midY
+        )
+
+        let mainHit = try #require(presenter.compactGestureTarget(at: mainCenter))
+        #expect(mainHit.target.hasMediaControls)
+        #expect(mainHit.dismissalIDs.isEmpty)
+
+        let bubbleHit = try #require(presenter.compactGestureTarget(at: bubbleCenter))
+        #expect(bubbleHit.dismissalIDs == [bubbleNotice.id])
+
+        #expect(presenter.compactGestureTarget(at: gapPoint) == nil)
+
+        // Dismiss the bubble and drive the panel update so the 440ms settle window stays open.
+        presenter.dismissNotices(ids: [bubbleNotice.id])
+        presenter.setStatusIcons([])
+        #expect(state.bubbles.isEmpty)
+        #expect(state.recyclingBubbles.map(\.id) == [bubbleNotice.id])
+        let occupiedDuringSettle = try #require(presenter.occupiedCompactFrame(on: snapshot.displayID))
+        #expect(occupiedDuringSettle.contains(bubbleCenter))
+
+        await Task.yield()
+        #expect(recordedDelays == [ZislaMotion.islandBubbleSettleDelay])
+
+        #expect(presenter.compactGestureTarget(at: bubbleCenter) == nil)
+        #expect(presenter.compactGestureTarget(at: gapPoint) == nil)
+        let settledMainHit = try #require(presenter.compactGestureTarget(at: mainCenter))
+        #expect(settledMainHit.target.hasMediaControls)
+
+        pendingResize?.resume()
+        pendingResize = nil
     }
 
     @Test @MainActor
@@ -723,7 +990,10 @@ struct IslandGestureIntegrationTests {
         deltaX: Int32,
         deltaY: Int32,
         phase: NSEvent.Phase,
-        timestamp: TimeInterval
+        momentumPhase: NSEvent.Phase = [],
+        isContinuous: Bool = true,
+        timestamp: TimeInterval,
+        location: CGPoint? = nil
     ) throws -> NSEvent {
         let cgEvent = try #require(CGEvent(
             scrollWheelEvent2Source: nil,
@@ -734,7 +1004,10 @@ struct IslandGestureIntegrationTests {
             wheel3: 0
         ))
         cgEvent.timestamp = CGEventTimestamp(timestamp * 1_000_000_000)
-        cgEvent.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+        if let location {
+            cgEvent.location = location
+        }
+        cgEvent.setIntegerValueField(.scrollWheelEventIsContinuous, value: isContinuous ? 1 : 0)
         let cgPhase: Int64 = switch phase {
         case .began: 1
         case .changed: 2
@@ -742,10 +1015,19 @@ struct IslandGestureIntegrationTests {
         case .cancelled: 8
         default: 0
         }
+        let cgMomentumPhase: Int64 = switch momentumPhase {
+        case .began: 1
+        case .changed: 2
+        case .ended: 3
+        default: 0
+        }
         // CoreGraphics kCGScrollWheelEventScrollPhase (99) uses CGScrollPhase bitmask values.
         cgEvent.setIntegerValueField(CGEventField(rawValue: 99)!, value: cgPhase)
+        // CoreGraphics kCGScrollWheelEventMomentumPhase (123) uses CGMomentumScrollPhase enum values.
+        cgEvent.setIntegerValueField(CGEventField(rawValue: 123)!, value: cgMomentumPhase)
         let event = try #require(NSEvent(cgEvent: cgEvent))
         #expect(event.phase == phase)
+        #expect(event.momentumPhase == momentumPhase)
         return event
     }
 
