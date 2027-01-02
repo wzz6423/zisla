@@ -4765,3 +4765,4 @@
 "im.credentials.imported_file" = "Учетные данные импортированы из файла и сохранены в Связке ключей macOS";
 "im.credentials.import_not_found" = "Действительные учетные данные не найдены; сначала скопируйте их или выберите файл .env / JSON";
 "im.credentials.import_file_prompt" = "Выберите файл .env или JSON с учетными данными";
+"im.conversation.me" = "Я";

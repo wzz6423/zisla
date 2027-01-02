@@ -1051,6 +1051,286 @@ struct IMNotificationsTests {
         #expect(await gate.callCount == 2)
     }
 
+    @Test @MainActor
+    func conversationGroupingBuildsSummariesAndUnreadCounts() {
+        let older = IMNotificationMessage(
+            platform: .messages,
+            messageID: "m1",
+            sender: "+15550001111",
+            channelID: "chat-1",
+            previewText: "First",
+            timestamp: Date(timeIntervalSince1970: 10),
+            isRead: false,
+            canReply: true,
+            replyTarget: "chat-1"
+        )
+        let selfReply = IMNotificationMessage(
+            platform: .messages,
+            messageID: "m2",
+            sender: "",
+            channelID: "chat-1",
+            previewText: "My reply",
+            timestamp: Date(timeIntervalSince1970: 20),
+            isRead: true,
+            canReply: true,
+            replyTarget: "chat-1",
+            isFromMe: true
+        )
+        let unreadIncoming = IMNotificationMessage(
+            platform: .messages,
+            messageID: "m3",
+            sender: "+15550001111",
+            channelID: "chat-1",
+            previewText: "Latest from friend",
+            timestamp: Date(timeIntervalSince1970: 30),
+            isRead: false,
+            canReply: true,
+            replyTarget: "chat-1"
+        )
+        let groupMsg = IMNotificationMessage(
+            platform: .messages,
+            messageID: "g1",
+            sender: "Alice",
+            channelID: "chat-grp",
+            previewText: "Team update",
+            timestamp: Date(timeIntervalSince1970: 40),
+            isRead: false,
+            canReply: false,
+            conversationTitle: "Engineering"
+        )
+        let slackMsg = IMNotificationMessage(
+            platform: .slack,
+            messageID: "s1",
+            sender: "Bob",
+            channelID: "C01DEV",
+            previewText: "Build green",
+            timestamp: Date(timeIntervalSince1970: 15),
+            isRead: true,
+            canReply: true,
+            replyTarget: "C01DEV"
+        )
+
+        let groups = IMNotificationService.groupConversations(from: [older, selfReply, unreadIncoming, groupMsg, slackMsg])
+        #expect(groups.map(\.id) == ["messages:chat-grp", "messages:chat-1", "slack:C01DEV"])
+
+        let groupConv = groups[0]
+        #expect(groupConv.title == "Engineering")
+        #expect(groupConv.unreadCount == 1)
+        #expect(!groupConv.canReply)
+
+        let dmConv = groups[1]
+        #expect(dmConv.title == "+15550001111")
+        #expect(dmConv.latestMessage.messageID == "m3")
+        #expect(dmConv.unreadCount == 2)
+        #expect(dmConv.messageCount == 3)
+        #expect(dmConv.replyTargetMessage?.messageID == "m3")
+
+        let slackConv = groups[2]
+        #expect(slackConv.title == "#C01DEV")
+        #expect(slackConv.unreadCount == 0)
+    }
+
+    @Test
+    func iMessageFetchConversationHistoryIncludesOutgoingAndIncomingInChronologicalOrderAndBindsChannelSafely() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-im-history-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let dbURL = tempDir.appendingPathComponent("chat.db")
+        try Self.createMockChatDatabase(at: dbURL, walMode: true, includeExtendedCases: true)
+
+        var db: OpaquePointer?
+        #expect(sqlite3_open_v2(dbURL.path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK)
+        let extraSQL = "INSERT INTO chat_message_join VALUES (10, 1);"
+        var errMsg: UnsafeMutablePointer<CChar>?
+        #expect(sqlite3_exec(db, extraSQL, nil, nil, &errMsg) == SQLITE_OK)
+        sqlite3_free(errMsg)
+        sqlite3_close(db)
+
+        let adapter = IMessageAdapter(databaseURL: dbURL, isEnabled: { true }, permissionStatus: { .granted })
+        let history = try await adapter.fetchConversationHistory(for: "chat-alpha", limit: 50)
+        #expect(history.map(\.messageID) == ["g-sec", "g-ns", "g-out", "g-empty-handle", "g-attach-mixed", "g-attach-only"])
+
+        let outgoing = try #require(history.first { $0.messageID == "g-out" })
+        #expect(outgoing.isFromMe)
+        #expect(outgoing.isRead)
+        #expect(outgoing.previewText == "Outgoing ignored")
+
+        let incoming = try #require(history.first { $0.messageID == "g-ns" })
+        #expect(!incoming.isFromMe)
+        #expect(!incoming.isRead)
+
+        // Bound parameter rejects SQL injection attempt without leaking rows.
+        let injected = try await adapter.fetchConversationHistory(for: "' OR 1=1 --", limit: 50)
+        #expect(injected.isEmpty)
+
+        // Symlink DB is still rejected on conversation history reads.
+        let symlinkURL = tempDir.appendingPathComponent("chat-link.db")
+        try FileManager.default.createSymbolicLink(at: symlinkURL, withDestinationURL: dbURL)
+        let symlinkAdapter = IMessageAdapter(databaseURL: symlinkURL, isEnabled: { true }, permissionStatus: { .granted })
+        await #expect(throws: IMNotificationAdapterError.databaseUnavailable) {
+            try await symlinkAdapter.fetchConversationHistory(for: "chat-alpha", limit: 50)
+        }
+    }
+
+    @Test
+    func slackAndFeishuFetchConversationHistoryIncludeSelfMessagesChronologically() async throws {
+        // Slack loopback server
+        let slackServer = try LoopbackHTTPServer { request in
+            if request.target == "/api/auth.test" {
+                return .json(200, #"{"ok":true,"user_id":"U_SELF","bot_id":"B_SELF"}"#)
+            }
+            if request.target.hasPrefix("/api/conversations.history") {
+                return .json(200, #"""
+                {
+                  "ok": true,
+                  "messages": [
+                    {"ts":"1700000020.000000","user":"U_SELF","text":"My reply"},
+                    {"ts":"1700000010.000000","user":"U_ALICE","text":"Hello"}
+                  ]
+                }
+                """#)
+            }
+            if request.target.hasPrefix("/api/users.info") {
+                return .json(200, #"{"ok":true,"user":{"profile":{"display_name":"Alice"}}}"#)
+            }
+            return .json(404, #"{"ok":false,"error":"not_found"}"#)
+        }
+        defer { slackServer.stop() }
+        let slackSecrets = MockSecretStore()
+        try slackSecrets.setSecret("xoxb-history-token", for: .slackBotToken)
+        let slackAdapter = SlackIMAdapter(
+            secretStore: slackSecrets,
+            transport: IMURLSessionTransport(allowsLoopbackHTTPForTesting: true),
+            channelIDs: { ["C_HIST"] },
+            isEnabled: { true },
+            loopbackOriginOverride: slackServer.origin
+        )
+        let slackHistory = try await slackAdapter.fetchConversationHistory(for: "C_HIST", limit: 50)
+        #expect(slackHistory.map(\.previewText) == ["Hello", "My reply"])
+        #expect(slackHistory[0].isFromMe == false)
+        #expect(slackHistory[0].sender == "Alice")
+        #expect(slackHistory[1].isFromMe == true)
+        #expect(slackHistory[1].isRead == true)
+
+        // Feishu loopback server
+        let feishuServer = try LoopbackHTTPServer { request in
+            if request.target == "/open-apis/auth/v3/tenant_access_token/internal" {
+                return .json(200, #"{"code":0,"tenant_access_token":"t-hist","expire":7200}"#)
+            }
+            if request.target.hasPrefix("/open-apis/im/v1/messages") {
+                return .json(200, #"""
+                {
+                  "code": 0,
+                  "data": {
+                    "items": [
+                      {
+                        "message_id": "om_self",
+                        "msg_type": "text",
+                        "create_time": "1700000020000",
+                        "sender": {"id": "cli_hist", "sender_type": "app"},
+                        "body": {"content": "{\"text\":\"App reply\"}"}
+                      },
+                      {
+                        "message_id": "om_user",
+                        "msg_type": "text",
+                        "create_time": "1700000010000",
+                        "sender": {"id": "ou_bob", "sender_type": "user"},
+                        "body": {"content": "{\"text\":\"Need help\"}"}
+                      }
+                    ]
+                  }
+                }
+                """#)
+            }
+            return .json(404, #"{"code":404}"#)
+        }
+        defer { feishuServer.stop() }
+        let feishuSecrets = MockSecretStore()
+        try feishuSecrets.setSecret("cli_hist", for: .feishuAppID)
+        try feishuSecrets.setSecret("sec_hist", for: .feishuAppSecret)
+        let feishuAdapter = FeishuIMAdapter(
+            secretStore: feishuSecrets,
+            transport: IMURLSessionTransport(allowsLoopbackHTTPForTesting: true),
+            chatIDs: { ["oc_hist"] },
+            isEnabled: { true },
+            loopbackOriginOverride: feishuServer.origin
+        )
+        let feishuHistory = try await feishuAdapter.fetchConversationHistory(for: "oc_hist", limit: 50)
+        #expect(feishuHistory.map(\.previewText) == ["Need help", "App reply"])
+        #expect(feishuHistory[0].isFromMe == false)
+        #expect(feishuHistory[1].isFromMe == true)
+        #expect(feishuHistory[1].isRead == true)
+
+        // Webhook-only Feishu returns empty conversation history safely.
+        let webhookOnlySecrets = MockSecretStore()
+        try webhookOnlySecrets.setSecret("\(feishuServer.origin)/open-apis/bot/v2/hook/abc", for: .feishuWebhookURL)
+        let webhookOnly = FeishuIMAdapter(
+            secretStore: webhookOnlySecrets,
+            transport: IMURLSessionTransport(allowsLoopbackHTTPForTesting: true),
+            isEnabled: { true },
+            loopbackOriginOverride: feishuServer.origin
+        )
+        #expect(try await webhookOnly.fetchConversationHistory(for: "oc_hist", limit: 50).isEmpty)
+    }
+
+    @Test @MainActor
+    func serviceConversationHistoryAppliesPersistedReadStateAndMarksConversationRead() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let queue = SideNoticeQueue()
+        let m1 = IMNotificationMessage(
+            platform: .messages,
+            messageID: "m1",
+            sender: "Alice",
+            channelID: "chat-a",
+            previewText: "One",
+            timestamp: Date(timeIntervalSince1970: 100),
+            isRead: false
+        )
+        let m2 = IMNotificationMessage(
+            platform: .messages,
+            messageID: "m2",
+            sender: "Alice",
+            channelID: "chat-a",
+            previewText: "Two",
+            timestamp: Date(timeIntervalSince1970: 200),
+            isRead: false
+        )
+        let other = IMNotificationMessage(
+            platform: .messages,
+            messageID: "m3",
+            sender: "Bob",
+            channelID: "chat-b",
+            previewText: "Other",
+            timestamp: Date(timeIntervalSince1970: 150),
+            isRead: false
+        )
+        let stub = StubIMAdapter(platform: .messages) { _ in [m2, other, m1] }
+        let service = IMNotificationService(
+            adapters: [.messages: stub],
+            noticeQueue: queue,
+            readStateDefaults: defaults
+        )
+        service.setEnabledPlatforms([.messages])
+        await service.refreshNow()
+
+        let cached = service.cachedConversationMessages(platform: .messages, channelID: "chat-a")
+        #expect(cached.map(\.messageID) == ["m1", "m2"])
+
+        queue.enqueue(IMNotificationService.makeCollapsedNotice(for: m2, privacyMode: true), expiresAfter: nil)
+        queue.enqueue(IMNotificationService.makeCollapsedNotice(for: other, privacyMode: true), expiresAfter: nil)
+        service.markConversationAsRead(platform: .messages, channelID: "chat-a")
+        #expect(!queue.right.contains { $0.id == "im-notification-messages:m2" })
+        #expect(queue.right.contains { $0.id == "im-notification-messages:m3" })
+
+        let history = try await service.fetchConversationHistory(platform: .messages, channelID: "chat-a", limit: 50)
+        #expect(history.map(\.messageID) == ["m1", "m2"])
+        #expect(history.allSatisfy { $0.isRead })
+    }
+
     private actor AsyncGate {
         private var entered = false
         private(set) var callCount = 0

@@ -4768,3 +4768,4 @@
 "im.credentials.imported_file" = "ファイルから認証情報を読み込み、macOS キーチェーンに保存しました";
 "im.credentials.import_not_found" = "有効な認証情報が見つかりません。先にコピーするか .env / JSON ファイルを選択してください";
 "im.credentials.import_file_prompt" = "認証情報を含む .env または JSON ファイルを選択";
+"im.conversation.me" = "自分";

@@ -4769,3 +4769,4 @@
 "im.credentials.imported_file" = "Imported credentials from file and saved to macOS Keychain";
 "im.credentials.import_not_found" = "No valid credentials detected; copy credentials first or choose a .env / JSON file";
 "im.credentials.import_file_prompt" = "Choose a .env or JSON file containing credentials";
+"im.conversation.me" = "Me";

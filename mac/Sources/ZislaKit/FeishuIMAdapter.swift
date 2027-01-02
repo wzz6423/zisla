@@ -158,6 +158,45 @@ public struct FeishuIMAdapter: IMNotificationAdapter, Sendable {
         throw IMNotificationAdapterError.missingCredentials
     }
 
+    public func fetchConversationHistory(for channelID: String, limit: Int) async throws -> [IMNotificationMessage] {
+        guard isEnabled() else {
+            throw IMNotificationAdapterError.disabled
+        }
+        let webhook = try secretStore.secret(for: .feishuWebhookURL)
+        let appID = try secretStore.secret(for: .feishuAppID)
+        let appSecret = try secretStore.secret(for: .feishuAppSecret)
+
+        if let appID, let appSecret, !appID.isEmpty, !appSecret.isEmpty {
+            guard let chatID = FeatureSettings.normalizedIMIdentifiers([channelID]).first else {
+                return []
+            }
+            let origin = resolvedOrigin(forWebhookURL: webhook)
+            let pageSize = min(max(limit, 1), 50)
+            let items = try await fetchChatMessages(
+                origin: origin,
+                appID: appID,
+                appSecret: appSecret,
+                chatID: chatID,
+                pageSize: pageSize,
+                includeSelfMessages: true,
+                allowTokenRetry: true
+            )
+            return items.sorted { lhs, rhs in
+                if lhs.timestamp != rhs.timestamp { return lhs.timestamp < rhs.timestamp }
+                return lhs.id < rhs.id
+            }
+        }
+
+        if let webhook, !webhook.isEmpty {
+            guard Self.validateWebhookURL(webhook) != nil || isLoopbackWebhook(webhook) else {
+                throw IMNotificationAdapterError.invalidEndpoint
+            }
+            return []
+        }
+
+        throw IMNotificationAdapterError.missingCredentials
+    }
+
     public func sendReply(to message: IMNotificationMessage, text: String) async throws {
         guard isEnabled() else {
             throw IMNotificationAdapterError.disabled
@@ -227,6 +266,7 @@ public struct FeishuIMAdapter: IMNotificationAdapter, Sendable {
         appSecret: String,
         chatID: String,
         pageSize: Int,
+        includeSelfMessages: Bool = false,
         allowTokenRetry: Bool
     ) async throws -> [IMNotificationMessage] {
         let token = try await fetchTenantAccessToken(
@@ -268,6 +308,7 @@ public struct FeishuIMAdapter: IMNotificationAdapter, Sendable {
                         appSecret: appSecret,
                         chatID: chatID,
                         pageSize: pageSize,
+                        includeSelfMessages: includeSelfMessages,
                         allowTokenRetry: false
                     )
                 }
@@ -280,7 +321,13 @@ public struct FeishuIMAdapter: IMNotificationAdapter, Sendable {
         guard (200...299).contains(response.statusCode) else {
             throw IMNotificationAdapterError.httpStatus(response.statusCode)
         }
-        return try Self.parseMessages(data: response.data, chatID: chatID, appID: appID, locale: locale())
+        return try Self.parseMessages(
+            data: response.data,
+            chatID: chatID,
+            appID: appID,
+            locale: locale(),
+            includeSelfMessages: includeSelfMessages
+        )
     }
 
     private func sendAppReply(
@@ -482,7 +529,8 @@ public struct FeishuIMAdapter: IMNotificationAdapter, Sendable {
         data: Data,
         chatID: String,
         appID: String? = nil,
-        locale: Locale = AppLocalization.currentLanguage.locale
+        locale: Locale = AppLocalization.currentLanguage.locale,
+        includeSelfMessages: Bool = false
     ) throws -> [IMNotificationMessage] {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               (root["code"] as? Int) == 0,
@@ -508,8 +556,8 @@ public struct FeishuIMAdapter: IMNotificationAdapter, Sendable {
             let senderObj = item["sender"] as? [String: Any]
             let senderType = (senderObj?["sender_type"] as? String)?.lowercased()
             let senderID = senderObj?["id"] as? String
-            if senderType == "app" { return nil }
-            if let appID, !appID.isEmpty, senderID == appID { return nil }
+            let isSelf = senderType == "app" || (appID.map { !$0.isEmpty && senderID == $0 } ?? false)
+            if isSelf, !includeSelfMessages { return nil }
 
             guard let messageID = item["message_id"] as? String, !messageID.isEmpty,
                   let body = item["body"] as? [String: Any],
@@ -536,9 +584,10 @@ public struct FeishuIMAdapter: IMNotificationAdapter, Sendable {
                 threadID: item["root_id"] as? String,
                 previewText: preview,
                 timestamp: timestamp,
-                isRead: false,
+                isRead: isSelf,
                 canReply: true,
-                replyTarget: chatID
+                replyTarget: chatID,
+                isFromMe: isSelf
             )
         }
     }

@@ -4769,3 +4769,4 @@
 "im.credentials.imported_file" = "Credenciales importadas desde el archivo y guardadas en el llavero de macOS";
 "im.credentials.import_not_found" = "No se detectaron credenciales válidas; cópialas primero o elige un archivo .env / JSON";
 "im.credentials.import_file_prompt" = "Elige un archivo .env o JSON con las credenciales";
+"im.conversation.me" = "Yo";

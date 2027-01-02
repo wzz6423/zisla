@@ -172,6 +172,21 @@ public enum DraggableGlassLensShader {
         )
     }
 
+    /// Keeps a floor around the composited shader canvas while the lens fades out so the lifted
+    /// pill rim and shadow never clip against a shrinking `sampleOffset` border.
+    public static func canvasPadding(
+        forSampleOffset sampleOffset: CGSize,
+        minHorizontal: CGFloat,
+        minVertical: CGFloat,
+        isEnabled: Bool
+    ) -> CGSize {
+        guard isEnabled else { return .zero }
+        return CGSize(
+            width: max(sampleOffset.width, minHorizontal),
+            height: max(sampleOffset.height, minVertical)
+        )
+    }
+
     static func shader(
         lensRect: CGRect,
         cornerRadius: CGFloat?,
@@ -180,7 +195,8 @@ public enum DraggableGlassLensShader {
         preservesTransparency: Bool
     ) -> Shader? {
         guard let library else { return nil }
-        let params = parameters(for: lensRect.size, cornerRadius: cornerRadius, lift: lift)
+        let clampedLift = min(max(lift, 0), 1)
+        let params = parameters(for: lensRect.size, cornerRadius: cornerRadius, lift: clampedLift)
         return library.draggableGlassLens(
             .float4(Float(lensRect.midX), Float(lensRect.midY), Float(lensRect.width), Float(lensRect.height)),
             .float(Float(params.radius)),
@@ -189,7 +205,8 @@ public enum DraggableGlassLensShader {
             .float(Float(params.split)),
             .float(Float(params.zoom)),
             .float(darkMode ? 1 : 0),
-            .float(preservesTransparency ? 1 : 0)
+            .float(preservesTransparency ? 1 : 0),
+            .float(Float(clampedLift))
         )
     }
 }
@@ -204,6 +221,8 @@ private struct ChromaticGlassLensEffect: AnimatableModifier {
     let darkMode: Bool
     let preservesTransparency: Bool
     let isActive: Bool
+    let minHorizontalPadding: CGFloat
+    let minVerticalPadding: CGFloat
 
     nonisolated var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>>> {
         get {
@@ -228,9 +247,15 @@ private struct ChromaticGlassLensEffect: AnimatableModifier {
             cornerRadius: cornerRadius,
             lift: lift
         )
+        let canvasPadding = DraggableGlassLensShader.canvasPadding(
+            forSampleOffset: sampleOffset,
+            minHorizontal: minHorizontalPadding,
+            minVertical: minVerticalPadding,
+            isEnabled: enabled
+        )
         let paddedRect = CGRect(
-            x: centerX + sampleOffset.width - width / 2,
-            y: centerY + sampleOffset.height - height / 2,
+            x: centerX + canvasPadding.width - width / 2,
+            y: centerY + canvasPadding.height - height / 2,
             width: width,
             height: height
         )
@@ -242,13 +267,13 @@ private struct ChromaticGlassLensEffect: AnimatableModifier {
             preservesTransparency: preservesTransparency
         ) {
             content
-                .padding(.horizontal, sampleOffset.width)
-                .padding(.vertical, sampleOffset.height)
+                .padding(.horizontal, canvasPadding.width)
+                .padding(.vertical, canvasPadding.height)
                 // Keep preview fills and details in the same source layer for the shader.
                 .compositingGroup()
                 .layerEffect(shader, maxSampleOffset: sampleOffset, isEnabled: enabled)
-                .padding(.horizontal, -sampleOffset.width)
-                .padding(.vertical, -sampleOffset.height)
+                .padding(.horizontal, -canvasPadding.width)
+                .padding(.vertical, -canvasPadding.height)
         } else {
             content
         }
@@ -425,13 +450,29 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         )
     }
 
+    public static func resolvedChromaticTarget(
+        isLensActive: Bool,
+        draggedFrame: CGRect?,
+        restingFrame: CGRect?
+    ) -> CGRect {
+        if isLensActive {
+            return draggedFrame ?? restingFrame ?? .zero
+        }
+        return restingFrame ?? .zero
+    }
+
     public var body: some View {
         let chromaticLensActive = isPressing && usesChromaticLens
-        let chromaticTarget = draggedThumbFrame(
-            horizontalExpansion: Self.lensHorizontalExpansion,
-            verticalExpansion: Self.lensVerticalExpansion,
-            boundsTransform: chromaticLensBounds
-        ) ?? activeFrame ?? .zero
+        let restingChromaticFrame = activeFrame.map { chromaticLensBounds?($0) ?? $0 }
+        let chromaticTarget = Self.resolvedChromaticTarget(
+            isLensActive: chromaticLensActive,
+            draggedFrame: draggedThumbFrame(
+                horizontalExpansion: Self.lensHorizontalExpansion,
+                verticalExpansion: Self.lensVerticalExpansion,
+                boundsTransform: chromaticLensBounds
+            ),
+            restingFrame: restingChromaticFrame
+        )
         let isFrostedDrag = isPressing && !usesChromaticLens
         let isToolbarLens = chromaticLensActive && trackStyle == .toolbar
         let backgroundThumbFrame: CGRect? = if isToolbarLens {
@@ -466,7 +507,9 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
                 cornerRadius: cornerRadius.map { $0 + 3 },
                 darkMode: colorScheme == .dark,
                 preservesTransparency: trackStyle == .toolbar,
-                isActive: usesChromaticLens
+                isActive: usesChromaticLens,
+                minHorizontalPadding: Self.lensHorizontalExpansion * 0.5 + 12,
+                minVerticalPadding: Self.lensVerticalExpansion * 0.5 + 14
             )
         )
         .animation(
@@ -474,7 +517,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
             value: chromaticTarget
         )
         .animation(
-            reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.76),
+            reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 1.0),
             value: chromaticLensActive
         )
         .background {

@@ -440,4 +440,48 @@ struct DraggableGlassSelectorTests {
         )
         #expect(compact.width < 24 && compact.height < 24)
     }
+
+    @Test
+    func lensCanvasPaddingKeepsFloorDuringFadeOutAndCollapsesWhenDisabled() {
+        let shrinking = DraggableGlassLensShader.maximumSampleOffset(
+            for: CGSize(width: 90, height: 28), cornerRadius: nil, lift: 0.01
+        )
+        #expect(shrinking.width < 1 && shrinking.height < 1)
+
+        let padded = DraggableGlassLensShader.canvasPadding(
+            forSampleOffset: shrinking, minHorizontal: 20, minVertical: 19, isEnabled: true
+        )
+        #expect(padded == CGSize(width: 20, height: 19))
+
+        let expanded = DraggableGlassLensShader.canvasPadding(
+            forSampleOffset: CGSize(width: 29, height: 28), minHorizontal: 20, minVertical: 19, isEnabled: true
+        )
+        #expect(expanded == CGSize(width: 29, height: 28))
+
+        let disabled = DraggableGlassLensShader.canvasPadding(
+            forSampleOffset: CGSize(width: 29, height: 28), minHorizontal: 20, minVertical: 19, isEnabled: false
+        )
+        #expect(disabled == .zero)
+    }
+
+    @Test
+    func chromaticTargetShrinksBackToRestingFrameWhenLensDeactivates() {
+        let resting = CGRect(x: 3, y: 3, width: 64, height: 26)
+        let dragged = CGRect(x: -5, y: -2, width: 80, height: 36)
+
+        let active = DraggableGlassSelector<Int, EmptyView>.resolvedChromaticTarget(
+            isLensActive: true, draggedFrame: dragged, restingFrame: resting
+        )
+        #expect(active == dragged)
+
+        let settled = DraggableGlassSelector<Int, EmptyView>.resolvedChromaticTarget(
+            isLensActive: false, draggedFrame: dragged, restingFrame: resting
+        )
+        #expect(settled == resting)
+
+        let missing = DraggableGlassSelector<Int, EmptyView>.resolvedChromaticTarget(
+            isLensActive: false, draggedFrame: dragged, restingFrame: nil
+        )
+        #expect(missing == .zero)
+    }
 }

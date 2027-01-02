@@ -136,6 +136,53 @@ public struct SlackIMAdapter: IMNotificationAdapter, Sendable {
         return IMPlatformFetchResult(messages: collected, partialError: firstError)
     }
 
+    public func fetchConversationHistory(for channelID: String, limit: Int) async throws -> [IMNotificationMessage] {
+        guard isEnabled() else {
+            throw IMNotificationAdapterError.disabled
+        }
+        guard let token = try secretStore.secret(for: .slackBotToken), !token.isEmpty else {
+            throw IMNotificationAdapterError.missingCredentials
+        }
+        guard let channel = FeatureSettings.normalizedIMIdentifiers([channelID]).first else {
+            return []
+        }
+        let selfIdentity = await resolveSelfIdentity(token: token)
+        let boundedLimit = min(max(limit, 1), 50)
+        let rawMessages = try await fetchChannelHistory(
+            token: token,
+            channel: channel,
+            limit: boundedLimit,
+            selfIdentity: selfIdentity,
+            includeSelfMessages: true
+        )
+        var resolved: [IMNotificationMessage] = []
+        resolved.reserveCapacity(rawMessages.count)
+        for message in rawMessages {
+            let displaySender = message.isFromMe
+                ? message.sender
+                : (await resolveUserDisplayName(id: message.sender, token: token) ?? message.sender)
+            let cleanedText = await resolveMentions(in: message.previewText, token: token)
+            resolved.append(IMNotificationMessage(
+                platform: message.platform,
+                messageID: message.messageID,
+                sender: displaySender,
+                channelID: message.channelID,
+                threadID: message.threadID,
+                previewText: cleanedText,
+                timestamp: message.timestamp,
+                isRead: message.isRead,
+                canReply: message.canReply,
+                replyTarget: message.replyTarget,
+                isFromMe: message.isFromMe,
+                conversationTitle: message.conversationTitle
+            ))
+        }
+        return resolved.sorted { lhs, rhs in
+            if lhs.timestamp != rhs.timestamp { return lhs.timestamp < rhs.timestamp }
+            return lhs.id < rhs.id
+        }
+    }
+
     public func sendReply(to message: IMNotificationMessage, text: String) async throws {
         guard isEnabled() else {
             throw IMNotificationAdapterError.disabled
@@ -184,7 +231,8 @@ public struct SlackIMAdapter: IMNotificationAdapter, Sendable {
         token: String,
         channel: String,
         limit: Int,
-        selfIdentity: SelfIdentity?
+        selfIdentity: SelfIdentity?,
+        includeSelfMessages: Bool = false
     ) async throws -> [IMNotificationMessage] {
         guard var components = URLComponents(string: origin + Self.historyPath) else {
             throw IMNotificationAdapterError.invalidEndpoint
@@ -210,7 +258,8 @@ public struct SlackIMAdapter: IMNotificationAdapter, Sendable {
             headers: response.headers,
             now: now(),
             selfUserID: selfIdentity?.userID,
-            selfBotID: selfIdentity?.botID
+            selfBotID: selfIdentity?.botID,
+            includeSelfMessages: includeSelfMessages
         )
     }
 
@@ -316,7 +365,8 @@ public struct SlackIMAdapter: IMNotificationAdapter, Sendable {
         headers: [String: String] = [:],
         now: Date = Date(),
         selfUserID: String? = nil,
-        selfBotID: String? = nil
+        selfBotID: String? = nil,
+        includeSelfMessages: Bool = false
     ) throws -> [IMNotificationMessage] {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let ok = root["ok"] as? Bool
@@ -340,11 +390,11 @@ public struct SlackIMAdapter: IMNotificationAdapter, Sendable {
         return items.compactMap { item in
             let itemBotID = item["bot_id"] as? String
             let itemUserID = item["user"] as? String
-            // Filter only self user/bot echoes so alerts from third-party CI/monitoring bots remain visible.
-            if let selfBotID, !selfBotID.isEmpty, itemBotID == selfBotID {
-                return nil
-            }
-            if let selfUserID, !selfUserID.isEmpty, itemUserID == selfUserID {
+            // Filter only self user/bot echoes during polling so alerts from third-party CI/monitoring bots remain visible.
+            let isSelfBot = selfBotID.map { !$0.isEmpty && itemBotID == $0 } ?? false
+            let isSelfUser = selfUserID.map { !$0.isEmpty && itemUserID == $0 } ?? false
+            let isSelf = isSelfBot || isSelfUser
+            if isSelf, !includeSelfMessages {
                 return nil
             }
             guard let ts = item["ts"] as? String, !ts.isEmpty,
@@ -365,9 +415,10 @@ public struct SlackIMAdapter: IMNotificationAdapter, Sendable {
                 threadID: threadID,
                 previewText: preview,
                 timestamp: timestamp,
-                isRead: false,
+                isRead: isSelf,
                 canReply: true,
-                replyTarget: channelID
+                replyTarget: channelID,
+                isFromMe: isSelf
             )
         }
     }

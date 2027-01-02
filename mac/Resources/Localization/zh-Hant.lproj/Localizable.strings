@@ -4767,3 +4767,4 @@
 "im.credentials.imported_file" = "已從檔案匯入憑證並儲存至 macOS 鑰匙圈";
 "im.credentials.import_not_found" = "未偵測到可用憑證，請先複製憑證或選擇 .env / JSON 檔案";
 "im.credentials.import_file_prompt" = "選擇包含憑證的 .env 或 JSON 檔案";
+"im.conversation.me" = "我";

@@ -4765,3 +4765,4 @@
 "im.credentials.imported_file" = "Identifiants importés depuis le fichier et enregistrés dans le trousseau macOS";
 "im.credentials.import_not_found" = "Aucun identifiant valide détecté ; copiez-les d'abord ou choisissez un fichier .env / JSON";
 "im.credentials.import_file_prompt" = "Choisissez un fichier .env ou JSON contenant les identifiants";
+"im.conversation.me" = "Moi";

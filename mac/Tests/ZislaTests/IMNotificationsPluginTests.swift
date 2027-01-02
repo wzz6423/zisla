@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 import ZislaCore
 import ZislaKit
@@ -214,6 +216,35 @@ struct IMNotificationsPluginTests {
             locale: en
         )
         #expect(relative.contains("2"))
+    }
+
+    @Test @MainActor
+    func moduleViewRendersGroupedConversationsInLiquidGlassMode() async throws {
+        _ = NSApplication.shared
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settingsStore = FeatureSettingsStore(defaults: defaults)
+        settingsStore.settings.islandVisualStyle = .transparent
+        settingsStore.settings.imNotificationsEnabled = true
+        settingsStore.settings.imNotificationsMessagesEnabled = true
+
+        let plugin = IMNotificationsPlugin(
+            settingsStore: settingsStore,
+            secretStore: InMemoryIMSecretStore(),
+            readStateDefaults: defaults,
+            permissionReader: { .granted }
+        )
+        defer { plugin.shutdown() }
+
+        let host = NSHostingView(
+            rootView: IMNotificationsModuleView(plugin: plugin)
+                .environment(\.islandVisualStyle, .transparent)
+                .frame(width: 520, height: 340)
+        )
+        host.layoutSubtreeIfNeeded()
+        #expect(host.fittingSize.width <= 521)
+        #expect(host.fittingSize.height >= 100)
     }
 
     @Test @MainActor

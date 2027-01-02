@@ -38,6 +38,8 @@ public struct IMNotificationMessage: Identifiable, Equatable, Sendable {
     public var isRead: Bool
     public let canReply: Bool
     public let replyTarget: String?
+    public let isFromMe: Bool
+    public let conversationTitle: String?
 
     public init(
         platform: IMPlatform,
@@ -49,7 +51,9 @@ public struct IMNotificationMessage: Identifiable, Equatable, Sendable {
         timestamp: Date,
         isRead: Bool = false,
         canReply: Bool = false,
-        replyTarget: String? = nil
+        replyTarget: String? = nil,
+        isFromMe: Bool = false,
+        conversationTitle: String? = nil
     ) {
         self.platform = platform
         self.messageID = messageID
@@ -61,12 +65,54 @@ public struct IMNotificationMessage: Identifiable, Equatable, Sendable {
         self.isRead = isRead
         self.canReply = canReply
         self.replyTarget = replyTarget
+        self.isFromMe = isFromMe
+        self.conversationTitle = conversationTitle
     }
 
     public var id: String { "\(platform.rawValue):\(messageID)" }
 
+    public var conversationKey: String {
+        let trimmed = channelID.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? id : "\(platform.rawValue):\(trimmed)"
+    }
+
     var deduplicationKey: IMDeduplicationKey {
         IMDeduplicationKey(platform: platform, messageID: messageID)
+    }
+}
+
+public struct IMConversationSummary: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let platform: IMPlatform
+    public let channelID: String
+    public let title: String
+    public let latestMessage: IMNotificationMessage
+    public let unreadCount: Int
+    public let messageCount: Int
+    public let replyTargetMessage: IMNotificationMessage?
+
+    public init(
+        id: String,
+        platform: IMPlatform,
+        channelID: String,
+        title: String,
+        latestMessage: IMNotificationMessage,
+        unreadCount: Int,
+        messageCount: Int,
+        replyTargetMessage: IMNotificationMessage?
+    ) {
+        self.id = id
+        self.platform = platform
+        self.channelID = channelID
+        self.title = title
+        self.latestMessage = latestMessage
+        self.unreadCount = unreadCount
+        self.messageCount = messageCount
+        self.replyTargetMessage = replyTargetMessage
+    }
+
+    public var canReply: Bool {
+        replyTargetMessage != nil
     }
 }
 
@@ -117,12 +163,22 @@ public protocol IMNotificationAdapter: Sendable {
     var platform: IMPlatform { get }
     func fetchMessages(limit: Int) async throws -> [IMNotificationMessage]
     func fetchMessagesResult(limit: Int) async throws -> IMPlatformFetchResult
+    func fetchConversationHistory(for channelID: String, limit: Int) async throws -> [IMNotificationMessage]
     func sendReply(to message: IMNotificationMessage, text: String) async throws
 }
 
 public extension IMNotificationAdapter {
     func fetchMessagesResult(limit: Int) async throws -> IMPlatformFetchResult {
         IMPlatformFetchResult(messages: try await fetchMessages(limit: limit))
+    }
+
+    func fetchConversationHistory(for channelID: String, limit: Int) async throws -> [IMNotificationMessage] {
+        let fetched = try await fetchMessages(limit: limit)
+        let filtered = channelID.isEmpty ? fetched : fetched.filter { $0.channelID == channelID }
+        return filtered.sorted { lhs, rhs in
+            if lhs.timestamp != rhs.timestamp { return lhs.timestamp < rhs.timestamp }
+            return lhs.id < rhs.id
+        }
     }
 }
 
@@ -785,6 +841,110 @@ public final class IMNotificationService: ObservableObject {
             }
             currentForce = true
         } while pendingForcedRefresh && !Task.isCancelled && generation == currentGeneration && !enabledPlatforms.isEmpty
+    }
+
+    public static func groupConversations(from messages: [IMNotificationMessage]) -> [IMConversationSummary] {
+        let grouped = Dictionary(grouping: messages, by: \.conversationKey)
+        return grouped.compactMap { key, items in
+            let sortedDesc = items.sorted { lhs, rhs in
+                if lhs.timestamp != rhs.timestamp { return lhs.timestamp > rhs.timestamp }
+                return lhs.id > rhs.id
+            }
+            guard let latest = sortedDesc.first else { return nil }
+            let unreadCount = sortedDesc.reduce(0) { $0 + (!$1.isRead && !$1.isFromMe ? 1 : 0) }
+            let replyTarget = sortedDesc.first(where: \.canReply)
+            let channelID = latest.channelID.trimmingCharacters(in: .whitespacesAndNewlines)
+            let explicitTitle = sortedDesc
+                .compactMap { $0.conversationTitle?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .first { !$0.isEmpty }
+            let title: String
+            if let explicitTitle {
+                title = explicitTitle
+            } else {
+                switch latest.platform {
+                case .messages:
+                    let incomingSender = sortedDesc
+                        .first { !$0.isFromMe && !$0.sender.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }?
+                        .sender.trimmingCharacters(in: .whitespacesAndNewlines)
+                    title = incomingSender ?? channelID
+                case .slack:
+                    title = channelID.isEmpty ? latest.sender : "#\(channelID)"
+                case .feishu:
+                    title = channelID.isEmpty ? latest.sender : channelID
+                }
+            }
+            return IMConversationSummary(
+                id: key,
+                platform: latest.platform,
+                channelID: latest.channelID,
+                title: title,
+                latestMessage: latest,
+                unreadCount: unreadCount,
+                messageCount: sortedDesc.count,
+                replyTargetMessage: replyTarget
+            )
+        }
+        .sorted { lhs, rhs in
+            if lhs.latestMessage.timestamp != rhs.latestMessage.timestamp {
+                return lhs.latestMessage.timestamp > rhs.latestMessage.timestamp
+            }
+            return lhs.id > rhs.id
+        }
+    }
+
+    public func cachedConversationMessages(platform: IMPlatform, channelID: String) -> [IMNotificationMessage] {
+        messages
+            .filter { $0.platform == platform && $0.channelID == channelID }
+            .sorted { lhs, rhs in
+                if lhs.timestamp != rhs.timestamp { return lhs.timestamp < rhs.timestamp }
+                return lhs.id < rhs.id
+            }
+    }
+
+    public func fetchConversationHistory(
+        platform: IMPlatform,
+        channelID: String,
+        limit: Int = 50
+    ) async throws -> [IMNotificationMessage] {
+        guard enabledPlatforms.contains(platform), let adapter = adapters[platform] else {
+            throw IMNotificationAdapterError.disabled
+        }
+        let boundedLimit = min(max(limit, 1), 100)
+        let fetched: [IMNotificationMessage]
+        do {
+            fetched = try await adapter.fetchConversationHistory(for: channelID, limit: boundedLimit)
+        } catch {
+            if let mapped = IMHTTPSClient.mapError(error) {
+                throw mapped
+            }
+            throw CancellationError()
+        }
+        var seen: Set<String> = []
+        var deduped: [IMNotificationMessage] = []
+        deduped.reserveCapacity(fetched.count)
+        for var message in fetched {
+            guard seen.insert(message.id).inserted else { continue }
+            if message.isFromMe || persistedReadSet.contains(message.id) {
+                message.isRead = true
+            }
+            deduped.append(message)
+        }
+        return deduped.sorted { lhs, rhs in
+            if lhs.timestamp != rhs.timestamp { return lhs.timestamp < rhs.timestamp }
+            return lhs.id < rhs.id
+        }
+    }
+
+    public func markConversationAsRead(platform: IMPlatform, channelID: String) {
+        var markedIDs: [String] = []
+        for index in messages.indices where messages[index].platform == platform && messages[index].channelID == channelID {
+            if !messages[index].isRead {
+                messages[index].isRead = true
+            }
+            markedIDs.append(messages[index].id)
+            noticeQueue?.remove(id: Self.noticeIDPrefix + messages[index].id)
+        }
+        recordPersistedReadIDs(markedIDs)
     }
 
     public func markAsRead(id: String) {

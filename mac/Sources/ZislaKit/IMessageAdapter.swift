@@ -126,7 +126,32 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
             throw IMNotificationAdapterError.permissionRequired(.fullDiskAccess)
         }
         let boundedLimit = min(max(limit, 1), IMNotificationService.maxMessagesPerPlatform)
-        return try readMessages(limit: boundedLimit)
+        return try readMessages(channelID: nil, limit: boundedLimit)
+    }
+
+    public func fetchConversationHistory(for channelID: String, limit: Int) async throws -> [IMNotificationMessage] {
+        guard isEnabled() else {
+            throw IMNotificationAdapterError.disabled
+        }
+        guard permissionStatus() == .granted else {
+            throw IMNotificationAdapterError.permissionRequired(.fullDiskAccess)
+        }
+        let trimmedChannel = channelID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedChannel.isEmpty, !trimmedChannel.contains("\0") else {
+            return []
+        }
+        let boundedLimit = min(max(limit, 1), 100)
+        let fetched = try readMessages(channelID: trimmedChannel, limit: boundedLimit)
+        var seen: Set<String> = []
+        var deduped: [IMNotificationMessage] = []
+        deduped.reserveCapacity(fetched.count)
+        for message in fetched where seen.insert(message.messageID).inserted {
+            deduped.append(message)
+        }
+        return deduped.sorted { lhs, rhs in
+            if lhs.timestamp != rhs.timestamp { return lhs.timestamp < rhs.timestamp }
+            return lhs.id < rhs.id
+        }
     }
 
     public func sendReply(to message: IMNotificationMessage, text: String) async throws {
@@ -150,7 +175,7 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         }
     }
 
-    private func readMessages(limit: Int) throws -> [IMNotificationMessage] {
+    private func readMessages(channelID: String?, limit: Int) throws -> [IMNotificationMessage] {
         var info = stat()
         guard lstat(databaseURL.path, &info) == 0,
               (info.st_mode & S_IFMT) == S_IFREG
@@ -168,52 +193,108 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         )
         let openPath = parent + "/" + databaseURL.lastPathComponent
 
-        let sql = """
-        SELECT
-            COALESCE(NULLIF(m.guid, ''), CAST(m.ROWID AS TEXT)),
-            COALESCE(NULLIF(h.id, ''), ''),
-            COALESCE((
-                SELECT NULLIF(c.chat_identifier, '')
-                FROM chat_message_join cmj
-                JOIN chat c ON c.ROWID = cmj.chat_id
-                WHERE cmj.message_id = m.ROWID
-                LIMIT 1
-            ), NULLIF(h.id, ''), ''),
-            COALESCE((
-                SELECT c.style
-                FROM chat_message_join cmj
-                JOIN chat c ON c.ROWID = cmj.chat_id
-                WHERE cmj.message_id = m.ROWID
-                LIMIT 1
-            ), 0),
-            COALESCE((
-                SELECT NULLIF(c.display_name, '')
-                FROM chat_message_join cmj
-                JOIN chat c ON c.ROWID = cmj.chat_id
-                WHERE cmj.message_id = m.ROWID
-                LIMIT 1
-            ), ''),
-            m.text,
-            m.attributedBody,
-            m.date,
-            COALESCE(m.is_read, 0)
-        FROM message m
-        LEFT JOIN handle h ON h.ROWID = m.handle_id
-        WHERE m.is_from_me = 0
-          AND COALESCE(m.associated_message_type, 0) = 0
-          AND COALESCE(m.item_type, 0) = 0
-          AND COALESCE(m.date_retracted, 0) = 0
-          AND ((m.text IS NOT NULL AND m.text != '') OR m.attributedBody IS NOT NULL)
-        ORDER BY m.date DESC
-        LIMIT ?
-        """
+        let sql: String
+        if channelID != nil {
+            sql = """
+            SELECT
+                COALESCE(NULLIF(m.guid, ''), CAST(m.ROWID AS TEXT)),
+                COALESCE(NULLIF(h.id, ''), ''),
+                COALESCE((
+                    SELECT NULLIF(c.chat_identifier, '')
+                    FROM chat_message_join cmj
+                    JOIN chat c ON c.ROWID = cmj.chat_id
+                    WHERE cmj.message_id = m.ROWID
+                    LIMIT 1
+                ), NULLIF(h.id, ''), ''),
+                COALESCE((
+                    SELECT c.style
+                    FROM chat_message_join cmj
+                    JOIN chat c ON c.ROWID = cmj.chat_id
+                    WHERE cmj.message_id = m.ROWID
+                    LIMIT 1
+                ), 0),
+                COALESCE((
+                    SELECT NULLIF(c.display_name, '')
+                    FROM chat_message_join cmj
+                    JOIN chat c ON c.ROWID = cmj.chat_id
+                    WHERE cmj.message_id = m.ROWID
+                    LIMIT 1
+                ), ''),
+                m.text,
+                m.attributedBody,
+                m.date,
+                COALESCE(m.is_read, 0),
+                COALESCE(m.is_from_me, 0)
+            FROM message m
+            LEFT JOIN handle h ON h.ROWID = m.handle_id
+            WHERE (
+                EXISTS (
+                    SELECT 1
+                    FROM chat_message_join cmj
+                    JOIN chat c ON c.ROWID = cmj.chat_id
+                    WHERE cmj.message_id = m.ROWID AND c.chat_identifier = ?1
+                )
+                OR (
+                    NOT EXISTS (SELECT 1 FROM chat_message_join cmj WHERE cmj.message_id = m.ROWID)
+                    AND h.id = ?1
+                )
+            )
+              AND COALESCE(m.associated_message_type, 0) = 0
+              AND COALESCE(m.item_type, 0) = 0
+              AND COALESCE(m.date_retracted, 0) = 0
+              AND ((m.text IS NOT NULL AND m.text != '') OR m.attributedBody IS NOT NULL)
+            ORDER BY m.date DESC
+            LIMIT ?2
+            """
+        } else {
+            sql = """
+            SELECT
+                COALESCE(NULLIF(m.guid, ''), CAST(m.ROWID AS TEXT)),
+                COALESCE(NULLIF(h.id, ''), ''),
+                COALESCE((
+                    SELECT NULLIF(c.chat_identifier, '')
+                    FROM chat_message_join cmj
+                    JOIN chat c ON c.ROWID = cmj.chat_id
+                    WHERE cmj.message_id = m.ROWID
+                    LIMIT 1
+                ), NULLIF(h.id, ''), ''),
+                COALESCE((
+                    SELECT c.style
+                    FROM chat_message_join cmj
+                    JOIN chat c ON c.ROWID = cmj.chat_id
+                    WHERE cmj.message_id = m.ROWID
+                    LIMIT 1
+                ), 0),
+                COALESCE((
+                    SELECT NULLIF(c.display_name, '')
+                    FROM chat_message_join cmj
+                    JOIN chat c ON c.ROWID = cmj.chat_id
+                    WHERE cmj.message_id = m.ROWID
+                    LIMIT 1
+                ), ''),
+                m.text,
+                m.attributedBody,
+                m.date,
+                COALESCE(m.is_read, 0),
+                COALESCE(m.is_from_me, 0)
+            FROM message m
+            LEFT JOIN handle h ON h.ROWID = m.handle_id
+            WHERE m.is_from_me = 0
+              AND COALESCE(m.associated_message_type, 0) = 0
+              AND COALESCE(m.item_type, 0) = 0
+              AND COALESCE(m.date_retracted, 0) = 0
+              AND ((m.text IS NOT NULL AND m.text != '') OR m.attributedBody IS NOT NULL)
+            ORDER BY m.date DESC
+            LIMIT ?1
+            """
+        }
 
         // Keep WAL active on normal reads; only retry with immutable=1 when open/prepare hits a read-only WAL/SHM error.
         do {
-            return try queryMessages(at: openPath, sql: sql, limit: limit, immutable: false)
+            return try queryMessages(at: openPath, sql: sql, channelID: channelID, limit: limit, immutable: false)
         } catch QueryFailure.readOnlyWALBlocked {
             do {
-                return try queryMessages(at: openPath, sql: sql, limit: limit, immutable: true)
+                return try queryMessages(at: openPath, sql: sql, channelID: channelID, limit: limit, immutable: true)
             } catch {
                 throw IMNotificationAdapterError.databaseUnavailable
             }
@@ -227,7 +308,13 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         case unavailable
     }
 
-    private func queryMessages(at path: String, sql: String, limit: Int, immutable: Bool) throws -> [IMNotificationMessage] {
+    private func queryMessages(
+        at path: String,
+        sql: String,
+        channelID: String?,
+        limit: Int,
+        immutable: Bool
+    ) throws -> [IMNotificationMessage] {
         let database: OpaquePointer
         if immutable {
             guard let fallbackDB = Self.openImmutableReadOnlyDatabase(at: path) else {
@@ -258,8 +345,17 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
                 : QueryFailure.unavailable
         }
         defer { sqlite3_finalize(statement) }
-        guard sqlite3_bind_int(statement, 1, Int32(limit)) == SQLITE_OK else {
-            throw QueryFailure.unavailable
+        if let channelID {
+            let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+            guard sqlite3_bind_text(statement, 1, channelID, -1, transient) == SQLITE_OK,
+                  sqlite3_bind_int(statement, 2, Int32(limit)) == SQLITE_OK
+            else {
+                throw QueryFailure.unavailable
+            }
+        } else {
+            guard sqlite3_bind_int(statement, 1, Int32(limit)) == SQLITE_OK else {
+                throw QueryFailure.unavailable
+            }
         }
 
         let currentLocale = locale()
@@ -267,7 +363,7 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         while sqlite3_step(statement) == SQLITE_ROW {
             guard let messageID = SQLiteTextColumn.string(from: statement, at: 0),
                   let rawSender = SQLiteTextColumn.string(from: statement, at: 1),
-                  let channelID = SQLiteTextColumn.string(from: statement, at: 2)
+                  let rowChannelID = SQLiteTextColumn.string(from: statement, at: 2)
             else { continue }
             let chatStyle = sqlite3_column_int(statement, 3)
             let displayName = SQLiteTextColumn.string(from: statement, at: 4) ?? ""
@@ -279,27 +375,33 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
             }
             guard let text = Self.cleanedPreviewText(resolvedText, locale: currentLocale) else { continue }
             let rawDate = sqlite3_column_int64(statement, 7)
-            let isRead = sqlite3_column_int(statement, 8) != 0
+            let isFromMe = sqlite3_column_int(statement, 9) != 0
+            let isRead = isFromMe || sqlite3_column_int(statement, 8) != 0
             let isGroup = chatStyle == Self.groupChatStyle
+            let resolvedChannel = rowChannelID.isEmpty ? (channelID ?? "") : rowChannelID
             let sender: String
-            if !rawSender.isEmpty {
+            if isFromMe {
+                sender = ""
+            } else if !rawSender.isEmpty {
                 sender = rawSender
             } else if isGroup && !displayName.isEmpty {
                 sender = displayName
             } else {
                 sender = ""
             }
-            let replyTarget = (!isGroup && !channelID.isEmpty) ? channelID : nil
+            let replyTarget = (!isGroup && !resolvedChannel.isEmpty) ? resolvedChannel : nil
             results.append(IMNotificationMessage(
                 platform: .messages,
                 messageID: messageID,
                 sender: sender,
-                channelID: channelID,
+                channelID: resolvedChannel,
                 previewText: text,
                 timestamp: Self.decodeAppleEpoch(rawDate),
                 isRead: isRead,
                 canReply: replyTarget != nil,
-                replyTarget: replyTarget
+                replyTarget: replyTarget,
+                isFromMe: isFromMe,
+                conversationTitle: displayName.isEmpty ? nil : displayName
             ))
         }
         return results

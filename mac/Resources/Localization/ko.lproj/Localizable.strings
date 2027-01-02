@@ -4769,3 +4769,4 @@
 "im.credentials.imported_file" = "파일에서 자격 증명을 가져와 macOS 키체인에 저장했습니다";
 "im.credentials.import_not_found" = "유효한 자격 증명을 찾지 못했습니다. 먼저 복사하거나 .env / JSON 파일을 선택하세요";
 "im.credentials.import_file_prompt" = "자격 증명이 포함된 .env 또는 JSON 파일 선택";
+"im.conversation.me" = "나";

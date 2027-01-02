@@ -369,6 +369,30 @@ final class IMNotificationsPlugin: ObservableObject {
         service.markAllAsRead(platform: platform)
     }
 
+    func conversations(for platform: IMPlatform?) -> [IMConversationSummary] {
+        let filtered = if let platform {
+            service.messages.filter { $0.platform == platform }
+        } else {
+            service.messages
+        }
+        return IMNotificationService.groupConversations(from: filtered)
+    }
+
+    func fetchConversationHistory(
+        for conversation: IMConversationSummary,
+        limit: Int = 50
+    ) async throws -> [IMNotificationMessage] {
+        try await service.fetchConversationHistory(
+            platform: conversation.platform,
+            channelID: conversation.channelID,
+            limit: limit
+        )
+    }
+
+    func markConversationAsRead(_ conversation: IMConversationSummary) {
+        service.markConversationAsRead(platform: conversation.platform, channelID: conversation.channelID)
+    }
+
     func refreshNow() async {
         await service.refreshNow(force: true)
     }

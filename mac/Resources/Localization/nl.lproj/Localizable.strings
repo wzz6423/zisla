@@ -4769,3 +4769,4 @@
 "im.credentials.imported_file" = "Inloggegevens geïmporteerd uit bestand en opgeslagen in macOS-sleutelhanger";
 "im.credentials.import_not_found" = "Geen geldige inloggegevens gevonden; kopieer ze eerst of kies een .env- / JSON-bestand";
 "im.credentials.import_file_prompt" = "Kies een .env- of JSON-bestand met inloggegevens";
+"im.conversation.me" = "Ik";

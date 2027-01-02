@@ -39,7 +39,7 @@ struct IMNotificationsModuleView: View {
     }
 
     private enum ModuleField: Hashable {
-        case reply(String)
+        case conversationReply
         case webhook
     }
 
@@ -53,7 +53,12 @@ struct IMNotificationsModuleView: View {
     @Environment(\.islandHaptic) private var haptic
 
     @State private var selectedPlatform: IMPlatform?
-    @State private var replyingMessageID: String?
+    @State private var activeConversation: IMConversationSummary?
+    @State private var conversationMessages: [IMNotificationMessage] = []
+    @State private var isLoadingConversation = false
+    @State private var conversationError: String?
+    @State private var conversationLoadTask: Task<Void, Never>?
+    @State private var conversationRequestGeneration = 0
     @State private var replyDraft = ""
     @State private var isSendingReply = false
     @State private var replyError: String?
@@ -66,23 +71,23 @@ struct IMNotificationsModuleView: View {
         IMPlatform.allCases.filter { plugin.enabledPlatforms.contains($0) }
     }
 
-    private var filteredMessages: [IMNotificationMessage] {
-        guard let selectedPlatform else { return plugin.service.messages }
-        return plugin.service.messages.filter { $0.platform == selectedPlatform }
+    private var conversations: [IMConversationSummary] {
+        plugin.conversations(for: selectedPlatform)
     }
 
     private var scopedUnreadCount: Int {
-        filteredMessages.reduce(0) { $0 + ($1.isRead ? 0 : 1) }
+        conversations.reduce(0) { $0 + $1.unreadCount }
     }
 
     private var showsFeishuWebhookBar: Bool {
-        plugin.feishuEnabled
+        activeConversation == nil
+            && plugin.feishuEnabled
             && plugin.hasFeishuWebhook
             && (selectedPlatform == nil || selectedPlatform == .feishu)
     }
 
     private var isHoldingIslandOpen: Bool {
-        replyingMessageID != nil || !webhookDraft.isEmpty || isSendingReply || isSendingWebhook
+        focusedField != nil || !replyDraft.isEmpty || isSendingReply || !webhookDraft.isEmpty || isSendingWebhook
     }
 
     private var sortedPlatformErrors: [(IMPlatform, IMNotificationAdapterError)] {
@@ -107,15 +112,33 @@ struct IMNotificationsModuleView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            headerBar
-            if showsFeishuWebhookBar {
-                feishuWebhookQuickSendBar
+            if let conversation = activeConversation {
+                conversationHeaderBar(conversation)
+                conversationTimeline(conversation)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                conversationReplyBar(conversation)
+            } else {
+                headerBar
+                    .zIndex(1)
+                if showsFeishuWebhookBar {
+                    feishuWebhookQuickSendBar
+                }
+                contentBody
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
-            contentBody
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+        .onKeyPress(.escape) {
+            guard activeConversation != nil, !isSendingReply else { return .ignored }
+            if !replyDraft.isEmpty {
+                replyDraft = ""
+                replyError = nil
+            } else {
+                closeConversation()
+            }
+            return .handled
+        }
         .onAppear {
             if let selectedPlatform, !plugin.enabledPlatforms.contains(selectedPlatform) {
                 self.selectedPlatform = nil
@@ -132,6 +155,9 @@ struct IMNotificationsModuleView: View {
             if let selectedPlatform, !platforms.contains(selectedPlatform) {
                 self.selectedPlatform = nil
             }
+            if let activeConversation, !platforms.contains(activeConversation.platform) {
+                closeConversation()
+            }
         }
         .onChange(of: isHoldingIslandOpen) { _, holding in
             onTransientInteractionChanged(holding)
@@ -147,6 +173,8 @@ struct IMNotificationsModuleView: View {
             }
         }
         .onDisappear {
+            conversationLoadTask?.cancel()
+            conversationLoadTask = nil
             onTransientInteractionChanged(false)
         }
     }
@@ -246,10 +274,10 @@ struct IMNotificationsModuleView: View {
                 if showsMessagesPermissionBanner {
                     permissionBanner
                 }
-                if !filteredMessages.isEmpty, !sortedPlatformErrors.isEmpty {
+                if !conversations.isEmpty, !sortedPlatformErrors.isEmpty {
                     inlineErrorStrip
                 }
-                if filteredMessages.isEmpty {
+                if conversations.isEmpty {
                     if let first = sortedPlatformErrors.first {
                         emptyStateCard(
                             symbol: "exclamationmark.triangle.fill",
@@ -264,7 +292,7 @@ struct IMNotificationsModuleView: View {
                         )
                     }
                 } else {
-                    messageList
+                    conversationList
                 }
             }
         }
@@ -335,11 +363,11 @@ struct IMNotificationsModuleView: View {
         .padding(16)
     }
 
-    private var messageList: some View {
+    private var conversationList: some View {
         ScrollView(.vertical) {
             LazyVStack(spacing: 8) {
-                ForEach(filteredMessages) { message in
-                    messageRow(message)
+                ForEach(conversations) { conversation in
+                    conversationRow(conversation)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -350,72 +378,74 @@ struct IMNotificationsModuleView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func messageRow(_ message: IMNotificationMessage) -> some View {
-        let senderText = message.sender.isEmpty
+    private func conversationRow(_ conversation: IMConversationSummary) -> some View {
+        let latest = conversation.latestMessage
+        let displayTitle = conversation.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? AppLocalization.string("未知发件人", locale: locale)
-            : message.sender
+            : conversation.title
         let baseOpacity = surfaceTone == .night ? 0.05 : 0.08
-        let cardFill = Color.white.opacity(reduceTransparency ? 0.12 : (message.isRead ? baseOpacity * 0.55 : baseOpacity))
+        let hasUnread = conversation.unreadCount > 0
+        let cardFill = Color.white.opacity(reduceTransparency ? 0.12 : (hasUnread ? baseOpacity : baseOpacity * 0.55))
         return VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .center, spacing: 8) {
-                if !message.isRead {
-                    Circle()
-                        .fill(Color.accentColor)
-                        .frame(width: 6, height: 6)
+            Button {
+                openConversation(conversation)
+            } label: {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .center, spacing: 7) {
+                        if hasUnread {
+                            Circle()
+                                .fill(Color.accentColor)
+                                .frame(width: 6, height: 6)
+                        }
+                        Image(systemName: conversation.platform.symbol)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                        Text(AppLocalization.string(conversation.platform.titleKey, locale: locale))
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.secondary)
+                        Text(verbatim: displayTitle)
+                            .font(.system(size: 12, weight: .semibold))
+                            .lineLimit(1)
+                        if conversation.unreadCount > 1 {
+                            Text(verbatim: "\(conversation.unreadCount)")
+                                .font(.islandMicro(weight: .bold))
+                                .monospacedDigit()
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(Color.accentColor.opacity(0.85), in: Capsule())
+                        }
+                        Spacer(minLength: 6)
+                        Text(verbatim: Self.relativeTimestamp(for: latest.timestamp, now: plugin.currentTime, locale: locale))
+                            .font(.system(size: 10))
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    Text(verbatim: latest.previewText)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.primary.opacity(hasUnread ? 0.94 : 0.72))
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Image(systemName: message.platform.symbol)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                Text(AppLocalization.string(message.platform.titleKey, locale: locale))
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.secondary)
-                Text(verbatim: senderText)
-                    .font(.system(size: 12, weight: .semibold))
-                    .lineLimit(1)
-                Spacer(minLength: 6)
-                Text(verbatim: Self.relativeTimestamp(for: message.timestamp, now: plugin.currentTime, locale: locale))
-                    .font(.system(size: 10))
-                    .foregroundStyle(.tertiary)
-                    .lineLimit(1)
+                .contentShape(Rectangle())
             }
-            Text(verbatim: message.previewText)
-                .font(.system(size: 12))
-                .foregroundStyle(.primary.opacity(message.isRead ? 0.72 : 0.94))
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            .buttonStyle(.plain)
 
-            HStack(spacing: 10) {
-                if !message.isRead {
+            if hasUnread {
+                HStack(spacing: 10) {
                     Button(AppLocalization.string("标为已读", locale: locale)) {
-                        plugin.service.markAsRead(id: message.id)
+                        plugin.markConversationAsRead(conversation)
                     }
                     .font(.system(size: 11))
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
                     .disabled(isSendingReply)
+                    Spacer(minLength: 0)
                 }
-                if message.canReply {
-                    Button(AppLocalization.string("回复", locale: locale)) {
-                        guard !isSendingReply else { return }
-                        if replyingMessageID == message.id {
-                            dismissReplyComposer()
-                        } else {
-                            replyingMessageID = message.id
-                            replyDraft = ""
-                            replyError = nil
-                            focusedField = .reply(message.id)
-                        }
-                    }
-                    .font(.system(size: 11, weight: .medium))
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Color.accentColor)
-                    .disabled(isSendingReply)
-                }
-                Spacer(minLength: 0)
-            }
-
-            if replyingMessageID == message.id {
-                inlineReplyComposer(for: message)
             }
         }
         .padding(.horizontal, 12)
@@ -424,88 +454,301 @@ struct IMNotificationsModuleView: View {
         .background(cardFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
-    private func inlineReplyComposer(for message: IMNotificationMessage) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                TextField(AppLocalization.string("输入回复内容…", locale: locale), text: $replyDraft)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 12))
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .background(inputSurfaceFill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .strokeBorder(Color.strokeCard, lineWidth: 1)
-                    }
-                    .focused($focusedField, equals: .reply(message.id))
-                    .disabled(isSendingReply)
-                    .onSubmit {
-                        submitReply(to: message)
-                    }
-                    .onKeyPress(.escape) {
-                        guard !isSendingReply else { return .ignored }
-                        dismissReplyComposer()
-                        return .handled
-                    }
-                Button {
-                    submitReply(to: message)
-                } label: {
-                    if isSendingReply {
-                        ProgressView()
-                            .controlSize(.small)
-                    } else {
-                        Text(AppLocalization.string("发送", locale: locale))
-                    }
-                }
-                .buttonStyle(SettingsTintedButtonStyle(selected: true))
-                .controlSize(.small)
-                .keepsIntrinsicWidth()
-                .disabled(isSendingReply || replyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                Button(AppLocalization.string("取消", locale: locale)) {
-                    dismissReplyComposer()
-                }
-                .buttonStyle(.plain)
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-                .disabled(isSendingReply)
+    private func conversationHeaderBar(_ conversation: IMConversationSummary) -> some View {
+        let displayTitle = conversation.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? AppLocalization.string("未知发件人", locale: locale)
+            : conversation.title
+        return HStack(spacing: 8) {
+            IconButton(
+                symbol: "chevron.left",
+                help: AppLocalization.string("返回", locale: locale),
+                size: .compact
+            ) {
+                closeConversation()
             }
-            if let replyError {
-                Text(verbatim: replyError)
+            .disabled(isSendingReply)
+            .accessibilityLabel(AppLocalization.string("返回", locale: locale))
+
+            Image(systemName: conversation.platform.symbol)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Color.accentColor)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: displayTitle)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .lineLimit(1)
+                Text(AppLocalization.string(conversation.platform.titleKey, locale: locale))
                     .font(.system(size: 10))
-                    .foregroundStyle(.red)
-                    .lineLimit(2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 6)
+            if isLoadingConversation {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(width: 24, height: 24)
+                    .accessibilityLabel(AppLocalization.string("刷新", locale: locale))
+            } else {
+                IconButton(
+                    symbol: "arrow.clockwise",
+                    help: AppLocalization.string("刷新", locale: locale),
+                    size: .compact
+                ) {
+                    reloadConversationHistory(conversation)
+                }
+                .accessibilityLabel(AppLocalization.string("刷新", locale: locale))
             }
         }
     }
 
-    private func dismissReplyComposer() {
-        replyingMessageID = nil
+    private func conversationTimeline(_ conversation: IMConversationSummary) -> some View {
+        VStack(spacing: 8) {
+            if let conversationError {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Color.zislaWarning)
+                    Text(verbatim: conversationError)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(
+                    Color.zislaWarning.opacity(reduceTransparency ? 0.22 : 0.12),
+                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                )
+            }
+
+            if isLoadingConversation, conversationMessages.isEmpty {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if conversationMessages.isEmpty {
+                emptyStateCard(
+                    symbol: "tray",
+                    titleKey: "暂无消息",
+                    detailKey: nil
+                )
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical) {
+                        LazyVStack(spacing: 8) {
+                            ForEach(Array(conversationMessages.enumerated()), id: \.element.id) { index, message in
+                                let previous = index > 0 ? conversationMessages[index - 1] : nil
+                                let showSender = !message.isFromMe
+                                    && !message.sender.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                    && (previous == nil || previous?.isFromMe == true || previous?.sender != message.sender)
+                                messageBubble(message, showSender: showSender)
+                                    .id(message.id)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                    }
+                    .scrollIndicators(.visible)
+                    .thinScrollChrome()
+                    .onAppear {
+                        scrollToLatestMessage(proxy)
+                    }
+                    .onChange(of: conversationMessages.last?.id) { _, _ in
+                        scrollToLatestMessage(proxy)
+                    }
+                    .onChange(of: conversationMessages.count) { _, _ in
+                        scrollToLatestMessage(proxy)
+                    }
+                }
+            }
+        }
+    }
+
+    private func scrollToLatestMessage(_ proxy: ScrollViewProxy) {
+        guard let lastID = conversationMessages.last?.id else { return }
+        proxy.scrollTo(lastID, anchor: .bottom)
+    }
+
+    private func messageBubble(_ message: IMNotificationMessage, showSender: Bool) -> some View {
+        let baseOpacity = surfaceTone == .night ? 0.08 : 0.11
+        let bubbleFill = message.isFromMe
+            ? Color.accentColor.opacity(reduceTransparency ? 0.85 : 0.34)
+            : Color.white.opacity(reduceTransparency ? 0.16 : baseOpacity)
+        let timestamp = Self.relativeTimestamp(for: message.timestamp, now: plugin.currentTime, locale: locale)
+        return HStack(spacing: 0) {
+            if message.isFromMe {
+                Spacer(minLength: 48)
+            }
+            VStack(alignment: message.isFromMe ? .trailing : .leading, spacing: 3) {
+                if showSender {
+                    Text(verbatim: message.sender)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Text(verbatim: message.previewText)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.primary.opacity(0.95))
+                    .multilineTextAlignment(.leading)
+                    .textSelection(.enabled)
+                Text(verbatim: message.isFromMe
+                    ? "\(AppLocalization.string("im.conversation.me", locale: locale)) · \(timestamp)"
+                    : timestamp)
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(bubbleFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            if !message.isFromMe {
+                Spacer(minLength: 48)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: message.isFromMe ? .trailing : .leading)
+    }
+
+    private func conversationReplyTarget(for conversation: IMConversationSummary) -> IMNotificationMessage? {
+        if let latestIncoming = conversationMessages.reversed().first(where: { $0.canReply && !$0.isFromMe }) {
+            return latestIncoming
+        }
+        if let latestAny = conversationMessages.reversed().first(where: \.canReply) {
+            return latestAny
+        }
+        return conversation.replyTargetMessage
+    }
+
+    @ViewBuilder
+    private func conversationReplyBar(_ conversation: IMConversationSummary) -> some View {
+        if let replyTarget = conversationReplyTarget(for: conversation) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    TextField(AppLocalization.string("输入回复内容…", locale: locale), text: $replyDraft)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(inputSurfaceFill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .strokeBorder(Color.strokeCard, lineWidth: 1)
+                        }
+                        .focused($focusedField, equals: .conversationReply)
+                        .disabled(isSendingReply)
+                        .onSubmit {
+                            submitConversationReply(to: replyTarget, in: conversation)
+                        }
+                    Button {
+                        submitConversationReply(to: replyTarget, in: conversation)
+                    } label: {
+                        if isSendingReply {
+                            ProgressView()
+                                .controlSize(.small)
+                        } else {
+                            Text(AppLocalization.string("发送", locale: locale))
+                        }
+                    }
+                    .buttonStyle(SettingsTintedButtonStyle(selected: true))
+                    .controlSize(.small)
+                    .keepsIntrinsicWidth()
+                    .disabled(isSendingReply || replyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                if let replyError {
+                    Text(verbatim: replyError)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.red)
+                        .lineLimit(2)
+                }
+            }
+        }
+    }
+
+    private func openConversation(_ conversation: IMConversationSummary) {
+        conversationLoadTask?.cancel()
+        conversationRequestGeneration &+= 1
+        activeConversation = conversation
+        replyDraft = ""
+        replyError = nil
+        conversationError = nil
+        conversationMessages = plugin.service.cachedConversationMessages(
+            platform: conversation.platform,
+            channelID: conversation.channelID
+        )
+        plugin.markConversationAsRead(conversation)
+        reloadConversationHistory(conversation)
+    }
+
+    private func closeConversation() {
+        conversationLoadTask?.cancel()
+        conversationLoadTask = nil
+        conversationRequestGeneration &+= 1
+        activeConversation = nil
+        conversationMessages = []
+        isLoadingConversation = false
+        conversationError = nil
         replyDraft = ""
         replyError = nil
         focusedField = nil
     }
 
-    private func submitReply(to message: IMNotificationMessage) {
+    private func reloadConversationHistory(_ conversation: IMConversationSummary) {
+        conversationLoadTask?.cancel()
+        conversationRequestGeneration &+= 1
+        let generation = conversationRequestGeneration
+        isLoadingConversation = true
+        conversationError = nil
+        conversationLoadTask = Task { @MainActor in
+            defer {
+                if conversationRequestGeneration == generation {
+                    isLoadingConversation = false
+                }
+            }
+            do {
+                let history = try await plugin.fetchConversationHistory(for: conversation, limit: 50)
+                guard !Task.isCancelled,
+                      conversationRequestGeneration == generation,
+                      activeConversation?.id == conversation.id
+                else { return }
+                conversationMessages = history
+                conversationError = nil
+                plugin.markConversationAsRead(conversation)
+            } catch is CancellationError {
+                return
+            } catch let error as IMNotificationAdapterError {
+                guard conversationRequestGeneration == generation,
+                      activeConversation?.id == conversation.id
+                else { return }
+                conversationError = IMNotificationsPlugin.localizedError(error, locale: locale)
+            } catch {
+                guard conversationRequestGeneration == generation,
+                      activeConversation?.id == conversation.id
+                else { return }
+                conversationError = AppLocalization.string("数据格式异常", locale: locale)
+            }
+        }
+    }
+
+    private func submitConversationReply(to message: IMNotificationMessage, in conversation: IMConversationSummary) {
         let draft = replyDraft
-        guard replyingMessageID == message.id,
+        guard activeConversation?.id == conversation.id,
               !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !isSendingReply
         else { return }
         isSendingReply = true
         replyError = nil
-        Task {
+        Task { @MainActor in
             defer { isSendingReply = false }
             do {
                 try await plugin.service.sendReply(to: message, text: draft)
-                if replyingMessageID == message.id {
-                    dismissReplyComposer()
-                }
+                guard activeConversation?.id == conversation.id else { return }
+                replyDraft = ""
+                reloadConversationHistory(conversation)
+                await plugin.refreshNow()
             } catch let error as IMNotificationAdapterError {
-                if replyingMessageID == message.id {
+                if activeConversation?.id == conversation.id {
                     replyError = IMNotificationsPlugin.localizedError(error, locale: locale)
                 }
             } catch {
-                if replyingMessageID == message.id {
+                if activeConversation?.id == conversation.id {
                     replyError = AppLocalization.string("发送失败", locale: locale)
                 }
             }

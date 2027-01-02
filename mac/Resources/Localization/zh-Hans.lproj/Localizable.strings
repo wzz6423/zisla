@@ -4708,3 +4708,4 @@
 "im.credentials.imported_file" = "已从文件导入凭据并保存至 macOS 钥匙串";
 "im.credentials.import_not_found" = "未检测到可用凭据，请先复制凭据或选择 .env / JSON 文件";
 "im.credentials.import_file_prompt" = "选择包含凭据的 .env 或 JSON 文件";
+"im.conversation.me" = "我";
