@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 import ZislaCore
 import ZislaKit
@@ -92,7 +93,8 @@ struct IMNotificationsModuleView: View {
 
     private struct BubblePhysicsState: Equatable {
         let messageID: String
-        var scale: CGFloat = 1
+        var scaleX: CGFloat = 1
+        var scaleY: CGFloat = 1
         var offsetX: CGFloat = 0
         var offsetY: CGFloat = 0
         var rotation: Double = 0
@@ -121,6 +123,7 @@ struct IMNotificationsModuleView: View {
     @State private var webhookError: String?
     @State private var activeScreenEffect: ActiveScreenEffect?
     @State private var bubblePhysics: BubblePhysicsState?
+    @State private var timelineShakeOffset: CGSize = .zero
     @State private var revealedInvisibleInkIDs: Set<String> = []
     @State private var autoPlayedEffectConversations: Set<String> = []
     @FocusState private var focusedField: ModuleField?
@@ -161,10 +164,6 @@ struct IMNotificationsModuleView: View {
             && plugin.feishuEnabled
             && plugin.hasFeishuWebhook
             && (selectedPlatform == nil || selectedPlatform == .feishu)
-    }
-
-    private var isHoldingIslandOpen: Bool {
-        focusedField != nil || !replyDraft.isEmpty || isSendingReply || !webhookDraft.isEmpty || isSendingWebhook
     }
 
     private var sortedPlatformErrors: [(IMPlatform, IMNotificationAdapterError)] {
@@ -260,7 +259,6 @@ struct IMNotificationsModuleView: View {
                     }
                 }
             }
-            onTransientInteractionChanged(isHoldingIslandOpen)
         }
         .onChange(of: plugin.enabledPlatforms) { _, platforms in
             if let selectedPlatform, !platforms.contains(selectedPlatform) {
@@ -269,9 +267,6 @@ struct IMNotificationsModuleView: View {
             if let activeConversation, !platforms.contains(activeConversation.platform) {
                 closeConversation()
             }
-        }
-        .onChange(of: isHoldingIslandOpen) { _, holding in
-            onTransientInteractionChanged(holding)
         }
         .onChange(of: replyDraft) { _, _ in
             if replyError != nil {
@@ -306,6 +301,7 @@ struct IMNotificationsModuleView: View {
             cancelInvisibleInkRecloakTasks()
             activeScreenEffect = nil
             bubblePhysics = nil
+            timelineShakeOffset = .zero
             onTransientInteractionChanged(false)
         }
     }
@@ -824,6 +820,7 @@ struct IMNotificationsModuleView: View {
                                         showAvatar: showAvatar
                                     )
                                     .id(message.id)
+                                    .zIndex(bubblePhysics?.messageID == message.id ? 20 : 0)
                                     .transition(
                                         reduceMotion
                                             ? .opacity
@@ -846,6 +843,7 @@ struct IMNotificationsModuleView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 4)
                         .padding(.vertical, 6)
+                        .offset(timelineShakeOffset)
                     }
                     .id(conversation.id)
                     .defaultScrollAnchor(.bottom)
@@ -895,7 +893,8 @@ struct IMNotificationsModuleView: View {
         let bubbleFill = message.isFromMe ? Self.iMessageBlue : incomingFill
         let bubbleTextColor: Color = message.isFromMe ? .white : .primary
         let avatarColumnWidth = (isGroup && !message.isFromMe) ? Self.avatarSize + Self.avatarSpacing : 0
-        let isEmojiOnly = Self.isLargeEmojiOnly(message.previewText)
+        let displayBodyText: String? = message.attachments.isEmpty ? message.previewText : message.captionText
+        let isEmojiOnly = displayBodyText.map(Self.isLargeEmojiOnly) ?? false
         let exactTimestamp = Self.conversationTimestampLabel(
             for: message.timestamp,
             now: plugin.currentTime,
@@ -904,13 +903,13 @@ struct IMNotificationsModuleView: View {
         let isInvisibleInkHidden = message.expressiveEffect == .invisibleInk
             && !revealedInvisibleInkIDs.contains(message.id)
         let physics: BubblePhysicsState? = bubblePhysics?.messageID == message.id ? bubblePhysics : nil
-        let bubbleScale = physics?.scale ?? 1.0
+        let bubbleScaleX = physics?.scaleX ?? 1.0
+        let bubbleScaleY = physics?.scaleY ?? 1.0
         let bubbleOpacity = physics?.opacity ?? 1.0
         let bubbleOffsetX = physics?.offsetX ?? 0
         let bubbleOffsetY = physics?.offsetY ?? 0
         let bubbleRotation = physics?.rotation ?? 0
-        let tailCompensationLeading: CGFloat = (!message.isFromMe && isRunEnd) ? 16 : 11
-        let tailCompensationTrailing: CGFloat = (message.isFromMe && isRunEnd) ? 16 : 11
+        let scaleAnchor: UnitPoint = message.isFromMe ? .bottomTrailing : .bottomLeading
 
         return VStack(alignment: message.isFromMe ? .trailing : .leading, spacing: 2) {
             if showSender {
@@ -931,86 +930,96 @@ struct IMNotificationsModuleView: View {
                             .frame(width: Self.avatarSize, height: 1)
                     }
                 }
-                if isEmojiOnly {
-                    Text(verbatim: message.previewText)
-                        .font(.system(size: 28))
-                        .textSelection(.enabled)
-                        .padding(.horizontal, 2)
-                        .padding(.vertical, 1)
-                        .blur(radius: isInvisibleInkHidden ? 6.5 : 0)
+                VStack(alignment: message.isFromMe ? .trailing : .leading, spacing: 4) {
+                    if !message.attachments.isEmpty {
+                        ForEach(message.attachments) { attachment in
+                            IMAttachmentCardView(
+                                attachment: attachment,
+                                isFromMe: message.isFromMe,
+                                visualStyle: visualStyle,
+                                reduceTransparency: reduceTransparency,
+                                locale: locale
+                            )
+                        }
+                        .padding(message.isFromMe ? .trailing : .leading, isRunEnd ? 4.5 : 4.5)
+                        .blur(radius: (displayBodyText == nil && isInvisibleInkHidden) ? 6.5 : 0)
                         .overlay {
-                            if message.expressiveEffect == .invisibleInk {
+                            if displayBodyText == nil, message.expressiveEffect == .invisibleInk {
                                 IMInvisibleInkOverlayView(isHidden: !isInvisibleInkHidden)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                             }
                         }
-                        .scaleEffect(bubbleScale)
-                        .offset(x: bubbleOffsetX, y: bubbleOffsetY)
-                        .rotationEffect(.degrees(bubbleRotation))
-                        .opacity(bubbleOpacity)
-                        .contentShape(Rectangle())
-                        .onHover { hovering in
-                            if hovering, message.expressiveEffect == .invisibleInk {
-                                revealInvisibleInk(for: message.id)
-                            }
+                    }
+                    if let bodyText = displayBodyText {
+                        if isEmojiOnly {
+                            Text(verbatim: bodyText)
+                                .font(.system(size: 28))
+                                .textSelection(.enabled)
+                                .padding(.horizontal, 2)
+                                .padding(.vertical, 1)
+                                .blur(radius: isInvisibleInkHidden ? 6.5 : 0)
+                                .overlay {
+                                    if message.expressiveEffect == .invisibleInk {
+                                        IMInvisibleInkOverlayView(isHidden: !isInvisibleInkHidden)
+                                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    }
+                                }
+                        } else {
+                            let leadingPadding: CGFloat = isRunEnd ? (message.isFromMe ? 12 : 16.5) : 12
+                            let trailingPadding: CGFloat = isRunEnd ? (message.isFromMe ? 16.5 : 12) : 12
+                            let topPadding: CGFloat = 6.5
+                            let bottomPadding: CGFloat = isRunEnd ? 9.0 : 6.5
+                            Text(verbatim: bodyText)
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(bubbleTextColor)
+                                .multilineTextAlignment(.leading)
+                                .textSelection(.enabled)
+                                .blur(radius: isInvisibleInkHidden ? 6.5 : 0)
+                                .padding(.leading, leadingPadding)
+                                .padding(.trailing, trailingPadding)
+                                .padding(.top, topPadding)
+                                .padding(.bottom, bottomPadding)
+                                .background(bubbleFill, in: bubbleShape)
+                                .overlay {
+                                    if message.expressiveEffect == .invisibleInk {
+                                        IMInvisibleInkOverlayView(isHidden: !isInvisibleInkHidden)
+                                            .clipShape(bubbleShape)
+                                    }
+                                }
+                                .overlay {
+                                    if !message.isFromMe {
+                                        bubbleShape.strokeBorder(
+                                            Color.white.opacity(visualStyle == .transparent ? 0.14 : 0.08),
+                                            lineWidth: 0.5
+                                        )
+                                    }
+                                }
+                                // Offset non-tail bubbles inward by tailWidth so outer edges line up vertically.
+                                .padding(message.isFromMe ? .trailing : .leading, isRunEnd ? 0 : 4.5)
                         }
-                        .onTapGesture {
-                            if isInvisibleInkHidden {
-                                revealInvisibleInk(for: message.id)
-                            }
-                        }
-                        .accessibilityHint(
-                            isInvisibleInkHidden
-                                ? AppLocalization.string("im.effect.invisible_ink_hint", locale: locale)
-                                : ""
-                        )
-                        .help(exactTimestamp)
-                } else {
-                    Text(verbatim: message.previewText)
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(bubbleTextColor)
-                        .multilineTextAlignment(.leading)
-                        .textSelection(.enabled)
-                        .blur(radius: isInvisibleInkHidden ? 6.5 : 0)
-                        .padding(.leading, tailCompensationLeading)
-                        .padding(.trailing, tailCompensationTrailing)
-                        .padding(.vertical, 6)
-                        .background(bubbleFill, in: bubbleShape)
-                        .overlay {
-                            if message.expressiveEffect == .invisibleInk {
-                                IMInvisibleInkOverlayView(isHidden: !isInvisibleInkHidden)
-                                    .clipShape(bubbleShape)
-                            }
-                        }
-                        .overlay {
-                            if !message.isFromMe {
-                                bubbleShape.strokeBorder(
-                                    Color.white.opacity(visualStyle == .transparent ? 0.14 : 0.08),
-                                    lineWidth: 0.5
-                                )
-                            }
-                        }
-                        .scaleEffect(bubbleScale)
-                        .offset(x: bubbleOffsetX, y: bubbleOffsetY)
-                        .rotationEffect(.degrees(bubbleRotation))
-                        .opacity(bubbleOpacity)
-                        .onHover { hovering in
-                            if hovering, message.expressiveEffect == .invisibleInk {
-                                revealInvisibleInk(for: message.id)
-                            }
-                        }
-                        .onTapGesture {
-                            if isInvisibleInkHidden {
-                                revealInvisibleInk(for: message.id)
-                            }
-                        }
-                        .accessibilityHint(
-                            isInvisibleInkHidden
-                                ? AppLocalization.string("im.effect.invisible_ink_hint", locale: locale)
-                                : ""
-                        )
-                        .help(exactTimestamp)
+                    }
                 }
+                .contentShape(Rectangle())
+                .scaleEffect(x: bubbleScaleX, y: bubbleScaleY, anchor: scaleAnchor)
+                .offset(x: bubbleOffsetX, y: bubbleOffsetY)
+                .rotationEffect(.degrees(bubbleRotation))
+                .opacity(bubbleOpacity)
+                .onHover { hovering in
+                    if hovering, message.expressiveEffect == .invisibleInk {
+                        revealInvisibleInk(for: message.id)
+                    }
+                }
+                .onTapGesture {
+                    if isInvisibleInkHidden {
+                        revealInvisibleInk(for: message.id)
+                    }
+                }
+                .accessibilityHint(
+                    isInvisibleInkHidden
+                        ? AppLocalization.string("im.effect.invisible_ink_hint", locale: locale)
+                        : ""
+                )
+                .help(exactTimestamp)
                 if !message.isFromMe {
                     Spacer(minLength: 56)
                 }
@@ -1039,8 +1048,9 @@ struct IMNotificationsModuleView: View {
 
     @ViewBuilder
     private func senderAvatar(for message: IMNotificationMessage) -> some View {
+        let avatarKey = message.senderID ?? message.sender
         if let data = plugin.contactAvatarData(for: message),
-           let image = NSImage(data: data) {
+           let image = IMViewRenderCache.avatarImage(for: avatarKey, data: data) {
             Image(nsImage: image)
                 .resizable()
                 .scaledToFill()
@@ -1163,8 +1173,6 @@ struct IMNotificationsModuleView: View {
     }
 
     private func confirmDeleteConversation(_ conversation: IMConversationSummary) {
-        onTransientInteractionChanged(true)
-        defer { onTransientInteractionChanged(isHoldingIslandOpen) }
         let alert = Self.makeDeleteConversationAlert(locale: locale)
         WindowPlacement.prepareModal(alert.window, on: WindowPlacement.screenUnderMouse())
         guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -1180,14 +1188,14 @@ struct IMNotificationsModuleView: View {
 
     private func revealInvisibleInk(for messageID: String) {
         invisibleInkRecloakTasks[messageID]?.cancel()
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.42)) {
+        _ = withAnimation(reduceMotion ? nil : .easeOut(duration: 0.42)) {
             revealedInvisibleInkIDs.insert(messageID)
         }
         guard !reduceMotion else { return }
         invisibleInkRecloakTasks[messageID] = Task { @MainActor in
             try? await Task.sleep(for: .seconds(5))
             guard !Task.isCancelled else { return }
-            withAnimation(.easeInOut(duration: 0.45)) {
+            _ = withAnimation(.easeInOut(duration: 0.45)) {
                 revealedInvisibleInkIDs.remove(messageID)
             }
             invisibleInkRecloakTasks.removeValue(forKey: messageID)
@@ -1212,7 +1220,7 @@ struct IMNotificationsModuleView: View {
             if revealedInvisibleInkIDs.contains(message.id) {
                 invisibleInkRecloakTasks[message.id]?.cancel()
                 invisibleInkRecloakTasks.removeValue(forKey: message.id)
-                withAnimation(.easeInOut(duration: 0.35)) {
+                _ = withAnimation(.easeInOut(duration: 0.35)) {
                     revealedInvisibleInkIDs.remove(message.id)
                 }
             } else {
@@ -1238,58 +1246,102 @@ struct IMNotificationsModuleView: View {
         }
 
         bubbleEffectResetTask?.cancel()
+        timelineShakeOffset = .zero
         let token = UUID()
         let id = message.id
+        let isFromMe = message.isFromMe
         bubbleEffectResetTask = Task { @MainActor in
             switch effect {
             case .slam:
-                bubblePhysics = BubblePhysicsState(messageID: id, scale: 2.05, offsetY: -22, opacity: 0.25, token: token)
-                await Task.yield()
-                guard !Task.isCancelled, bubblePhysics?.token == token else { return }
-                withAnimation(.spring(response: 0.22, dampingFraction: 0.56)) {
-                    bubblePhysics = BubblePhysicsState(messageID: id, scale: 0.92, offsetY: 3, opacity: 1.0, token: token)
+                withAnimation(.easeOut(duration: 0.18)) {
+                    bubblePhysics = BubblePhysicsState(
+                        messageID: id,
+                        scaleX: 1.92,
+                        scaleY: 1.92,
+                        offsetX: isFromMe ? -16 : 16,
+                        offsetY: -24,
+                        rotation: isFromMe ? -5.5 : 5.5,
+                        token: token
+                    )
                 }
-                try? await Task.sleep(for: .milliseconds(170))
+                try? await Task.sleep(for: .milliseconds(210))
                 guard !Task.isCancelled, bubblePhysics?.token == token else { return }
-                withAnimation(.spring(response: 0.26, dampingFraction: 0.62)) {
-                    bubblePhysics = BubblePhysicsState(messageID: id, scale: 1.04, offsetY: 0, opacity: 1.0, token: token)
+                withAnimation(.easeIn(duration: 0.10)) {
+                    bubblePhysics = BubblePhysicsState(
+                        messageID: id,
+                        scaleX: 1.15,
+                        scaleY: 0.84,
+                        offsetX: 0,
+                        offsetY: 2,
+                        rotation: 0,
+                        token: token
+                    )
                 }
-                try? await Task.sleep(for: .milliseconds(180))
+                try? await Task.sleep(for: .milliseconds(100))
                 guard !Task.isCancelled, bubblePhysics?.token == token else { return }
-                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                haptic(.alignment)
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.56)) {
                     bubblePhysics = nil
                 }
+                let shakes: [CGSize] = [
+                    CGSize(width: 0, height: 6.5),
+                    CGSize(width: -3.5, height: -4.5),
+                    CGSize(width: 2.5, height: 3.0),
+                    CGSize(width: -1.5, height: -1.5),
+                    .zero,
+                ]
+                for offset in shakes {
+                    withAnimation(.spring(response: 0.08, dampingFraction: 0.6)) {
+                        timelineShakeOffset = offset
+                    }
+                    try? await Task.sleep(for: .milliseconds(45))
+                    guard !Task.isCancelled else {
+                        timelineShakeOffset = .zero
+                        return
+                    }
+                }
+                timelineShakeOffset = .zero
             case .loud:
-                let steps: [(scale: CGFloat, x: CGFloat, rot: Double, ms: Int)] = [
-                    (1.42, -4.5, -2.8, 70),
-                    (1.46, 4.5, 2.8, 65),
-                    (1.38, -3.2, -1.8, 65),
-                    (1.30, 2.6, 1.4, 65),
-                    (1.18, -1.5, -0.8, 65),
+                let inward: CGFloat = isFromMe ? -10 : 10
+                let steps: [(scale: CGFloat, dx: CGFloat, dy: CGFloat, rot: Double)] = [
+                    (1.48, inward - 3, -4, -3.5),
+                    (1.78, inward + 4, -9, 4.0),
+                    (1.66, inward - 4, -7, -3.8),
+                    (1.76, inward + 3, -10, 3.6),
+                    (1.60, inward - 3, -6, -2.8),
+                    (1.46, inward + 2, -5, 2.2),
+                    (1.30, inward * 0.5, -3, -1.4),
+                    (1.14, 0, -1, 0.8),
                 ]
                 for step in steps {
-                    withAnimation(.spring(response: 0.14, dampingFraction: 0.55)) {
+                    withAnimation(.spring(response: 0.12, dampingFraction: 0.52)) {
                         bubblePhysics = BubblePhysicsState(
                             messageID: id,
-                            scale: step.scale,
-                            offsetX: step.x,
+                            scaleX: step.scale,
+                            scaleY: step.scale,
+                            offsetX: step.dx,
+                            offsetY: step.dy,
                             rotation: step.rot,
                             token: token
                         )
                     }
-                    try? await Task.sleep(for: .milliseconds(step.ms))
+                    try? await Task.sleep(for: .milliseconds(48))
                     guard !Task.isCancelled, bubblePhysics?.token == token else { return }
                 }
-                withAnimation(.spring(response: 0.34, dampingFraction: 0.72)) {
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.68)) {
                     bubblePhysics = nil
                 }
             case .gentle:
-                withAnimation(.easeOut(duration: 0.14)) {
-                    bubblePhysics = BubblePhysicsState(messageID: id, scale: 0.62, opacity: 0.48, token: token)
-                }
-                try? await Task.sleep(for: .milliseconds(520))
+                bubblePhysics = BubblePhysicsState(
+                    messageID: id,
+                    scaleX: 0.56,
+                    scaleY: 0.56,
+                    opacity: 0.55,
+                    token: token
+                )
+                try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled, bubblePhysics?.token == token else { return }
-                withAnimation(.easeInOut(duration: 0.55)) {
+                withAnimation(.easeInOut(duration: 0.82)) {
                     bubblePhysics = nil
                 }
             default:
@@ -1307,6 +1359,7 @@ struct IMNotificationsModuleView: View {
         cancelInvisibleInkRecloakTasks()
         activeScreenEffect = nil
         bubblePhysics = nil
+        timelineShakeOffset = .zero
         conversationRequestGeneration &+= 1
         withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.88)) {
             activeConversation = conversation
@@ -1343,6 +1396,7 @@ struct IMNotificationsModuleView: View {
         cancelInvisibleInkRecloakTasks()
         activeScreenEffect = nil
         bubblePhysics = nil
+        timelineShakeOffset = .zero
         conversationRequestGeneration &+= 1
         withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.9)) {
             activeConversation = nil
@@ -1635,23 +1689,223 @@ struct IMNotificationsModuleView: View {
     static func conversationTimestampLabel(for date: Date, now: Date, locale: Locale) -> String {
         var calendar = Calendar.autoupdatingCurrent
         calendar.locale = locale
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        if calendar.isDate(date, inSameDayAs: now) {
-            formatter.dateStyle = .none
-            formatter.timeStyle = .short
-        } else {
-            formatter.dateStyle = .short
-            formatter.timeStyle = .short
-            formatter.doesRelativeDateFormatting = true
-        }
+        let formatter = IMViewRenderCache.timestampFormatter(
+            sameDay: calendar.isDate(date, inSameDayAs: now),
+            locale: locale
+        )
         return formatter.string(from: date)
     }
 
     static func relativeTimestamp(for date: Date, now: Date, locale: Locale) -> String {
+        IMViewRenderCache.relativeFormatter(locale: locale)
+            .localizedString(for: date, relativeTo: now)
+    }
+}
+
+@MainActor
+private enum IMViewRenderCache {
+    private static let avatarImages: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 64
+        return cache
+    }()
+
+    static let attachmentThumbnails: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 96
+        return cache
+    }()
+
+    private static var sameDayFormatters: [String: DateFormatter] = [:]
+    private static var otherDayFormatters: [String: DateFormatter] = [:]
+    private static var relativeFormatters: [String: RelativeDateTimeFormatter] = [:]
+
+    static func avatarImage(for key: String, data: Data) -> NSImage? {
+        let cacheKey = "\(key)#\(data.count)" as NSString
+        if let cached = avatarImages.object(forKey: cacheKey) {
+            return cached
+        }
+        guard let image = NSImage(data: data) else { return nil }
+        avatarImages.setObject(image, forKey: cacheKey)
+        return image
+    }
+
+    static func timestampFormatter(sameDay: Bool, locale: Locale) -> DateFormatter {
+        let id = locale.identifier
+        if sameDay {
+            if let cached = sameDayFormatters[id] { return cached }
+            let formatter = DateFormatter()
+            formatter.locale = locale
+            formatter.dateStyle = .none
+            formatter.timeStyle = .short
+            sameDayFormatters[id] = formatter
+            return formatter
+        }
+        if let cached = otherDayFormatters[id] { return cached }
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.dateStyle = .short
+        formatter.timeStyle = .short
+        formatter.doesRelativeDateFormatting = true
+        otherDayFormatters[id] = formatter
+        return formatter
+    }
+
+    static func relativeFormatter(locale: Locale) -> RelativeDateTimeFormatter {
+        let id = locale.identifier
+        if let cached = relativeFormatters[id] { return cached }
         let formatter = RelativeDateTimeFormatter()
         formatter.locale = locale
         formatter.unitsStyle = .short
-        return formatter.localizedString(for: date, relativeTo: now)
+        relativeFormatters[id] = formatter
+        return formatter
+    }
+}
+
+struct IMAttachmentCardView: View {
+    private nonisolated static let maxThumbnailFileBytes: Int64 = 50_000_000
+    private nonisolated static let maxThumbnailPixelSize = 440
+
+    let attachment: IMAttachment
+    let isFromMe: Bool
+    let visualStyle: IslandVisualStyle
+    let reduceTransparency: Bool
+    let locale: Locale
+
+    @State private var thumbnail: NSImage?
+    @State private var didAttemptThumbnail = false
+
+    var body: some View {
+        Group {
+            if attachment.isImage, let thumbnail {
+                Image(nsImage: thumbnail)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: 210, maxHeight: 170)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5)
+                    }
+            } else {
+                fileCard
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .onTapGesture {
+            if let url = attachment.localFileURL {
+                NSWorkspace.shared.open(url)
+            }
+        }
+        .task(id: attachment.localFileURL?.path ?? attachment.id) {
+            guard attachment.isImage, let url = attachment.localFileURL else { return }
+            let cacheKey = url.path as NSString
+            if let cached = IMViewRenderCache.attachmentThumbnails.object(forKey: cacheKey) {
+                thumbnail = cached
+                didAttemptThumbnail = true
+                return
+            }
+            guard !didAttemptThumbnail else { return }
+            let loaded = await Task.detached(priority: .userInitiated) {
+                Self.loadThumbnail(from: url)
+            }.value
+            guard !Task.isCancelled else { return }
+            didAttemptThumbnail = true
+            if let loaded {
+                IMViewRenderCache.attachmentThumbnails.setObject(loaded, forKey: cacheKey)
+                thumbnail = loaded
+            }
+        }
+    }
+
+    private var fileCard: some View {
+        let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
+        let cardFill = Color.white.opacity(
+            reduceTransparency ? 0.22 : (visualStyle == .transparent ? 0.14 : 0.11)
+        )
+        return HStack(spacing: 8) {
+            attachmentIcon
+                .frame(width: 28, height: 28)
+            VStack(alignment: .leading, spacing: 1.5) {
+                Text(verbatim: displayFilename)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if let sizeLabel = formattedByteCount {
+                    Text(verbatim: sizeLabel)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(maxWidth: 220, alignment: .leading)
+        .background(cardFill, in: shape)
+        .overlay {
+            shape.strokeBorder(
+                Color.white.opacity(visualStyle == .transparent ? 0.14 : 0.08),
+                lineWidth: 0.5
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var attachmentIcon: some View {
+        if let url = attachment.localFileURL {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                .resizable()
+                .scaledToFit()
+        } else {
+            Image(systemName: fallbackSymbol)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(isFromMe ? Color(red: 0.04, green: 0.52, blue: 1.0) : .secondary)
+        }
+    }
+
+    private var fallbackSymbol: String {
+        if attachment.isImage { return "photo" }
+        if attachment.isVideo { return "film" }
+        if attachment.isAudio { return "waveform" }
+        return "doc"
+    }
+
+    private var displayFilename: String {
+        let trimmed = attachment.filename.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { return trimmed }
+        if attachment.isImage { return AppLocalization.string("im.preview.image", locale: locale) }
+        if attachment.isVideo { return AppLocalization.string("im.preview.media", locale: locale) }
+        if attachment.isAudio { return AppLocalization.string("im.preview.audio", locale: locale) }
+        return AppLocalization.string("im.preview.file", locale: locale)
+    }
+
+    private var formattedByteCount: String? {
+        guard let bytes = attachment.totalBytes, bytes > 0 else { return nil }
+        return ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
+    nonisolated private static func loadThumbnail(from url: URL) -> NSImage? {
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+              let fileSize = (attrs[.size] as? NSNumber)?.int64Value,
+              fileSize > 0,
+              fileSize <= maxThumbnailFileBytes
+        else { return nil }
+        let sourceOptions: [CFString: Any] = [kCGImageSourceShouldCache: false]
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions as CFDictionary) else {
+            return nil
+        }
+        let thumbOptions: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxThumbnailPixelSize,
+            kCGImageSourceShouldCacheImmediately: true,
+        ]
+        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOptions as CFDictionary) else {
+            return nil
+        }
+        return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
     }
 }

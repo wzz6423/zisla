@@ -159,6 +159,75 @@ public struct IMDeletedConversationRecord: Codable, Equatable, Identifiable, Sen
     }
 }
 
+public struct IMAttachment: Codable, Equatable, Sendable, Identifiable {
+    private static let imageExtensions: Set<String> = [
+        "jpg", "jpeg", "png", "gif", "heic", "heif", "webp", "tiff", "tif", "bmp", "avif",
+    ]
+    private static let videoExtensions: Set<String> = ["mov", "mp4", "m4v", "webm"]
+    private static let audioExtensions: Set<String> = ["caf", "m4a", "mp3", "wav", "aac", "opus"]
+
+    public let id: String
+    public let filename: String
+    public let mimeType: String?
+    public let uti: String?
+    public let totalBytes: Int64?
+    public let localFileURL: URL?
+    public let isSticker: Bool
+
+    public init(
+        id: String,
+        filename: String,
+        mimeType: String? = nil,
+        uti: String? = nil,
+        totalBytes: Int64? = nil,
+        localFileURL: URL? = nil,
+        isSticker: Bool = false
+    ) {
+        self.id = id
+        self.filename = filename
+        self.mimeType = mimeType
+        self.uti = uti
+        self.totalBytes = totalBytes
+        self.localFileURL = localFileURL
+        self.isSticker = isSticker
+    }
+
+    public var isImage: Bool {
+        if let mime = mimeType?.lowercased(), mime.hasPrefix("image/") {
+            return true
+        }
+        if let uti = uti?.lowercased(),
+           ["image", "jpeg", "png", "heic", "gif", "webp", "tiff"].contains(where: uti.contains) {
+            return true
+        }
+        let ext = URL(fileURLWithPath: filename).pathExtension.lowercased()
+        return Self.imageExtensions.contains(ext)
+    }
+
+    public var isVideo: Bool {
+        if let mime = mimeType?.lowercased(), mime.hasPrefix("video/") {
+            return true
+        }
+        if let uti = uti?.lowercased(),
+           ["movie", "video", "mpeg-4", "quicktime"].contains(where: uti.contains) {
+            return true
+        }
+        let ext = URL(fileURLWithPath: filename).pathExtension.lowercased()
+        return Self.videoExtensions.contains(ext)
+    }
+
+    public var isAudio: Bool {
+        if let mime = mimeType?.lowercased(), mime.hasPrefix("audio/") {
+            return true
+        }
+        if let uti = uti?.lowercased(), uti.contains("audio") {
+            return true
+        }
+        let ext = URL(fileURLWithPath: filename).pathExtension.lowercased()
+        return Self.audioExtensions.contains(ext)
+    }
+}
+
 public struct IMNotificationMessage: Identifiable, Equatable, Sendable {
     public let platform: IMPlatform
     public let messageID: String
@@ -177,6 +246,8 @@ public struct IMNotificationMessage: Identifiable, Equatable, Sendable {
     public let conversationTitle: String?
     public let isKnownSender: Bool
     public let expressiveEffect: IMMessageEffect?
+    public let attachments: [IMAttachment]
+    public let captionText: String?
 
     public init(
         platform: IMPlatform,
@@ -195,7 +266,9 @@ public struct IMNotificationMessage: Identifiable, Equatable, Sendable {
         isFromMe: Bool = false,
         conversationTitle: String? = nil,
         isKnownSender: Bool = true,
-        expressiveEffect: IMMessageEffect? = nil
+        expressiveEffect: IMMessageEffect? = nil,
+        attachments: [IMAttachment] = [],
+        captionText: String? = nil
     ) {
         self.platform = platform
         self.messageID = messageID
@@ -214,6 +287,8 @@ public struct IMNotificationMessage: Identifiable, Equatable, Sendable {
         self.conversationTitle = conversationTitle
         self.isKnownSender = isKnownSender
         self.expressiveEffect = expressiveEffect
+        self.attachments = attachments
+        self.captionText = captionText
     }
 
     public var id: String { "\(platform.rawValue):\(messageID)" }

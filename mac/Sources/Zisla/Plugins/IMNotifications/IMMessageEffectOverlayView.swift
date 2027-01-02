@@ -7,8 +7,9 @@ import ZislaKit
 struct IMessageBubbleShape: InsettableShape {
     let isFromMe: Bool
     let hasTail: Bool
-    var cornerRadius: CGFloat = 16
-    var tailWidth: CGFloat = 5
+    var cornerRadius: CGFloat = 17
+    var tailWidth: CGFloat = 4.5
+    var tailDrop: CGFloat = 2.5
     var insetAmount: CGFloat = 0
 
     func inset(by amount: CGFloat) -> IMessageBubbleShape {
@@ -26,70 +27,102 @@ struct IMessageBubbleShape: InsettableShape {
         guard hasTail else {
             return Path(roundedRect: insetRect, cornerRadius: maxRadius, style: .continuous)
         }
-        let tail = min(tailWidth, insetRect.width * 0.25)
+        let tail = min(tailWidth, insetRect.width * 0.22)
+        let drop = min(tailDrop, insetRect.height * 0.14)
         let bodyRect = CGRect(
             x: insetRect.minX + (isFromMe ? 0 : tail),
             y: insetRect.minY,
             width: max(1, insetRect.width - tail),
-            height: insetRect.height
+            height: max(1, insetRect.height - drop)
         )
-        let radius = min(cornerRadius, min(bodyRect.width, bodyRect.height) * 0.5)
+        let r = min(cornerRadius, min(bodyRect.width, bodyRect.height) * 0.5)
         let left = bodyRect.minX
         let right = bodyRect.maxX
         let top = bodyRect.minY
         let bottom = bodyRect.maxY
+        let tipY = bottom + drop
 
         var path = Path()
         if isFromMe {
-            path.move(to: CGPoint(x: left + radius, y: top))
-            path.addLine(to: CGPoint(x: right - radius, y: top))
-            path.addQuadCurve(to: CGPoint(x: right, y: top + radius), control: CGPoint(x: right, y: top))
-            path.addLine(to: CGPoint(x: right, y: max(top + radius, bottom - 12)))
-            // Outer curved sweep out to the bottom-trailing tip.
+            path.move(to: CGPoint(x: left + r, y: top))
+            path.addLine(to: CGPoint(x: right - r, y: top))
+            path.addArc(
+                center: CGPoint(x: right - r, y: top + r),
+                radius: r,
+                startAngle: .radians(-.pi / 2),
+                endAngle: .radians(0),
+                clockwise: false
+            )
+            path.addLine(to: CGPoint(x: right, y: max(top + r, bottom - min(r, 11))))
+            // Outer droplet sweep extending downward past bottom.
             path.addCurve(
-                to: CGPoint(x: right + tail, y: bottom),
-                control1: CGPoint(x: right, y: bottom - 5),
-                control2: CGPoint(x: right + tail * 0.45, y: bottom - 1.2)
+                to: CGPoint(x: right + tail, y: tipY),
+                control1: CGPoint(x: right, y: bottom - 1.5),
+                control2: CGPoint(x: right + tail * 0.35, y: tipY - 0.3)
             )
-            // Inner tuck curving back into the bottom edge.
+            // Keep underside control points at or below bottom so the join stays flat with no upward notch.
+            let joinX = max(left + r, right - 7.5)
             path.addCurve(
-                to: CGPoint(x: max(left + radius, right - 9), y: bottom - 3.2),
-                control1: CGPoint(x: right - 1, y: bottom + 0.6),
-                control2: CGPoint(x: right - 5.5, y: bottom - 0.8)
+                to: CGPoint(x: joinX, y: bottom),
+                control1: CGPoint(x: right + 0.4, y: tipY),
+                control2: CGPoint(x: max(left + r, right - 4.0), y: bottom)
             )
-            path.addQuadCurve(
-                to: CGPoint(x: max(left + radius, right - 13), y: bottom),
-                control: CGPoint(x: max(left + radius, right - 10.5), y: bottom)
+            path.addLine(to: CGPoint(x: left + r, y: bottom))
+            path.addArc(
+                center: CGPoint(x: left + r, y: bottom - r),
+                radius: r,
+                startAngle: .radians(.pi / 2),
+                endAngle: .radians(.pi),
+                clockwise: false
             )
-            path.addLine(to: CGPoint(x: left + radius, y: bottom))
-            path.addQuadCurve(to: CGPoint(x: left, y: bottom - radius), control: CGPoint(x: left, y: bottom))
-            path.addLine(to: CGPoint(x: left, y: top + radius))
-            path.addQuadCurve(to: CGPoint(x: left + radius, y: top), control: CGPoint(x: left, y: top))
+            path.addLine(to: CGPoint(x: left, y: top + r))
+            path.addArc(
+                center: CGPoint(x: left + r, y: top + r),
+                radius: r,
+                startAngle: .radians(.pi),
+                endAngle: .radians(-.pi / 2),
+                clockwise: false
+            )
         } else {
-            path.move(to: CGPoint(x: right - radius, y: top))
-            path.addLine(to: CGPoint(x: left + radius, y: top))
-            path.addQuadCurve(to: CGPoint(x: left, y: top + radius), control: CGPoint(x: left, y: top))
-            path.addLine(to: CGPoint(x: left, y: max(top + radius, bottom - 12)))
-            // Outer curved sweep out to the bottom-leading tip.
+            path.move(to: CGPoint(x: right - r, y: top))
+            path.addLine(to: CGPoint(x: left + r, y: top))
+            path.addArc(
+                center: CGPoint(x: left + r, y: top + r),
+                radius: r,
+                startAngle: .radians(-.pi / 2),
+                endAngle: .radians(.pi),
+                clockwise: true
+            )
+            path.addLine(to: CGPoint(x: left, y: max(top + r, bottom - min(r, 11))))
+            // Outer droplet sweep extending downward past bottom.
             path.addCurve(
-                to: CGPoint(x: left - tail, y: bottom),
-                control1: CGPoint(x: left, y: bottom - 5),
-                control2: CGPoint(x: left - tail * 0.45, y: bottom - 1.2)
+                to: CGPoint(x: left - tail, y: tipY),
+                control1: CGPoint(x: left, y: bottom - 1.5),
+                control2: CGPoint(x: left - tail * 0.35, y: tipY - 0.3)
             )
-            // Inner tuck curving back into the bottom edge.
+            // Keep underside control points at or below bottom so the join stays flat with no upward notch.
+            let joinX = min(right - r, left + 7.5)
             path.addCurve(
-                to: CGPoint(x: min(right - radius, left + 9), y: bottom - 3.2),
-                control1: CGPoint(x: left + 1, y: bottom + 0.6),
-                control2: CGPoint(x: left + 5.5, y: bottom - 0.8)
+                to: CGPoint(x: joinX, y: bottom),
+                control1: CGPoint(x: left - 0.4, y: tipY),
+                control2: CGPoint(x: min(right - r, left + 4.0), y: bottom)
             )
-            path.addQuadCurve(
-                to: CGPoint(x: min(right - radius, left + 13), y: bottom),
-                control: CGPoint(x: min(right - radius, left + 10.5), y: bottom)
+            path.addLine(to: CGPoint(x: right - r, y: bottom))
+            path.addArc(
+                center: CGPoint(x: right - r, y: bottom - r),
+                radius: r,
+                startAngle: .radians(.pi / 2),
+                endAngle: .radians(0),
+                clockwise: true
             )
-            path.addLine(to: CGPoint(x: right - radius, y: bottom))
-            path.addQuadCurve(to: CGPoint(x: right, y: bottom - radius), control: CGPoint(x: right, y: bottom))
-            path.addLine(to: CGPoint(x: right, y: top + radius))
-            path.addQuadCurve(to: CGPoint(x: right - radius, y: top), control: CGPoint(x: right, y: top))
+            path.addLine(to: CGPoint(x: right, y: top + r))
+            path.addArc(
+                center: CGPoint(x: right - r, y: top + r),
+                radius: r,
+                startAngle: .radians(0),
+                endAngle: .radians(-.pi / 2),
+                clockwise: true
+            )
         }
         path.closeSubpath()
         return path
@@ -364,6 +397,32 @@ final class IMCoreAnimationEffectView: NSView {
         effectContainer.addSublayer(scrim)
     }
 
+    private func scheduleEmitterBurst(
+        _ emitter: CAEmitterLayer,
+        startDelay: CFTimeInterval,
+        activeDuration: CFTimeInterval,
+        totalDuration: CFTimeInterval
+    ) {
+        // Keep model birthRate at 0 so the emitter stops cleanly instead of double-offsetting beginTime.
+        emitter.birthRate = 0
+        let anim = CAKeyframeAnimation(keyPath: "birthRate")
+        anim.duration = totalDuration
+        anim.calculationMode = .discrete
+        if startDelay <= 0.001 {
+            let stopTime = min(0.98, activeDuration / totalDuration)
+            anim.keyTimes = [0, NSNumber(value: stopTime), 1]
+            anim.values = [1, 0, 0]
+        } else {
+            let startTime = min(0.90, startDelay / totalDuration)
+            let stopTime = min(0.98, max(startTime + 0.01, (startDelay + activeDuration) / totalDuration))
+            anim.keyTimes = [0, NSNumber(value: startTime), NSNumber(value: stopTime), 1]
+            anim.values = [0, 1, 0, 0]
+        }
+        anim.fillMode = .forwards
+        anim.isRemovedOnCompletion = false
+        emitter.add(anim, forKey: "birthRate")
+    }
+
     private func buildFireworks(size: CGSize, duration: CFTimeInterval) {
         addBackdropScrim(peakOpacity: 0.48, duration: duration)
         let orb = IMSpriteFactory.glowOrb(diameter: 24)
@@ -379,12 +438,10 @@ final class IMCoreAnimationEffectView: NSView {
             emitter.emitterPosition = CGPoint(x: size.width * burst.x, y: size.height * burst.y)
             emitter.emitterShape = .point
             emitter.renderMode = .additive
-            emitter.beginTime = CACurrentMediaTime() + burst.delay
-            emitter.birthRate = 1
 
             let spark = CAEmitterCell()
             spark.contents = orb
-            spark.birthRate = 240
+            spark.birthRate = 200
             spark.lifetime = 1.25
             spark.lifetimeRange = 0.35
             spark.velocity = 135
@@ -399,7 +456,7 @@ final class IMCoreAnimationEffectView: NSView {
 
             let core = CAEmitterCell()
             core.contents = orb
-            core.birthRate = 95
+            core.birthRate = 80
             core.lifetime = 0.85
             core.velocity = 82
             core.velocityRange = 40
@@ -412,15 +469,7 @@ final class IMCoreAnimationEffectView: NSView {
 
             emitter.emitterCells = [spark, core]
             effectContainer.addSublayer(emitter)
-
-            let stopBirth = CABasicAnimation(keyPath: "birthRate")
-            stopBirth.fromValue = 1
-            stopBirth.toValue = 0
-            stopBirth.duration = 0.02
-            stopBirth.beginTime = CACurrentMediaTime() + burst.delay + 0.12
-            stopBirth.fillMode = .forwards
-            stopBirth.isRemovedOnCompletion = false
-            emitter.add(stopBirth, forKey: "stopBurst")
+            scheduleEmitterBurst(emitter, startDelay: burst.delay, activeDuration: 0.12, totalDuration: duration)
         }
     }
 
@@ -429,8 +478,6 @@ final class IMCoreAnimationEffectView: NSView {
         emitter.emitterPosition = CGPoint(x: size.width * 0.5, y: -12)
         emitter.emitterSize = CGSize(width: size.width * 1.1, height: 4)
         emitter.emitterShape = .line
-        emitter.beginTime = CACurrentMediaTime()
-        emitter.birthRate = 1
 
         let colors: [NSColor] = [
             NSColor(red: 1.0, green: 0.26, blue: 0.36, alpha: 1),
@@ -444,7 +491,7 @@ final class IMCoreAnimationEffectView: NSView {
         emitter.emitterCells = colors.map { color in
             let cell = CAEmitterCell()
             cell.contents = piece
-            cell.birthRate = 28
+            cell.birthRate = 22
             cell.lifetime = 3.0
             cell.lifetimeRange = 0.6
             cell.velocity = 95
@@ -462,15 +509,7 @@ final class IMCoreAnimationEffectView: NSView {
             return cell
         }
         effectContainer.addSublayer(emitter)
-
-        let stop = CABasicAnimation(keyPath: "birthRate")
-        stop.fromValue = 1
-        stop.toValue = 0
-        stop.duration = 0.05
-        stop.beginTime = CACurrentMediaTime() + duration * 0.52
-        stop.fillMode = .forwards
-        stop.isRemovedOnCompletion = false
-        emitter.add(stop, forKey: "stopConfetti")
+        scheduleEmitterBurst(emitter, startDelay: 0, activeDuration: duration * 0.45, totalDuration: duration)
     }
 
     private func buildBalloons(size: CGSize, duration: CFTimeInterval) {
@@ -505,7 +544,7 @@ final class IMCoreAnimationEffectView: NSView {
             move.duration = duration * (0.82 + Self.seededUnit(index * 53) * 0.26)
             move.beginTime = CACurrentMediaTime() + Self.seededUnit(index * 19) * 0.36
             move.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            move.fillMode = .forwards
+            move.fillMode = .both
             move.isRemovedOnCompletion = false
             layer.add(move, forKey: "rise")
 
@@ -513,6 +552,8 @@ final class IMCoreAnimationEffectView: NSView {
             tilt.values = [-0.09, 0.08, -0.06, 0.04]
             tilt.duration = move.duration
             tilt.beginTime = move.beginTime
+            tilt.fillMode = .both
+            tilt.isRemovedOnCompletion = false
             layer.add(tilt, forKey: "tilt")
             effectContainer.addSublayer(layer)
         }
@@ -610,11 +651,10 @@ final class IMCoreAnimationEffectView: NSView {
             emitter.emitterPosition = CGPoint(x: size.width * origin.x, y: 12)
             emitter.emitterShape = .point
             emitter.renderMode = .additive
-            emitter.birthRate = 1
 
             let gold = CAEmitterCell()
             gold.contents = star
-            gold.birthRate = 110
+            gold.birthRate = 85
             gold.lifetime = 2.1
             gold.lifetimeRange = 0.5
             gold.velocity = 175
@@ -631,7 +671,7 @@ final class IMCoreAnimationEffectView: NSView {
 
             let white = CAEmitterCell()
             white.contents = star
-            white.birthRate = 65
+            white.birthRate = 50
             white.lifetime = 1.6
             white.velocity = 140
             white.velocityRange = 65
@@ -645,15 +685,7 @@ final class IMCoreAnimationEffectView: NSView {
 
             emitter.emitterCells = [gold, white]
             effectContainer.addSublayer(emitter)
-
-            let stop = CABasicAnimation(keyPath: "birthRate")
-            stop.fromValue = 1
-            stop.toValue = 0
-            stop.duration = 0.05
-            stop.beginTime = CACurrentMediaTime() + duration * 0.48
-            stop.fillMode = .forwards
-            stop.isRemovedOnCompletion = false
-            emitter.add(stop, forKey: "stopFountain")
+            scheduleEmitterBurst(emitter, startDelay: 0, activeDuration: duration * 0.45, totalDuration: duration)
         }
     }
 
@@ -691,7 +723,7 @@ final class IMCoreAnimationEffectView: NSView {
 
         let dust = CAEmitterCell()
         dust.contents = IMSpriteFactory.glowOrb(diameter: 18)
-        dust.birthRate = 240
+        dust.birthRate = 180
         dust.lifetime = 0.75
         dust.lifetimeRange = 0.3
         dust.velocity = 22
@@ -703,15 +735,7 @@ final class IMCoreAnimationEffectView: NSView {
         dust.color = NSColor(red: 1.0, green: 0.94, blue: 0.62, alpha: 1).cgColor
         trail.emitterCells = [dust]
         effectContainer.addSublayer(trail)
-
-        let stop = CABasicAnimation(keyPath: "birthRate")
-        stop.fromValue = 1
-        stop.toValue = 0
-        stop.duration = 0.04
-        stop.beginTime = CACurrentMediaTime() + flight.duration * 0.92
-        stop.fillMode = .forwards
-        stop.isRemovedOnCompletion = false
-        trail.add(stop, forKey: "stopDust")
+        scheduleEmitterBurst(trail, startDelay: 0, activeDuration: flight.duration * 0.88, totalDuration: duration)
     }
 
     private func buildEcho(text: String, isFromMe: Bool, size: CGSize, duration: CFTimeInterval) {
@@ -739,7 +763,7 @@ final class IMCoreAnimationEffectView: NSView {
             move.duration = duration * 0.72
             move.beginTime = CACurrentMediaTime() + Double(index) * 0.08
             move.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            move.fillMode = .forwards
+            move.fillMode = .both
             move.isRemovedOnCompletion = false
             layer.add(move, forKey: "echoMove")
 
@@ -748,7 +772,7 @@ final class IMCoreAnimationEffectView: NSView {
             fade.keyTimes = [0, 0.18, 0.68, 1.0]
             fade.duration = move.duration
             fade.beginTime = move.beginTime
-            fade.fillMode = .forwards
+            fade.fillMode = .both
             fade.isRemovedOnCompletion = false
             layer.add(fade, forKey: "echoFade")
             effectContainer.addSublayer(layer)

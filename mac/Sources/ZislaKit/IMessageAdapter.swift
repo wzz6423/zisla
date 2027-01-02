@@ -25,12 +25,14 @@ public protocol IMContactResolving: Sendable {
     func authorizationStatus() -> IMContactAccessStatus
     func requestAccessIfNeeded() async -> Bool
     func resolve(handle: String) -> IMResolvedContact?
+    func cachedResolve(handle: String) -> IMResolvedContact?
     func invalidateCache()
 }
 
 public extension IMContactResolving {
     func authorizationStatus() -> IMContactAccessStatus { .denied }
     func requestAccessIfNeeded() async -> Bool { false }
+    func cachedResolve(handle: String) -> IMResolvedContact? { resolve(handle: handle) }
     func invalidateCache() {}
 }
 
@@ -160,6 +162,7 @@ public final class SystemIMContactResolver: IMContactResolving, @unchecked Senda
     private static let maxAvatarBytes = 256_000
     private let lock = NSLock()
     private var cachedIndex: IMContactIndex?
+    private var isBuildingIndex = false
     private var changeObserver: NSObjectProtocol?
 
     private init() {
@@ -214,6 +217,34 @@ public final class SystemIMContactResolver: IMContactResolving, @unchecked Senda
         let trimmed = handle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, authorizationStatus() == .authorized else { return nil }
         return loadIndexIfNeeded().resolve(handle: trimmed)
+    }
+
+    public func cachedResolve(handle: String) -> IMResolvedContact? {
+        let trimmed = handle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, authorizationStatus() == .authorized else { return nil }
+        let (existing, shouldStartBuild) = lock.withLock { () -> (IMContactIndex?, Bool) in
+            if let cachedIndex {
+                return (cachedIndex, false)
+            }
+            if isBuildingIndex {
+                return (nil, false)
+            }
+            isBuildingIndex = true
+            return (nil, true)
+        }
+        if let existing {
+            return existing.resolve(handle: trimmed)
+        }
+        if shouldStartBuild {
+            Task.detached(priority: .utility) { [weak self] in
+                let built = Self.buildIndexFromStore()
+                self?.lock.withLock {
+                    self?.cachedIndex = built
+                    self?.isBuildingIndex = false
+                }
+            }
+        }
+        return nil
     }
 
     public func invalidateCache() {
@@ -490,7 +521,9 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
             throw IMNotificationAdapterError.permissionRequired(.fullDiskAccess)
         }
         let boundedLimit = min(max(limit, 1), IMNotificationService.maxMessagesPerPlatform)
-        return try readMessages(channelID: nil, limit: boundedLimit)
+        return try await Task.detached(priority: .userInitiated) { [self] in
+            try self.readMessages(channelID: nil, limit: boundedLimit)
+        }.value
     }
 
     public func fetchConversationHistory(for channelID: String, limit: Int) async throws -> [IMNotificationMessage] {
@@ -505,7 +538,9 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
             return []
         }
         let boundedLimit = min(max(limit, 1), 100)
-        let fetched = try readMessages(channelID: trimmedChannel, limit: boundedLimit)
+        let fetched = try await Task.detached(priority: .userInitiated) { [self] in
+            try self.readMessages(channelID: trimmedChannel, limit: boundedLimit)
+        }.value
         var seen: Set<String> = []
         var deduped: [IMNotificationMessage] = []
         deduped.reserveCapacity(fetched.count)
@@ -574,10 +609,10 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
 
         // Keep WAL active on normal reads; only retry with immutable=1 when open/prepare hits a read-only WAL/SHM error.
         do {
-            return try queryMessages(at: openPath, channelID: channelID, limit: limit, immutable: false)
+            return try queryMessages(at: openPath, messagesRoot: parent, channelID: channelID, limit: limit, immutable: false)
         } catch QueryFailure.readOnlyWALBlocked {
             do {
-                return try queryMessages(at: openPath, channelID: channelID, limit: limit, immutable: true)
+                return try queryMessages(at: openPath, messagesRoot: parent, channelID: channelID, limit: limit, immutable: true)
             } catch {
                 throw IMNotificationAdapterError.databaseUnavailable
             }
@@ -591,109 +626,150 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         case unavailable
     }
 
+    private enum ChannelQueryMode {
+        case all
+        case channelJoined
+        case unjoinedHandle
+    }
+
+    private struct AttachmentColumns {
+        let hasGUID: Bool
+        let hasFilename: Bool
+        let hasTransferName: Bool
+        let hasUTI: Bool
+        let hasMimeType: Bool
+        let hasTotalBytes: Bool
+        let hasIsSticker: Bool
+    }
+
     private static func selectSQL(
+        mode: ChannelQueryMode,
         includeChatGUID: Bool,
         includeExpressiveStyle: Bool,
-        filteredByChannel: Bool
+        includeAttachments: Bool
     ) -> String {
-        let guidExpression = if includeChatGUID {
-            """
-            COALESCE((
-                SELECT NULLIF(c.guid, '')
-                FROM chat_message_join cmj
-                JOIN chat c ON c.ROWID = cmj.chat_id
-                WHERE cmj.message_id = m.ROWID
-                LIMIT 1
-            ), '')
-            """
-        } else {
-            "''"
-        }
         let expressiveExpression = includeExpressiveStyle
             ? "COALESCE(NULLIF(m.expressive_send_style_id, ''), '')"
             : "''"
-        let hasRepliedExpression = """
-        CASE
-            WHEN COALESCE(m.is_from_me, 0) != 0 THEN 1
-            ELSE EXISTS (
-                SELECT 1
-                FROM chat_message_join cmj_cur
-                JOIN chat_message_join cmj_out ON cmj_out.chat_id = cmj_cur.chat_id
-                JOIN message m_out ON m_out.ROWID = cmj_out.message_id
-                WHERE cmj_cur.message_id = m.ROWID
-                  AND COALESCE(m_out.is_from_me, 0) != 0
-            )
-        END
-        """
-        let whereClause = if filteredByChannel {
-            """
-            WHERE (
-                EXISTS (
-                    SELECT 1
-                    FROM chat_message_join cmj
-                    JOIN chat c ON c.ROWID = cmj.chat_id
-                    WHERE cmj.message_id = m.ROWID AND c.chat_identifier = ?1
-                )
-                OR (
-                    NOT EXISTS (SELECT 1 FROM chat_message_join cmj WHERE cmj.message_id = m.ROWID)
-                    AND h.id = ?1
-                )
-            )
+        let contentPredicate = includeAttachments
+            ? "((m.text IS NOT NULL AND m.text != '') OR m.attributedBody IS NOT NULL OR EXISTS (SELECT 1 FROM message_attachment_join maj WHERE maj.message_id = m.ROWID))"
+            : "((m.text IS NOT NULL AND m.text != '') OR m.attributedBody IS NOT NULL)"
+
+        switch mode {
+        case .channelJoined:
+            let guidExpression = includeChatGUID ? "COALESCE(NULLIF(c.guid, ''), '')" : "''"
+            return """
+            SELECT
+                m.ROWID,
+                COALESCE(NULLIF(m.guid, ''), CAST(m.ROWID AS TEXT)),
+                COALESCE(NULLIF(h.id, ''), ''),
+                COALESCE(NULLIF(c.chat_identifier, ''), NULLIF(h.id, ''), ''),
+                COALESCE(c.style, 0),
+                COALESCE(NULLIF(c.display_name, ''), ''),
+                m.text,
+                m.attributedBody,
+                m.date,
+                COALESCE(m.is_read, 0),
+                COALESCE(m.is_from_me, 0),
+                \(guidExpression),
+                \(expressiveExpression)
+            FROM chat c
+            JOIN chat_message_join cmj ON cmj.chat_id = c.ROWID
+            JOIN message m ON m.ROWID = cmj.message_id
+            LEFT JOIN handle h ON h.ROWID = m.handle_id
+            WHERE c.chat_identifier = ?1
               AND COALESCE(m.associated_message_type, 0) = 0
               AND COALESCE(m.item_type, 0) = 0
               AND COALESCE(m.date_retracted, 0) = 0
-              AND ((m.text IS NOT NULL AND m.text != '') OR m.attributedBody IS NOT NULL)
+              AND \(contentPredicate)
             ORDER BY m.date DESC
             LIMIT ?2
             """
-        } else {
+        case .unjoinedHandle:
+            return """
+            SELECT
+                m.ROWID,
+                COALESCE(NULLIF(m.guid, ''), CAST(m.ROWID AS TEXT)),
+                COALESCE(NULLIF(h.id, ''), ''),
+                COALESCE(NULLIF(h.id, ''), ''),
+                0,
+                '',
+                m.text,
+                m.attributedBody,
+                m.date,
+                COALESCE(m.is_read, 0),
+                COALESCE(m.is_from_me, 0),
+                '',
+                \(expressiveExpression)
+            FROM message m
+            JOIN handle h ON h.ROWID = m.handle_id
+            WHERE h.id = ?1
+              AND NOT EXISTS (SELECT 1 FROM chat_message_join cmj WHERE cmj.message_id = m.ROWID)
+              AND COALESCE(m.associated_message_type, 0) = 0
+              AND COALESCE(m.item_type, 0) = 0
+              AND COALESCE(m.date_retracted, 0) = 0
+              AND \(contentPredicate)
+            ORDER BY m.date DESC
+            LIMIT ?2
             """
+        case .all:
+            let guidExpression = if includeChatGUID {
+                """
+                COALESCE((
+                    SELECT NULLIF(c.guid, '')
+                    FROM chat_message_join cmj
+                    JOIN chat c ON c.ROWID = cmj.chat_id
+                    WHERE cmj.message_id = m.ROWID
+                    LIMIT 1
+                ), '')
+                """
+            } else {
+                "''"
+            }
+            return """
+            SELECT
+                m.ROWID,
+                COALESCE(NULLIF(m.guid, ''), CAST(m.ROWID AS TEXT)),
+                COALESCE(NULLIF(h.id, ''), ''),
+                COALESCE((
+                    SELECT NULLIF(c.chat_identifier, '')
+                    FROM chat_message_join cmj
+                    JOIN chat c ON c.ROWID = cmj.chat_id
+                    WHERE cmj.message_id = m.ROWID
+                    LIMIT 1
+                ), NULLIF(h.id, ''), ''),
+                COALESCE((
+                    SELECT c.style
+                    FROM chat_message_join cmj
+                    JOIN chat c ON c.ROWID = cmj.chat_id
+                    WHERE cmj.message_id = m.ROWID
+                    LIMIT 1
+                ), 0),
+                COALESCE((
+                    SELECT NULLIF(c.display_name, '')
+                    FROM chat_message_join cmj
+                    JOIN chat c ON c.ROWID = cmj.chat_id
+                    WHERE cmj.message_id = m.ROWID
+                    LIMIT 1
+                ), ''),
+                m.text,
+                m.attributedBody,
+                m.date,
+                COALESCE(m.is_read, 0),
+                COALESCE(m.is_from_me, 0),
+                \(guidExpression),
+                \(expressiveExpression)
+            FROM message m
+            LEFT JOIN handle h ON h.ROWID = m.handle_id
             WHERE m.is_from_me = 0
               AND COALESCE(m.associated_message_type, 0) = 0
               AND COALESCE(m.item_type, 0) = 0
               AND COALESCE(m.date_retracted, 0) = 0
-              AND ((m.text IS NOT NULL AND m.text != '') OR m.attributedBody IS NOT NULL)
+              AND \(contentPredicate)
             ORDER BY m.date DESC
             LIMIT ?1
             """
         }
-        return """
-        SELECT
-            COALESCE(NULLIF(m.guid, ''), CAST(m.ROWID AS TEXT)),
-            COALESCE(NULLIF(h.id, ''), ''),
-            COALESCE((
-                SELECT NULLIF(c.chat_identifier, '')
-                FROM chat_message_join cmj
-                JOIN chat c ON c.ROWID = cmj.chat_id
-                WHERE cmj.message_id = m.ROWID
-                LIMIT 1
-            ), NULLIF(h.id, ''), ''),
-            COALESCE((
-                SELECT c.style
-                FROM chat_message_join cmj
-                JOIN chat c ON c.ROWID = cmj.chat_id
-                WHERE cmj.message_id = m.ROWID
-                LIMIT 1
-            ), 0),
-            COALESCE((
-                SELECT NULLIF(c.display_name, '')
-                FROM chat_message_join cmj
-                JOIN chat c ON c.ROWID = cmj.chat_id
-                WHERE cmj.message_id = m.ROWID
-                LIMIT 1
-            ), ''),
-            m.text,
-            m.attributedBody,
-            m.date,
-            COALESCE(m.is_read, 0),
-            COALESCE(m.is_from_me, 0),
-            \(guidExpression),
-            \(hasRepliedExpression),
-            \(expressiveExpression)
-        FROM message m
-        LEFT JOIN handle h ON h.ROWID = m.handle_id
-        \(whereClause)
-        """
     }
 
     private static func table(_ database: OpaquePointer, named tableName: String, hasColumn columnName: String) -> Bool {
@@ -701,6 +777,7 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         switch tableName {
         case "chat": pragma = "PRAGMA table_info(chat)"
         case "message": pragma = "PRAGMA table_info(message)"
+        case "attachment": pragma = "PRAGMA table_info(attachment)"
         default: return false
         }
         var statement: OpaquePointer?
@@ -825,8 +902,172 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         return false
     }
 
+    private func chatHasOutgoingReply(in database: OpaquePointer, channelID: String) -> Bool {
+        guard !channelID.isEmpty, !channelID.contains("\0") else { return false }
+        let sql = """
+        SELECT 1
+        FROM chat c
+        JOIN chat_message_join cmj ON cmj.chat_id = c.ROWID
+        JOIN message m ON m.ROWID = cmj.message_id
+        WHERE c.chat_identifier = ?1
+          AND COALESCE(m.is_from_me, 0) != 0
+        ORDER BY cmj.message_id DESC
+        LIMIT 1
+        """
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v3(database, sql, -1, UInt32(SQLITE_PREPARE_NO_VTAB), &statement, nil) == SQLITE_OK,
+              let statement
+        else {
+            sqlite3_finalize(statement)
+            return false
+        }
+        defer { sqlite3_finalize(statement) }
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        guard sqlite3_bind_text(statement, 1, channelID, -1, transient) == SQLITE_OK else {
+            return false
+        }
+        return sqlite3_step(statement) == SQLITE_ROW
+    }
+
+    private static func prepareAttachmentStatement(
+        in database: OpaquePointer
+    ) -> OpaquePointer? {
+        let cols = AttachmentColumns(
+            hasGUID: table(database, named: "attachment", hasColumn: "guid"),
+            hasFilename: table(database, named: "attachment", hasColumn: "filename"),
+            hasTransferName: table(database, named: "attachment", hasColumn: "transfer_name"),
+            hasUTI: table(database, named: "attachment", hasColumn: "uti"),
+            hasMimeType: table(database, named: "attachment", hasColumn: "mime_type"),
+            hasTotalBytes: table(database, named: "attachment", hasColumn: "total_bytes"),
+            hasIsSticker: table(database, named: "attachment", hasColumn: "is_sticker")
+        )
+        let sql = """
+        SELECT
+            a.ROWID,
+            \(cols.hasGUID ? "COALESCE(NULLIF(a.guid, ''), CAST(a.ROWID AS TEXT))" : "CAST(a.ROWID AS TEXT)"),
+            \(cols.hasFilename ? "COALESCE(NULLIF(a.filename, ''), '')" : "''"),
+            \(cols.hasTransferName ? "COALESCE(NULLIF(a.transfer_name, ''), '')" : "''"),
+            \(cols.hasUTI ? "COALESCE(NULLIF(a.uti, ''), '')" : "''"),
+            \(cols.hasMimeType ? "COALESCE(NULLIF(a.mime_type, ''), '')" : "''"),
+            \(cols.hasTotalBytes ? "COALESCE(a.total_bytes, 0)" : "0"),
+            \(cols.hasIsSticker ? "COALESCE(a.is_sticker, 0)" : "0")
+        FROM message_attachment_join maj
+        JOIN attachment a ON a.ROWID = maj.attachment_id
+        WHERE maj.message_id = ?1
+        ORDER BY maj.ROWID ASC
+        LIMIT 8
+        """
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v3(database, sql, -1, UInt32(SQLITE_PREPARE_NO_VTAB), &statement, nil) == SQLITE_OK,
+              let statement
+        else {
+            sqlite3_finalize(statement)
+            return nil
+        }
+        return statement
+    }
+
+    private static func loadAttachments(
+        forMessageRowID rowID: Int64,
+        using statement: OpaquePointer?,
+        messagesRoot: String
+    ) -> [IMAttachment] {
+        guard let statement else { return [] }
+        sqlite3_reset(statement)
+        sqlite3_clear_bindings(statement)
+        guard sqlite3_bind_int64(statement, 1, rowID) == SQLITE_OK else { return [] }
+        var attachments: [IMAttachment] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            let attachmentID = SQLiteTextColumn.string(from: statement, at: 1) ?? "\(sqlite3_column_int64(statement, 0))"
+            let rawFilename = SQLiteTextColumn.string(from: statement, at: 2) ?? ""
+            let transferName = SQLiteTextColumn.string(from: statement, at: 3) ?? ""
+            let uti = SQLiteTextColumn.string(from: statement, at: 4).flatMap { $0.isEmpty ? nil : $0 }
+            let mimeType = SQLiteTextColumn.string(from: statement, at: 5).flatMap { $0.isEmpty ? nil : $0 }
+            let totalBytesRaw = sqlite3_column_int64(statement, 6)
+            let isSticker = sqlite3_column_int(statement, 7) != 0
+            let displayName: String = if !transferName.isEmpty {
+                transferName
+            } else if !rawFilename.isEmpty {
+                URL(fileURLWithPath: rawFilename).lastPathComponent
+            } else {
+                attachmentID
+            }
+            let safeURL = resolveSafeAttachmentURL(rawPath: rawFilename, messagesRoot: messagesRoot)
+            attachments.append(IMAttachment(
+                id: attachmentID,
+                filename: displayName,
+                mimeType: mimeType,
+                uti: uti,
+                totalBytes: totalBytesRaw > 0 ? totalBytesRaw : nil,
+                localFileURL: safeURL,
+                isSticker: isSticker
+            ))
+        }
+        return attachments
+    }
+
+    static func resolveSafeAttachmentURL(rawPath: String, messagesRoot: String) -> URL? {
+        let trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !trimmed.contains("\0") else { return nil }
+        let candidatePath: String
+        let messagesPrefix = "~/Library/Messages/"
+        if trimmed.hasPrefix(messagesPrefix) {
+            candidatePath = messagesRoot + "/" + String(trimmed.dropFirst(messagesPrefix.count))
+        } else if trimmed.hasPrefix("~/") {
+            let home = FileManager.default.homeDirectoryForCurrentUser.path
+            candidatePath = home + "/" + String(trimmed.dropFirst(2))
+        } else if trimmed.hasPrefix("/") {
+            candidatePath = trimmed
+        } else {
+            candidatePath = messagesRoot + "/" + trimmed
+        }
+
+        // Reject symlinks, directories, FIFOs, and empty files before resolving canonical paths.
+        var info = stat()
+        guard lstat(candidatePath, &info) == 0,
+              (info.st_mode & S_IFMT) == S_IFREG,
+              info.st_size > 0
+        else { return nil }
+
+        let attachmentsRoot = messagesRoot + "/Attachments"
+        var resolvedRoot = [CChar](repeating: 0, count: Int(PATH_MAX))
+        guard realpath(attachmentsRoot, &resolvedRoot) != nil else { return nil }
+        let canonicalRoot = String(
+            decoding: resolvedRoot.prefix(while: { $0 != 0 }).map(UInt8.init(bitPattern:)),
+            as: UTF8.self
+        )
+
+        var resolvedFile = [CChar](repeating: 0, count: Int(PATH_MAX))
+        guard realpath(candidatePath, &resolvedFile) != nil else { return nil }
+        let canonicalFile = String(
+            decoding: resolvedFile.prefix(while: { $0 != 0 }).map(UInt8.init(bitPattern:)),
+            as: UTF8.self
+        )
+        guard canonicalFile.hasPrefix(canonicalRoot + "/") else { return nil }
+        return URL(fileURLWithPath: canonicalFile)
+    }
+
+    private static func attachmentPreviewText(for attachment: IMAttachment, locale: Locale) -> String {
+        if attachment.isSticker {
+            return AppLocalization.string("im.preview.sticker", locale: locale)
+        }
+        if attachment.isImage {
+            return AppLocalization.string("im.preview.image", locale: locale)
+        }
+        if attachment.isVideo {
+            return AppLocalization.string("im.preview.media", locale: locale)
+        }
+        if attachment.isAudio {
+            return AppLocalization.string("im.preview.audio", locale: locale)
+        }
+        let base = AppLocalization.string("im.preview.file", locale: locale)
+        let name = attachment.filename.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? base : "\(base) \(name)"
+    }
+
     private func queryMessages(
         at path: String,
+        messagesRoot: String,
         channelID: String?,
         limit: Int,
         immutable: Bool
@@ -854,142 +1095,189 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         let includeChatGUID = Self.table(database, named: "chat", hasColumn: "guid")
         let includeExpressiveStyle = Self.table(database, named: "message", hasColumn: "expressive_send_style_id")
         let hasChatHandleJoin = Self.tableExists(database, named: "chat_handle_join")
+        let hasAttachmentTables = Self.tableExists(database, named: "attachment")
+            && Self.tableExists(database, named: "message_attachment_join")
+        let attachmentStatement = hasAttachmentTables ? Self.prepareAttachmentStatement(in: database) : nil
+        defer { sqlite3_finalize(attachmentStatement) }
+
         var groupTitleCache: [String: String?] = [:]
         var groupKnownCache: [String: Bool] = [:]
-        let sql = Self.selectSQL(
-            includeChatGUID: includeChatGUID,
-            includeExpressiveStyle: includeExpressiveStyle,
-            filteredByChannel: channelID != nil
-        )
-
-        var statement: OpaquePointer?
-        let prepareStatus = sqlite3_prepare_v3(database, sql, -1, UInt32(SQLITE_PREPARE_NO_VTAB), &statement, nil)
-        guard prepareStatus == SQLITE_OK, let statement else {
-            sqlite3_finalize(statement)
-            let baseCode = prepareStatus & 0xFF
-            throw (baseCode == SQLITE_CANTOPEN || baseCode == SQLITE_READONLY)
-                ? QueryFailure.readOnlyWALBlocked
-                : QueryFailure.unavailable
-        }
-        defer { sqlite3_finalize(statement) }
-        if let channelID {
-            let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-            guard sqlite3_bind_text(statement, 1, channelID, -1, transient) == SQLITE_OK,
-                  sqlite3_bind_int(statement, 2, Int32(limit)) == SQLITE_OK
-            else {
-                throw QueryFailure.unavailable
-            }
-        } else {
-            guard sqlite3_bind_int(statement, 1, Int32(limit)) == SQLITE_OK else {
-                throw QueryFailure.unavailable
-            }
-        }
-
+        var chatRepliedCache: [String: Bool] = [:]
         let currentLocale = locale()
+
         var results: [IMNotificationMessage] = []
-        while sqlite3_step(statement) == SQLITE_ROW {
-            guard let messageID = SQLiteTextColumn.string(from: statement, at: 0),
-                  let rawSender = SQLiteTextColumn.string(from: statement, at: 1),
-                  let rowChannelID = SQLiteTextColumn.string(from: statement, at: 2)
-            else { continue }
-            let chatStyle = sqlite3_column_int(statement, 3)
-            let displayName = SQLiteTextColumn.string(from: statement, at: 4) ?? ""
-            let rawText = SQLiteTextColumn.string(from: statement, at: 5)
-            let resolvedText: String? = if let rawText, !rawText.isEmpty {
-                rawText
-            } else {
-                Self.attributedBodyText(from: statement, at: 6)
-            }
-            guard let text = Self.cleanedPreviewText(resolvedText, locale: currentLocale) else { continue }
-            let rawDate = sqlite3_column_int64(statement, 7)
-            let isFromMe = sqlite3_column_int(statement, 9) != 0
-            let isRead = isFromMe || sqlite3_column_int(statement, 8) != 0
-            let rawChatGUID = SQLiteTextColumn.string(from: statement, at: 10)?
-                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let chatGUID = rawChatGUID.isEmpty ? nil : rawChatGUID
-            let hasReplied = sqlite3_column_int(statement, 11) != 0
-            let expressiveEffect = IMMessageEffect.from(
-                expressiveSendStyleID: SQLiteTextColumn.string(from: statement, at: 12)
+        let modes: [ChannelQueryMode] = channelID == nil ? [.all] : [.channelJoined, .unjoinedHandle]
+        for mode in modes {
+            let remaining = limit - results.count
+            guard remaining > 0 else { break }
+            let sql = Self.selectSQL(
+                mode: mode,
+                includeChatGUID: includeChatGUID,
+                includeExpressiveStyle: includeExpressiveStyle,
+                includeAttachments: hasAttachmentTables
             )
-            let isGroup = chatStyle == Self.groupChatStyle
-            let resolvedChannel = rowChannelID.isEmpty ? (channelID ?? "") : rowChannelID
-            let resolvedSenderContact = (!isFromMe && !rawSender.isEmpty)
-                ? contactResolver.resolve(handle: rawSender)
-                : nil
-            let resolvedChannelContact = (!isGroup && !resolvedChannel.isEmpty)
-                ? contactResolver.resolve(handle: resolvedChannel)
-                : nil
-            let knownGroupParticipant: Bool
-            if isGroup, hasChatHandleJoin, !resolvedChannel.isEmpty {
-                if let cached = groupKnownCache[resolvedChannel] {
-                    knownGroupParticipant = cached
-                } else {
-                    let computed = groupHasKnownParticipant(in: database, channelID: resolvedChannel)
-                    groupKnownCache[resolvedChannel] = computed
-                    knownGroupParticipant = computed
+
+            var statement: OpaquePointer?
+            let prepareStatus = sqlite3_prepare_v3(database, sql, -1, UInt32(SQLITE_PREPARE_NO_VTAB), &statement, nil)
+            guard prepareStatus == SQLITE_OK, let statement else {
+                sqlite3_finalize(statement)
+                let baseCode = prepareStatus & 0xFF
+                throw (baseCode == SQLITE_CANTOPEN || baseCode == SQLITE_READONLY)
+                    ? QueryFailure.readOnlyWALBlocked
+                    : QueryFailure.unavailable
+            }
+            defer { sqlite3_finalize(statement) }
+            if let channelID {
+                let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+                guard sqlite3_bind_text(statement, 1, channelID, -1, transient) == SQLITE_OK,
+                      sqlite3_bind_int(statement, 2, Int32(remaining)) == SQLITE_OK
+                else {
+                    throw QueryFailure.unavailable
                 }
             } else {
-                knownGroupParticipant = false
-            }
-            let isKnownSender = isFromMe
-                || resolvedSenderContact != nil
-                || resolvedChannelContact != nil
-                || hasReplied
-                || knownGroupParticipant
-            let sender: String
-            if isFromMe {
-                sender = ""
-            } else if let resolvedSenderContact {
-                sender = resolvedSenderContact.displayName
-            } else if !rawSender.isEmpty {
-                sender = rawSender
-            } else if isGroup && !displayName.isEmpty {
-                sender = displayName
-            } else {
-                sender = ""
-            }
-            let senderID = (!isFromMe && !rawSender.isEmpty) ? rawSender : nil
-            let conversationTitle: String?
-            if !displayName.isEmpty {
-                conversationTitle = displayName
-            } else if !isGroup, !resolvedChannel.isEmpty {
-                conversationTitle = resolvedChannelContact?.displayName
-            } else if isGroup, hasChatHandleJoin, !resolvedChannel.isEmpty {
-                if let cached = groupTitleCache[resolvedChannel] {
-                    conversationTitle = cached
-                } else {
-                    let computed = unnamedGroupTitle(in: database, channelID: resolvedChannel, locale: currentLocale)
-                    groupTitleCache[resolvedChannel] = computed
-                    conversationTitle = computed
+                guard sqlite3_bind_int(statement, 1, Int32(remaining)) == SQLITE_OK else {
+                    throw QueryFailure.unavailable
                 }
-            } else {
-                conversationTitle = nil
             }
-            let replyTarget: String? = if !isGroup, !resolvedChannel.isEmpty {
-                resolvedChannel
-            } else if isGroup, let chatGUID {
-                chatGUID
-            } else {
-                nil
+
+            while sqlite3_step(statement) == SQLITE_ROW {
+                let rowID = sqlite3_column_int64(statement, 0)
+                guard let messageID = SQLiteTextColumn.string(from: statement, at: 1),
+                      let rawSender = SQLiteTextColumn.string(from: statement, at: 2),
+                      let rowChannelID = SQLiteTextColumn.string(from: statement, at: 3)
+                else { continue }
+                let chatStyle = sqlite3_column_int(statement, 4)
+                let displayName = SQLiteTextColumn.string(from: statement, at: 5) ?? ""
+                let rawText = SQLiteTextColumn.string(from: statement, at: 6)
+                let resolvedText: String? = if let rawText, !rawText.isEmpty {
+                    rawText
+                } else {
+                    Self.attributedBodyText(from: statement, at: 7)
+                }
+                let attachments = Self.loadAttachments(
+                    forMessageRowID: rowID,
+                    using: attachmentStatement,
+                    messagesRoot: messagesRoot
+                )
+                let captionText: String?
+                let text: String
+                if !attachments.isEmpty {
+                    let stripped = resolvedText?
+                        .replacingOccurrences(of: Self.objectReplacementScalar, with: "")
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                    let nonEmptyCaption = (stripped?.isEmpty == false) ? stripped : nil
+                    captionText = nonEmptyCaption
+                    text = nonEmptyCaption ?? Self.attachmentPreviewText(for: attachments[0], locale: currentLocale)
+                } else {
+                    guard let cleaned = Self.cleanedPreviewText(resolvedText, locale: currentLocale) else { continue }
+                    captionText = nil
+                    text = cleaned
+                }
+                let rawDate = sqlite3_column_int64(statement, 8)
+                let isFromMe = sqlite3_column_int(statement, 10) != 0
+                let isRead = isFromMe || sqlite3_column_int(statement, 9) != 0
+                let rawChatGUID = SQLiteTextColumn.string(from: statement, at: 11)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let chatGUID = rawChatGUID.isEmpty ? nil : rawChatGUID
+                let expressiveEffect = IMMessageEffect.from(
+                    expressiveSendStyleID: SQLiteTextColumn.string(from: statement, at: 12)
+                )
+                let isGroup = chatStyle == Self.groupChatStyle
+                let resolvedChannel = rowChannelID.isEmpty ? (channelID ?? "") : rowChannelID
+                let resolvedSenderContact = (!isFromMe && !rawSender.isEmpty)
+                    ? contactResolver.resolve(handle: rawSender)
+                    : nil
+                let resolvedChannelContact = (!isGroup && !resolvedChannel.isEmpty)
+                    ? contactResolver.resolve(handle: resolvedChannel)
+                    : nil
+                let knownGroupParticipant: Bool
+                if isGroup, hasChatHandleJoin, !resolvedChannel.isEmpty {
+                    if let cached = groupKnownCache[resolvedChannel] {
+                        knownGroupParticipant = cached
+                    } else {
+                        let computed = groupHasKnownParticipant(in: database, channelID: resolvedChannel)
+                        groupKnownCache[resolvedChannel] = computed
+                        knownGroupParticipant = computed
+                    }
+                } else {
+                    knownGroupParticipant = false
+                }
+                let hasReplied: Bool
+                if isFromMe || resolvedSenderContact != nil || resolvedChannelContact != nil || knownGroupParticipant {
+                    hasReplied = false
+                } else if !resolvedChannel.isEmpty {
+                    if let cached = chatRepliedCache[resolvedChannel] {
+                        hasReplied = cached
+                    } else {
+                        let computed = chatHasOutgoingReply(in: database, channelID: resolvedChannel)
+                        chatRepliedCache[resolvedChannel] = computed
+                        hasReplied = computed
+                    }
+                } else {
+                    hasReplied = false
+                }
+                let isKnownSender = isFromMe
+                    || resolvedSenderContact != nil
+                    || resolvedChannelContact != nil
+                    || hasReplied
+                    || knownGroupParticipant
+                let sender: String
+                if isFromMe {
+                    sender = ""
+                } else if let resolvedSenderContact {
+                    sender = resolvedSenderContact.displayName
+                } else if !rawSender.isEmpty {
+                    sender = rawSender
+                } else if isGroup && !displayName.isEmpty {
+                    sender = displayName
+                } else {
+                    sender = ""
+                }
+                let senderID = (!isFromMe && !rawSender.isEmpty) ? rawSender : nil
+                let conversationTitle: String?
+                if !displayName.isEmpty {
+                    conversationTitle = displayName
+                } else if !isGroup, !resolvedChannel.isEmpty {
+                    conversationTitle = resolvedChannelContact?.displayName
+                } else if isGroup, hasChatHandleJoin, !resolvedChannel.isEmpty {
+                    if let cached = groupTitleCache[resolvedChannel] {
+                        conversationTitle = cached
+                    } else {
+                        let computed = unnamedGroupTitle(in: database, channelID: resolvedChannel, locale: currentLocale)
+                        groupTitleCache[resolvedChannel] = computed
+                        conversationTitle = computed
+                    }
+                } else {
+                    conversationTitle = nil
+                }
+                let replyTarget: String? = if !isGroup, !resolvedChannel.isEmpty {
+                    resolvedChannel
+                } else if isGroup, let chatGUID {
+                    chatGUID
+                } else {
+                    nil
+                }
+                results.append(IMNotificationMessage(
+                    platform: .messages,
+                    messageID: messageID,
+                    sender: sender,
+                    senderID: senderID,
+                    channelID: resolvedChannel,
+                    previewText: text,
+                    timestamp: Self.decodeAppleEpoch(rawDate),
+                    isRead: isRead,
+                    canReply: replyTarget != nil,
+                    replyTarget: replyTarget,
+                    chatGUID: chatGUID,
+                    isGroup: isGroup,
+                    isFromMe: isFromMe,
+                    conversationTitle: conversationTitle,
+                    isKnownSender: isKnownSender,
+                    expressiveEffect: expressiveEffect,
+                    attachments: attachments,
+                    captionText: captionText
+                ))
             }
-            results.append(IMNotificationMessage(
-                platform: .messages,
-                messageID: messageID,
-                sender: sender,
-                senderID: senderID,
-                channelID: resolvedChannel,
-                previewText: text,
-                timestamp: Self.decodeAppleEpoch(rawDate),
-                isRead: isRead,
-                canReply: replyTarget != nil,
-                replyTarget: replyTarget,
-                chatGUID: chatGUID,
-                isGroup: isGroup,
-                isFromMe: isFromMe,
-                conversationTitle: conversationTitle,
-                isKnownSender: isKnownSender,
-                expressiveEffect: expressiveEffect
-            ))
         }
         return results
     }

@@ -445,7 +445,7 @@ final class IMNotificationsPlugin: ObservableObject {
         }
         let key = message.senderID ?? message.sender
         guard !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        return contactResolver.resolve(handle: key)?.avatarData
+        return contactResolver.cachedResolve(handle: key)?.avatarData
     }
 
     func refreshNow() async {

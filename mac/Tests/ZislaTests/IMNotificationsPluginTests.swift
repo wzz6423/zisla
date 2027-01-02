@@ -607,7 +607,7 @@ struct IMNotificationsPluginTests {
 
     @Test @MainActor
     func iMessageBubbleShapeAndCoreAnimationEffectsRenderCleanly() {
-        let rect = CGRect(x: 0, y: 0, width: 140, height: 36)
+        let rect = CGRect(x: 0, y: 0, width: 120, height: 34)
         let outgoingPlain = IMessageBubbleShape(isFromMe: true, hasTail: false).path(in: rect)
         let outgoingTail = IMessageBubbleShape(isFromMe: true, hasTail: true).path(in: rect)
         let incomingTail = IMessageBubbleShape(isFromMe: false, hasTail: true).path(in: rect)
@@ -616,6 +616,10 @@ struct IMNotificationsPluginTests {
         #expect(!incomingTail.isEmpty)
         #expect(outgoingTail.boundingRect != outgoingPlain.boundingRect || outgoingTail != outgoingPlain)
         #expect(outgoingTail != incomingTail)
+        // Downward droplet reaches rect.maxY while the bottom join stays flat without an upward notch.
+        #expect(outgoingTail.boundingRect.maxY >= rect.maxY - 0.5)
+        #expect(outgoingTail.contains(CGPoint(x: 120 - 4.5 - 7.5, y: 31.0)))
+        #expect(incomingTail.contains(CGPoint(x: 4.5 + 7.5, y: 31.0)))
 
         // Exercise every Core Animation screen effect + invisible ink emitter layer.
         _ = NSApplication.shared
@@ -626,7 +630,16 @@ struct IMNotificationsPluginTests {
             let view = IMCoreAnimationEffectView(frame: CGRect(x: 0, y: 0, width: 480, height: 320))
             view.play(effect: effect, text: "新年快乐", isFromMe: true, token: UUID())
             view.layoutSubtreeIfNeeded()
-            #expect(view.layer?.sublayers?.first?.sublayers?.isEmpty == false, "Effect \(effect) produced no GPU sublayers")
+            let sublayers = view.layer?.sublayers?.first?.sublayers ?? []
+            #expect(!sublayers.isEmpty, "Effect \(effect) produced no GPU sublayers")
+            if effect == .fireworks || effect == .confetti {
+                let emitters = sublayers.compactMap { $0 as? CAEmitterLayer }
+                #expect(!emitters.isEmpty, "Effect \(effect) should emit particles via CAEmitterLayer")
+                for emitter in emitters {
+                    #expect(emitter.birthRate == 0, "Effect \(effect) emitter model birthRate must stay 0")
+                    #expect(emitter.animation(forKey: "birthRate") != nil, "Effect \(effect) missing birthRate keyframe")
+                }
+            }
             view.tearDown()
         }
 
@@ -636,6 +649,83 @@ struct IMNotificationsPluginTests {
         #expect(inkView.layer?.sublayers?.contains { $0 is CAEmitterLayer } == true)
         inkView.configure(isActive: false)
         inkView.tearDown()
+    }
+
+    @Test @MainActor
+    func moduleViewRendersAttachmentCardsAndNeverLocksIslandTransientHold() throws {
+        _ = NSApplication.shared
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-im-ui-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let suiteName = "zisla-im-ui-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let settingsStore = FeatureSettingsStore(defaults: defaults)
+        settingsStore.settings.imNotificationsEnabled = true
+        settingsStore.settings.imNotificationsMessagesEnabled = true
+        let plugin = IMNotificationsPlugin(
+            settingsStore: settingsStore,
+            secretStore: InMemoryIMSecretStore(),
+            contactResolver: EmptyTestContactResolver(),
+            readStateDefaults: defaults,
+            permissionReader: { .granted }
+        )
+        defer { plugin.shutdown() }
+
+        var transientEvents: [Bool] = []
+        let moduleHost = NSHostingView(
+            rootView: IMNotificationsModuleView(
+                plugin: plugin,
+                onTransientInteractionChanged: { transientEvents.append($0) }
+            )
+            .frame(width: 560, height: 380)
+        )
+        moduleHost.frame = NSRect(x: 0, y: 0, width: 560, height: 380)
+        moduleHost.layoutSubtreeIfNeeded()
+        #expect(!transientEvents.contains(true))
+
+        let pngBytes = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==") ?? Data()
+        let photoURL = tempDir.appendingPathComponent("sample.png")
+        try pngBytes.write(to: photoURL)
+        let imgCard = NSHostingView(
+            rootView: IMAttachmentCardView(
+                attachment: IMAttachment(
+                    id: "att-img",
+                    filename: "sample.png",
+                    mimeType: "image/png",
+                    totalBytes: Int64(pngBytes.count),
+                    localFileURL: photoURL
+                ),
+                isFromMe: false,
+                visualStyle: .transparent,
+                reduceTransparency: false,
+                locale: Locale(identifier: "zh-Hans")
+            )
+        )
+        imgCard.frame = NSRect(x: 0, y: 0, width: 220, height: 120)
+        imgCard.layoutSubtreeIfNeeded()
+        #expect(imgCard.fittingSize.width > 0 && imgCard.fittingSize.height > 0)
+
+        let pdfCard = NSHostingView(
+            rootView: IMAttachmentCardView(
+                attachment: IMAttachment(
+                    id: "att-pdf",
+                    filename: "brief.pdf",
+                    mimeType: "application/pdf",
+                    totalBytes: 2048,
+                    localFileURL: nil
+                ),
+                isFromMe: true,
+                visualStyle: .transparent,
+                reduceTransparency: false,
+                locale: Locale(identifier: "zh-Hans")
+            )
+        )
+        pdfCard.frame = NSRect(x: 0, y: 0, width: 220, height: 60)
+        pdfCard.layoutSubtreeIfNeeded()
+        #expect(pdfCard.fittingSize.width > 0 && pdfCard.fittingSize.height > 0)
     }
 
     private static let indirectKeys = [

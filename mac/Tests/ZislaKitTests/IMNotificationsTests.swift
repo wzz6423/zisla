@@ -1205,6 +1205,115 @@ struct IMNotificationsTests {
     }
 
     @Test
+    func iMessageAdapterLoadsAttachmentsRendersTypedPreviewsAndRejectsEscapingSymlinks() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-im-attach-\(UUID().uuidString)")
+        let attachmentsDir = tempDir.appendingPathComponent("Attachments/ab", isDirectory: true)
+        try FileManager.default.createDirectory(at: attachmentsDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        // Minimal valid 1x1 PNG.
+        let pngBytes = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==") ?? Data()
+        let photoURL = attachmentsDir.appendingPathComponent("photo.png")
+        try pngBytes.write(to: photoURL)
+
+        let pdfURL = attachmentsDir.appendingPathComponent("report.pdf")
+        try Data("%PDF-1.4\n".utf8).write(to: pdfURL)
+
+        let outsideURL = tempDir.appendingPathComponent("outside.png")
+        try pngBytes.write(to: outsideURL)
+        let symlinkURL = attachmentsDir.appendingPathComponent("evil.png")
+        try FileManager.default.createSymbolicLink(at: symlinkURL, withDestinationURL: outsideURL)
+        let innerSymlinkURL = attachmentsDir.appendingPathComponent("inner-link.png")
+        try FileManager.default.createSymbolicLink(at: innerSymlinkURL, withDestinationURL: photoURL)
+
+        let dbURL = tempDir.appendingPathComponent("chat.db")
+        var db: OpaquePointer?
+        #expect(sqlite3_open_v2(dbURL.path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil) == SQLITE_OK)
+        defer { sqlite3_close(db) }
+        let sql = """
+        CREATE TABLE handle (ROWID INTEGER PRIMARY KEY, id TEXT);
+        CREATE TABLE chat (ROWID INTEGER PRIMARY KEY, guid TEXT, chat_identifier TEXT, style INTEGER, display_name TEXT);
+        CREATE TABLE message (
+            ROWID INTEGER PRIMARY KEY, guid TEXT, handle_id INTEGER, text TEXT, attributedBody BLOB,
+            date INTEGER, is_from_me INTEGER, is_read INTEGER, associated_message_type INTEGER, item_type INTEGER, date_retracted INTEGER
+        );
+        CREATE TABLE chat_message_join (chat_id INTEGER, message_id INTEGER);
+        CREATE TABLE attachment (
+            ROWID INTEGER PRIMARY KEY, guid TEXT, filename TEXT, transfer_name TEXT, uti TEXT, mime_type TEXT, total_bytes INTEGER, is_sticker INTEGER
+        );
+        CREATE TABLE message_attachment_join (message_id INTEGER, attachment_id INTEGER);
+        INSERT INTO handle VALUES (1, '+8613800001111');
+        INSERT INTO chat VALUES (10, 'iMessage;-;+8613800001111', '+8613800001111', 45, '');
+        INSERT INTO message VALUES (1, 'm-img', 1, '\u{FFFC}', NULL, 800000000000000000, 0, 0, 0, 0, 0);
+        INSERT INTO message VALUES (2, 'm-mixed', 1, '\u{FFFC}Look at this', NULL, 800000000000000100, 0, 0, 0, 0, 0);
+        INSERT INTO message VALUES (3, 'm-pdf', 1, NULL, NULL, 800000000000000200, 0, 0, 0, 0, 0);
+        INSERT INTO message VALUES (4, 'm-sym', 1, '\u{FFFC}', NULL, 800000000000000300, 0, 0, 0, 0, 0);
+        INSERT INTO message VALUES (5, 'm-innersym', 1, '\u{FFFC}', NULL, 800000000000000400, 0, 0, 0, 0, 0);
+        INSERT INTO message VALUES (6, 'm-traversal', 1, '\u{FFFC}', NULL, 800000000000000500, 0, 0, 0, 0, 0);
+        INSERT INTO chat_message_join VALUES (10, 1);
+        INSERT INTO chat_message_join VALUES (10, 2);
+        INSERT INTO chat_message_join VALUES (10, 3);
+        INSERT INTO chat_message_join VALUES (10, 4);
+        INSERT INTO chat_message_join VALUES (10, 5);
+        INSERT INTO chat_message_join VALUES (10, 6);
+        INSERT INTO attachment VALUES (101, 'a-img', '~/Library/Messages/Attachments/ab/photo.png', 'photo.png', 'public.png', 'image/png', \(pngBytes.count), 0);
+        INSERT INTO attachment VALUES (102, 'a-pdf', '~/Library/Messages/Attachments/ab/report.pdf', 'report.pdf', 'com.adobe.pdf', 'application/pdf', 9, 0);
+        INSERT INTO attachment VALUES (103, 'a-sym', '~/Library/Messages/Attachments/ab/evil.png', 'evil.png', 'public.png', 'image/png', \(pngBytes.count), 0);
+        INSERT INTO attachment VALUES (104, 'a-innersym', '~/Library/Messages/Attachments/ab/inner-link.png', 'inner-link.png', 'public.png', 'image/png', \(pngBytes.count), 0);
+        INSERT INTO attachment VALUES (105, 'a-traversal', '~/Library/Messages/Attachments/ab/../../outside.png', 'outside.png', 'public.png', 'image/png', \(pngBytes.count), 0);
+        INSERT INTO message_attachment_join VALUES (1, 101);
+        INSERT INTO message_attachment_join VALUES (2, 101);
+        INSERT INTO message_attachment_join VALUES (3, 102);
+        INSERT INTO message_attachment_join VALUES (4, 103);
+        INSERT INTO message_attachment_join VALUES (5, 104);
+        INSERT INTO message_attachment_join VALUES (6, 105);
+        """
+        var errMsg: UnsafeMutablePointer<CChar>?
+        #expect(sqlite3_exec(db, sql, nil, nil, &errMsg) == SQLITE_OK)
+        sqlite3_free(errMsg)
+
+        let adapter = IMessageAdapter(
+            databaseURL: dbURL,
+            isEnabled: { true },
+            permissionStatus: { .granted },
+            locale: { Locale(identifier: "zh-Hans") }
+        )
+        let history = try await adapter.fetchConversationHistory(for: "+8613800001111", limit: 20)
+        #expect(history.map(\.messageID) == ["m-img", "m-mixed", "m-pdf", "m-sym", "m-innersym", "m-traversal"])
+
+        let imgMsg = try #require(history.first { $0.messageID == "m-img" })
+        #expect(imgMsg.attachments.count == 1)
+        #expect(imgMsg.attachments[0].isImage)
+        #expect(imgMsg.attachments[0].localFileURL != nil)
+        #expect(imgMsg.captionText == nil)
+        #expect(imgMsg.previewText == "[图片]")
+
+        let mixedMsg = try #require(history.first { $0.messageID == "m-mixed" })
+        #expect(mixedMsg.attachments.count == 1)
+        #expect(mixedMsg.captionText == "Look at this")
+        #expect(mixedMsg.previewText == "Look at this")
+
+        let pdfMsg = try #require(history.first { $0.messageID == "m-pdf" })
+        #expect(pdfMsg.attachments.count == 1)
+        #expect(!pdfMsg.attachments[0].isImage)
+        #expect(pdfMsg.attachments[0].localFileURL != nil)
+        #expect(pdfMsg.captionText == nil)
+        #expect(pdfMsg.previewText == "[文件] report.pdf")
+
+        let symMsg = try #require(history.first { $0.messageID == "m-sym" })
+        #expect(symMsg.attachments.count == 1)
+        #expect(symMsg.attachments[0].localFileURL == nil)
+
+        let innerSymMsg = try #require(history.first { $0.messageID == "m-innersym" })
+        #expect(innerSymMsg.attachments.count == 1)
+        #expect(innerSymMsg.attachments[0].localFileURL == nil)
+
+        let traversalMsg = try #require(history.first { $0.messageID == "m-traversal" })
+        #expect(traversalMsg.attachments.count == 1)
+        #expect(traversalMsg.attachments[0].localFileURL == nil)
+    }
+
+    @Test
     func slackAndFeishuFetchConversationHistoryIncludeSelfMessagesChronologically() async throws {
         // Slack loopback server
         let slackServer = try LoopbackHTTPServer { request in
