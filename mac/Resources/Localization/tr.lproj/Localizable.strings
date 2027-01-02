@@ -4769,4 +4769,4 @@
 "im.credentials.imported_file" = "Kimlik bilgileri dosyadan içe aktarıldı ve macOS Anahtar Zinciri'ne kaydedildi";
 "im.credentials.import_not_found" = "Geçerli kimlik bilgisi bulunamadı; önce kopyalayın veya bir .env / JSON dosyası seçin";
 "im.credentials.import_file_prompt" = "Kimlik bilgilerini içeren bir .env veya JSON dosyası seçin";
-"im.conversation.me" = "Ben";
+"im.error.automation_permission_required" = "Yanıt göndermek için Messages.app Otomasyon izni gerekir (Sistem Ayarları → Gizlilik ve Güvenlik → Otomasyon).";

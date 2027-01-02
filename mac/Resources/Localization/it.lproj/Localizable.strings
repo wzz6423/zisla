@@ -4769,4 +4769,4 @@
 "im.credentials.imported_file" = "Credenziali importate dal file e salvate nel portachiavi di macOS";
 "im.credentials.import_not_found" = "Nessuna credenziale valida rilevata; copiale prima o scegli un file .env / JSON";
 "im.credentials.import_file_prompt" = "Scegli un file .env o JSON contenente le credenziali";
-"im.conversation.me" = "Io";
+"im.error.automation_permission_required" = "È necessaria l’autorizzazione Automazione per Messages.app per inviare risposte (Impostazioni di Sistema → Privacy e sicurezza → Automazione).";

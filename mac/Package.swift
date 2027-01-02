@@ -88,6 +88,7 @@ let package = Package(
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("IOKit"),
                 .linkedFramework("CoreBluetooth"),
+                .linkedFramework("Contacts"),
                 .linkedFramework("Security"),
                 .linkedFramework("ScreenCaptureKit"),
                 .linkedFramework("Vision"),

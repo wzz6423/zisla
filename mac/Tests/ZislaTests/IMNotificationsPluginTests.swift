@@ -39,6 +39,10 @@ private final class RecordingWebhookTransport: IMHTTPTransport, @unchecked Senda
     }
 }
 
+private struct EmptyTestContactResolver: IMContactResolving {
+    func resolve(handle: String) -> IMResolvedContact? { nil }
+}
+
 struct IMNotificationsPluginTests {
     @Test @MainActor
     func officialRegistrationGatesSettingsIslandModuleAndLocalOverride() async throws {
@@ -132,6 +136,7 @@ struct IMNotificationsPluginTests {
         let plugin = IMNotificationsPlugin(
             settingsStore: settingsStore,
             secretStore: secrets,
+            contactResolver: EmptyTestContactResolver(),
             readStateDefaults: defaults,
             permissionReader: { .denied }
         )
@@ -169,6 +174,7 @@ struct IMNotificationsPluginTests {
             settingsStore: settingsStore,
             secretStore: secrets,
             transport: transport,
+            contactResolver: EmptyTestContactResolver(),
             readStateDefaults: defaults,
             permissionReader: { .denied }
         )
@@ -208,6 +214,8 @@ struct IMNotificationsPluginTests {
         #expect(IMNotificationsPlugin.localizedError(.keychainUnavailable, locale: en) == "Cannot access credentials in macOS Keychain (save them again)")
         #expect(IMNotificationsPlugin.localizedError(.emptyReply, locale: en) == "Reply cannot be empty")
         #expect(IMNotificationsPlugin.localizedError(.missingTargets, locale: en) == "Configure channel or chat IDs first")
+        #expect(IMNotificationsPlugin.localizedError(.permissionRequired(.automation), locale: en).contains("Automation"))
+        #expect(IMNotificationsPlugin.localizedError(.permissionRequired(.automation), locale: Locale(identifier: "zh-Hans")).contains("自动化"))
         #expect(IMNotificationsPlugin.localizedError(.apiError("invalid_auth"), locale: Locale(identifier: "zh-Hans")) == "请求失败（invalid_auth）")
 
         let relative = IMNotificationsModuleView.relativeTimestamp(
@@ -232,6 +240,7 @@ struct IMNotificationsPluginTests {
         let plugin = IMNotificationsPlugin(
             settingsStore: settingsStore,
             secretStore: InMemoryIMSecretStore(),
+            contactResolver: EmptyTestContactResolver(),
             readStateDefaults: defaults,
             permissionReader: { .granted }
         )
@@ -263,6 +272,7 @@ struct IMNotificationsPluginTests {
         let plugin = IMNotificationsPlugin(
             settingsStore: settingsStore,
             secretStore: secrets,
+            contactResolver: EmptyTestContactResolver(),
             readStateDefaults: defaults,
             permissionReader: { .denied },
             clipboardTextProvider: { clipboardText },
@@ -323,6 +333,126 @@ struct IMNotificationsPluginTests {
         #expect(plugin.autoImportCredentials(for: .slack) == .saveFailed)
     }
 
+    @Test @MainActor
+    func timelineEntriesGroupBurstsTimeDividersAndHideMeLabel() {
+        let base = Date(timeIntervalSince1970: 1_767_225_600)
+        let m1 = IMNotificationMessage(
+            platform: .messages,
+            messageID: "m1",
+            sender: "杜易宸",
+            senderID: "+8617386971400",
+            channelID: "chat-grp",
+            previewText: "新年快乐",
+            timestamp: base,
+            isGroup: true,
+            isFromMe: false
+        )
+        let m2 = IMNotificationMessage(
+            platform: .messages,
+            messageID: "m2",
+            sender: "杜易宸",
+            senderID: "+8617386971400",
+            channelID: "chat-grp",
+            previewText: "才醒",
+            timestamp: base.addingTimeInterval(30),
+            isGroup: true,
+            isFromMe: false
+        )
+        let m3 = IMNotificationMessage(
+            platform: .messages,
+            messageID: "m3",
+            sender: "",
+            channelID: "chat-grp",
+            previewText: "新年快乐",
+            timestamp: base.addingTimeInterval(60),
+            isGroup: true,
+            isFromMe: true
+        )
+        let m4 = IMNotificationMessage(
+            platform: .messages,
+            messageID: "m4",
+            sender: "张天睿",
+            senderID: "+8618209242544",
+            channelID: "chat-grp",
+            previewText: "nb",
+            timestamp: base.addingTimeInterval(3_600),
+            isGroup: true,
+            isFromMe: false
+        )
+
+        let entries = IMNotificationsModuleView.timelineEntries(
+            for: [m1, m2, m3, m4],
+            isGroup: true,
+            now: base.addingTimeInterval(7_200),
+            locale: Locale(identifier: "zh-Hans")
+        )
+        // Two time clusters: [m1, m2, m3] and [m4] after 1 hour gap.
+        let timestampEntries = entries.filter {
+            if case .timestamp = $0.kind { return true }
+            return false
+        }
+        #expect(timestampEntries.count == 2)
+
+        var byID: [String: (isRunStart: Bool, isRunEnd: Bool, showSender: Bool, showAvatar: Bool)] = [:]
+        for entry in entries {
+            if case let .message(msg, start, end, sender, avatar) = entry.kind {
+                byID[msg.messageID] = (start, end, sender, avatar)
+            }
+        }
+        #expect(byID["m1"]?.isRunStart == true)
+        #expect(byID["m1"]?.isRunEnd == false)
+        #expect(byID["m1"]?.showSender == true)
+        #expect(byID["m1"]?.showAvatar == false)
+
+        #expect(byID["m2"]?.isRunStart == false)
+        #expect(byID["m2"]?.isRunEnd == true)
+        #expect(byID["m2"]?.showSender == false)
+        #expect(byID["m2"]?.showAvatar == true)
+
+        #expect(byID["m3"]?.isRunStart == true)
+        #expect(byID["m3"]?.isRunEnd == true)
+        #expect(byID["m3"]?.showSender == false)
+        #expect(byID["m3"]?.showAvatar == false)
+
+        #expect(byID["m4"]?.isRunStart == true)
+        #expect(byID["m4"]?.isRunEnd == true)
+        #expect(byID["m4"]?.showSender == true)
+        #expect(byID["m4"]?.showAvatar == true)
+
+        #expect(IMNotificationsModuleView.avatarInitial(for: "杜易宸") == "杜")
+        #expect(IMNotificationsModuleView.avatarInitial(for: "alice") == "A")
+        #expect(IMNotificationsModuleView.isLargeEmojiOnly("🦌🦌🦌"))
+        #expect(IMNotificationsModuleView.isLargeEmojiOnly("🎆"))
+        #expect(!IMNotificationsModuleView.isLargeEmojiOnly("123"))
+        #expect(!IMNotificationsModuleView.isLargeEmojiOnly("nb"))
+        #expect(!IMNotificationsModuleView.isLargeEmojiOnly("新年快乐"))
+        #expect(!IMNotificationsModuleView.isLargeEmojiOnly("😀😀😀😀"))
+        #expect(!IMNotificationsModuleView.isLargeEmojiOnly(""))
+    }
+
+    @Test
+    func contactsUsageDescriptionExistsAndMatchesInfoPlistInEveryLanguage() throws {
+        let key = "NSContactsUsageDescription"
+        let infoURL = Self.packageRootURL.appendingPathComponent("Resources/Info.plist")
+        let info = try #require(NSDictionary(contentsOf: infoURL) as? [String: Any])
+        let plistValue = try #require(info[key] as? String)
+        #expect(!plistValue.isEmpty)
+
+        var values: [AppLanguage: String] = [:]
+        for language in AppLanguage.allCases {
+            let url = Self.packageRootURL
+                .appendingPathComponent("Resources/Localization/\(language.rawValue).lproj/InfoPlist.strings")
+            let table = try #require(NSDictionary(contentsOf: url) as? [String: String])
+            let localized = try #require(table[key], "\(language.rawValue) missing NSContactsUsageDescription")
+            #expect(!localized.isEmpty)
+            #expect(localized.contains("Echo"))
+            values[language] = localized
+        }
+        #expect(values.count == 17)
+        #expect(Set(values.values).count == 17)
+        #expect(values[.simplifiedChinese] == plistValue)
+    }
+
     @Test
     func everyLanguageTranslatesIMNotificationKeysAndAvoidsInfoCollision() throws {
         let keys = try Self.imNotificationLocalizationKeys()
@@ -347,6 +477,7 @@ struct IMNotificationsPluginTests {
             "已授权完全磁盘访问",
             "需要完全磁盘访问权限",
             "刷新权限",
+            "im.conversation.me",
         ]
         for language in AppLanguage.allCases {
             let table = try #require(

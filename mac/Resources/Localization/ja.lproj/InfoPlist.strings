@@ -6,5 +6,6 @@
 "NSLocationWhenInUseUsageDescription" = "zisla は、地域の天気、地名、近くの Wi-Fi ネットワークを表示するために位置情報へのアクセスを必要とします。";
 "NSMicrophoneUsageDescription" = "zisla は音声入力を開始したとき、または画面収録でマイクを有効にしたときだけ録音します。";
 "NSSpeechRecognitionUsageDescription" = "zisla は自分で録音した音声をテキストに変換し、画面収録の字幕を生成するときはこの Mac で文字起こしします。";
-"NSAppleEventsUsageDescription" = "zislaは、Mail.appを使用してメールの読み取りと管理を行います。受信トレイ、既読ステータス、削除、返信が含まれます。また、選択したコマンドをTerminalまたはiTermで実行します。";
+"NSAppleEventsUsageDescription" = "zislaは、Mail.appを使用してメールの読み取りと管理を行います。受信トレイ、既読ステータス、削除、返信が含まれます。また、Echo から送信する返信を Messages.app 経由で送ります。また、選択したコマンドをTerminalまたはiTermで実行します。";
 "NSBluetoothAlwaysUsageDescription" = "zislaは、バッテリーページを開いたときのみ、接続またはペアリングされたBluetoothデバイスの公開バッテリー情報を読み取ります。";
+"NSContactsUsageDescription" = "zisla は Echo のメッセージ要約が有効な場合のみ、電話番号やメールアドレスの代わりに表示するため連絡先の名前とアバターを読み取ります。";

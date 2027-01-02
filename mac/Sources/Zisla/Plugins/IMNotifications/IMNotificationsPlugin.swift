@@ -24,6 +24,7 @@ final class IMNotificationsPlugin: ObservableObject {
     private let secretStore: any IMSecretStoring
     private let transport: any IMHTTPTransport
     private let permissionReader: @Sendable () async -> OnboardingPermissionStatus
+    private let contactResolver: any IMContactResolving
     private let customOpenSystemSettings: (() -> Void)?
     private let clipboardTextProvider: @MainActor () -> String?
     private let environmentProvider: () -> [String: String]
@@ -46,6 +47,7 @@ final class IMNotificationsPlugin: ObservableObject {
         transport: any IMHTTPTransport = IMURLSessionTransport(),
         messageDatabaseURL: URL = IMessageAdapter.defaultDatabaseURL(),
         composer: any IMessageComposing = NativeIMessageComposer(),
+        contactResolver: any IMContactResolving = SystemIMContactResolver.shared,
         readStateDefaults: UserDefaults? = .standard,
         permissionReader: @escaping @Sendable () async -> OnboardingPermissionStatus = { await FullDiskAccess.status() },
         openSystemSettings: (() -> Void)? = nil,
@@ -59,6 +61,7 @@ final class IMNotificationsPlugin: ObservableObject {
         self.secretStore = secretStore
         self.transport = transport
         self.permissionReader = permissionReader
+        self.contactResolver = contactResolver
         customOpenSystemSettings = openSystemSettings
         self.clipboardTextProvider = clipboardTextProvider
         self.environmentProvider = environmentProvider
@@ -71,7 +74,8 @@ final class IMNotificationsPlugin: ObservableObject {
         let messagesAdapter = IMessageAdapter(
             databaseURL: messageDatabaseURL,
             isEnabled: { state.isEnabled(.messages) },
-            composer: composer
+            composer: composer,
+            contactResolver: contactResolver
         )
         let slackAdapter = SlackIMAdapter(
             secretStore: secretStore,
@@ -200,6 +204,14 @@ final class IMNotificationsPlugin: ObservableObject {
             customOpenSystemSettings()
         } else {
             permissionCoordinator.openSettings(for: .fullDiskAccess)
+        }
+    }
+
+    func openAutomationSettings() {
+        if let customOpenSystemSettings {
+            customOpenSystemSettings()
+        } else {
+            permissionCoordinator.openSettings(for: .automation)
         }
     }
 
@@ -393,11 +405,33 @@ final class IMNotificationsPlugin: ObservableObject {
         service.markConversationAsRead(platform: conversation.platform, channelID: conversation.channelID)
     }
 
+    func requestContactsAccessIfNeeded() async -> Bool {
+        guard isEnabled, messagesEnabled else { return false }
+        let status = contactResolver.authorizationStatus()
+        guard status == .notDetermined else { return false }
+        let granted = await contactResolver.requestAccessIfNeeded()
+        if granted {
+            contactResolver.invalidateCache()
+            await service.refreshNow(force: true)
+        }
+        return granted
+    }
+
+    func contactAvatarData(for message: IMNotificationMessage) -> Data? {
+        guard isEnabled, messagesEnabled, message.platform == .messages, !message.isFromMe else {
+            return nil
+        }
+        let key = message.senderID ?? message.sender
+        guard !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return contactResolver.resolve(handle: key)?.avatarData
+    }
+
     func refreshNow() async {
         await service.refreshNow(force: true)
     }
 
     func shutdown() {
+        contactResolver.invalidateCache()
         service.disable()
     }
 
@@ -423,8 +457,13 @@ final class IMNotificationsPlugin: ObservableObject {
         switch error {
         case .disabled:
             AppLocalization.string("尚未启用任何消息平台", locale: locale)
-        case .permissionRequired:
-            AppLocalization.string("需要完全磁盘访问权限才能读取本地信息。", locale: locale)
+        case let .permissionRequired(permission):
+            switch permission {
+            case .automation:
+                AppLocalization.string("im.error.automation_permission_required", locale: locale)
+            default:
+                AppLocalization.string("需要完全磁盘访问权限才能读取本地信息。", locale: locale)
+            }
         case .missingCredentials:
             AppLocalization.string("需要凭据", locale: locale)
         case .missingTargets:

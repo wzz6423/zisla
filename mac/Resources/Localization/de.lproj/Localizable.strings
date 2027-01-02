@@ -4770,4 +4770,4 @@
 "im.credentials.imported_file" = "Zugangsdaten aus Datei importiert und im macOS-Schlüsselbund gespeichert";
 "im.credentials.import_not_found" = "Keine gültigen Zugangsdaten erkannt; zuerst kopieren oder eine .env- / JSON-Datei wählen";
 "im.credentials.import_file_prompt" = ".env- oder JSON-Datei mit Zugangsdaten auswählen";
-"im.conversation.me" = "Ich";
+"im.error.automation_permission_required" = "Zum Senden wird die Automationsberechtigung für Messages.app benötigt (Systemeinstellungen → Datenschutz & Sicherheit → Automation).";

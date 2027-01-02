@@ -6,5 +6,6 @@
 "NSLocationWhenInUseUsageDescription" = "zisla richiede l’accesso alla posizione per mostrare il meteo locale, i nomi dei luoghi e le reti Wi-Fi nelle vicinanze.";
 "NSMicrophoneUsageDescription" = "zisla registra l’audio solo quando avvii l’input vocale o attivi il microfono per la registrazione dello schermo.";
 "NSSpeechRecognitionUsageDescription" = "zisla converte in testo la voce che registri volontariamente e trascrive localmente quando generi i sottotitoli di una registrazione dello schermo.";
-"NSAppleEventsUsageDescription" = "zisla utilizza Mail.app per leggere e gestire la posta, incluse caselle di posta, stato di lettura, eliminazione e risposte. Esegue inoltre i comandi che scegli in Terminal o iTerm.";
+"NSAppleEventsUsageDescription" = "zisla utilizza Mail.app per leggere e gestire la posta, incluse caselle di posta, stato di lettura, eliminazione e risposte. Invia inoltre le risposte di Echo tramite Messages.app. Esegue inoltre i comandi che scegli in Terminal o iTerm.";
 "NSBluetoothAlwaysUsageDescription" = "zisla legge le informazioni pubbliche sulla batteria dei dispositivi Bluetooth collegati o associati solo quando apri la pagina Batteria.";
+"NSContactsUsageDescription" = "zisla legge nomi e avatar dei contatti solo quando il riepilogo messaggi di Echo è attivo, al posto di numeri di telefono e indirizzi e-mail.";

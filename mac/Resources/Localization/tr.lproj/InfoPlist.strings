@@ -6,5 +6,6 @@
 "NSLocationWhenInUseUsageDescription" = "zisla, yerel hava durumunu, yer adlarını ve yakındaki Wi-Fi ağlarını göstermek için konum erişimine ihtiyaç duyar.";
 "NSMicrophoneUsageDescription" = "zisla yalnızca ses girişini başlattığınızda veya ekran kaydı için mikrofonu etkinleştirdiğinizde ses kaydeder.";
 "NSSpeechRecognitionUsageDescription" = "zisla bilinçli olarak kaydettiğiniz konuşmayı metne dönüştürür ve ekran kaydı altyazıları oluşturduğunuzda aygıtta yazıya döker.";
-"NSAppleEventsUsageDescription" = "zisla, gelen kutuları, okundu durumu, silme ve yanıtlar dahil olmak üzere e-postaları okumak ve yönetmek için Mail.app'i kullanır. Ayrıca seçtiğiniz komutları Terminal veya iTerm içinde çalıştırır.";
+"NSAppleEventsUsageDescription" = "zisla, gelen kutuları, okundu durumu, silme ve yanıtlar dahil olmak üzere e-postaları okumak ve yönetmek için Mail.app'i kullanır. Echo yanıtlarınızı Messages.app üzerinden gönderir. Ayrıca seçtiğiniz komutları Terminal veya iTerm içinde çalıştırır.";
 "NSBluetoothAlwaysUsageDescription" = "zisla, Bluetooth sayfasını açtığınızda bağlı veya eşleştirilmiş Bluetooth aygıtlarının herkese açık pil bilgilerini okur.";
+"NSContactsUsageDescription" = "zisla, yalnızca Echo mesaj özetleri etkinken telefon numaraları ve e-posta adresleri yerine göstermek için kişi adlarını ve avatarlarını okur.";

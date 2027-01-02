@@ -52,16 +52,48 @@ struct IMNotificationsModuleView: View {
     @Environment(\.islandVisualStyle) private var visualStyle
     @Environment(\.islandHaptic) private var haptic
 
+    struct IMTimelineEntry: Identifiable, Equatable {
+        enum Kind: Equatable {
+            case timestamp(String)
+            case message(
+                IMNotificationMessage,
+                isRunStart: Bool,
+                isRunEnd: Bool,
+                showSender: Bool,
+                showAvatar: Bool
+            )
+        }
+
+        let id: String
+        let kind: Kind
+    }
+
+    private static let bottomAnchorID = "im-conversation-bottom-anchor"
+    private static let timestampClusterInterval: TimeInterval = 300
+    private static let iMessageBlue = Color(red: 0.04, green: 0.52, blue: 1.0)
+    private static let avatarSize: CGFloat = 24
+    private static let avatarSpacing: CGFloat = 6
+    private static let avatarPalette: [Color] = [
+        Color(red: 0.49, green: 0.57, blue: 0.85),
+        Color(red: 0.35, green: 0.67, blue: 0.72),
+        Color(red: 0.62, green: 0.52, blue: 0.82),
+        Color(red: 0.83, green: 0.49, blue: 0.46),
+        Color(red: 0.45, green: 0.69, blue: 0.52),
+        Color(red: 0.82, green: 0.61, blue: 0.36),
+    ]
+
     @State private var selectedPlatform: IMPlatform?
     @State private var activeConversation: IMConversationSummary?
     @State private var conversationMessages: [IMNotificationMessage] = []
     @State private var isLoadingConversation = false
     @State private var conversationError: String?
     @State private var conversationLoadTask: Task<Void, Never>?
+    @State private var postSendReloadTask: Task<Void, Never>?
     @State private var conversationRequestGeneration = 0
     @State private var replyDraft = ""
     @State private var isSendingReply = false
     @State private var replyError: String?
+    @State private var replyErrorNeedsAutomationSettings = false
     @State private var webhookDraft = ""
     @State private var isSendingWebhook = false
     @State private var webhookError: String?
@@ -148,6 +180,11 @@ struct IMNotificationsModuleView: View {
             }
             if plugin.messagesEnabled {
                 plugin.refreshPermissionStatus()
+                if plugin.isEnabled {
+                    Task { @MainActor in
+                        _ = await plugin.requestContactsAccessIfNeeded()
+                    }
+                }
             }
             onTransientInteractionChanged(isHoldingIslandOpen)
         }
@@ -165,6 +202,7 @@ struct IMNotificationsModuleView: View {
         .onChange(of: replyDraft) { _, _ in
             if replyError != nil {
                 replyError = nil
+                replyErrorNeedsAutomationSettings = false
             }
         }
         .onChange(of: webhookDraft) { _, _ in
@@ -175,6 +213,8 @@ struct IMNotificationsModuleView: View {
         .onDisappear {
             conversationLoadTask?.cancel()
             conversationLoadTask = nil
+            postSendReloadTask?.cancel()
+            postSendReloadTask = nil
             onTransientInteractionChanged(false)
         }
     }
@@ -424,7 +464,14 @@ struct IMNotificationsModuleView: View {
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(.tertiary)
                     }
-                    Text(verbatim: latest.previewText)
+                    let preview = if conversation.isGroup,
+                                     !latest.isFromMe,
+                                     !latest.sender.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        "\(latest.sender): \(latest.previewText)"
+                    } else {
+                        latest.previewText
+                    }
+                    Text(verbatim: preview)
                         .font(.system(size: 12))
                         .foregroundStyle(.primary.opacity(hasUnread ? 0.94 : 0.72))
                         .lineLimit(2)
@@ -501,7 +548,18 @@ struct IMNotificationsModuleView: View {
     }
 
     private func conversationTimeline(_ conversation: IMConversationSummary) -> some View {
-        VStack(spacing: 8) {
+        let isNight = surfaceTone == .night
+        let timelineFill = isNight
+            ? Color.black.opacity(reduceTransparency ? 0.90 : 0.34)
+            : Color(white: 0.97).opacity(reduceTransparency ? 0.96 : 0.62)
+        let entries = Self.timelineEntries(
+            for: conversationMessages,
+            isGroup: conversation.isGroup,
+            now: plugin.currentTime,
+            locale: locale
+        )
+        let scrollKey = "\(conversation.id)|\(conversationMessages.count)|\(conversationMessages.last?.id ?? "")|\(isLoadingConversation)"
+        return VStack(spacing: 8) {
             if let conversationError {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
@@ -516,7 +574,7 @@ struct IMNotificationsModuleView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(
-                    Color.zislaWarning.opacity(reduceTransparency ? 0.22 : 0.12),
+                    Color.zislaWarning.opacity(reduceTransparency ? 0.22 : 0.14),
                     in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                 )
             }
@@ -534,80 +592,173 @@ struct IMNotificationsModuleView: View {
             } else {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical) {
-                        LazyVStack(spacing: 8) {
-                            ForEach(Array(conversationMessages.enumerated()), id: \.element.id) { index, message in
-                                let previous = index > 0 ? conversationMessages[index - 1] : nil
-                                let showSender = !message.isFromMe
-                                    && !message.sender.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                    && (previous == nil || previous?.isFromMe == true || previous?.sender != message.sender)
-                                messageBubble(message, showSender: showSender)
+                        // Use an eager VStack (history is capped at 50 messages) so row heights are exact
+                        // on the first layout pass and scrolling to the bottom never lands mid-thread.
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(entries) { entry in
+                                switch entry.kind {
+                                case let .timestamp(label):
+                                    timestampDivider(label, isNight: isNight)
+                                case let .message(message, isRunStart, isRunEnd, showSender, showAvatar):
+                                    messageBubble(
+                                        message,
+                                        isGroup: conversation.isGroup,
+                                        isRunStart: isRunStart,
+                                        isRunEnd: isRunEnd,
+                                        showSender: showSender,
+                                        showAvatar: showAvatar,
+                                        isNight: isNight
+                                    )
                                     .id(message.id)
+                                }
                             }
+                            Color.clear
+                                .frame(height: 1)
+                                .id(Self.bottomAnchorID)
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
                     }
+                    .id(conversation.id)
+                    .defaultScrollAnchor(.bottom)
                     .scrollIndicators(.visible)
                     .thinScrollChrome()
-                    .onAppear {
-                        scrollToLatestMessage(proxy)
-                    }
-                    .onChange(of: conversationMessages.last?.id) { _, _ in
-                        scrollToLatestMessage(proxy)
-                    }
-                    .onChange(of: conversationMessages.count) { _, _ in
-                        scrollToLatestMessage(proxy)
+                    .task(id: scrollKey) {
+                        guard !conversationMessages.isEmpty else { return }
+                        proxy.scrollTo(Self.bottomAnchorID, anchor: .bottom)
+                        await Task.yield()
+                        guard !Task.isCancelled else { return }
+                        proxy.scrollTo(Self.bottomAnchorID, anchor: .bottom)
+                        try? await Task.sleep(for: .milliseconds(60))
+                        guard !Task.isCancelled else { return }
+                        proxy.scrollTo(Self.bottomAnchorID, anchor: .bottom)
                     }
                 }
             }
         }
+        .background(timelineFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
-    private func scrollToLatestMessage(_ proxy: ScrollViewProxy) {
-        guard let lastID = conversationMessages.last?.id else { return }
-        proxy.scrollTo(lastID, anchor: .bottom)
+    private func timestampDivider(_ label: String, isNight: Bool) -> some View {
+        Text(verbatim: label)
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(isNight ? Color.white.opacity(0.68) : Color.black.opacity(0.56))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .padding(.top, 10)
+            .padding(.bottom, 4)
     }
 
-    private func messageBubble(_ message: IMNotificationMessage, showSender: Bool) -> some View {
-        let baseOpacity = surfaceTone == .night ? 0.08 : 0.11
+    private func messageBubble(
+        _ message: IMNotificationMessage,
+        isGroup: Bool,
+        isRunStart: Bool,
+        isRunEnd: Bool,
+        showSender: Bool,
+        showAvatar: Bool,
+        isNight: Bool
+    ) -> some View {
+        let bubbleShape = UnevenRoundedRectangle(
+            topLeadingRadius: 15,
+            bottomLeadingRadius: (!message.isFromMe && isRunEnd) ? 5 : 15,
+            bottomTrailingRadius: (message.isFromMe && isRunEnd) ? 5 : 15,
+            topTrailingRadius: 15,
+            style: .continuous
+        )
         let bubbleFill = message.isFromMe
-            ? Color.accentColor.opacity(reduceTransparency ? 0.85 : 0.34)
-            : Color.white.opacity(reduceTransparency ? 0.16 : baseOpacity)
-        let timestamp = Self.relativeTimestamp(for: message.timestamp, now: plugin.currentTime, locale: locale)
-        return HStack(spacing: 0) {
-            if message.isFromMe {
-                Spacer(minLength: 48)
-            }
-            VStack(alignment: message.isFromMe ? .trailing : .leading, spacing: 3) {
-                if showSender {
-                    Text(verbatim: message.sender)
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Text(verbatim: message.previewText)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.primary.opacity(0.95))
-                    .multilineTextAlignment(.leading)
-                    .textSelection(.enabled)
-                Text(verbatim: message.isFromMe
-                    ? "\(AppLocalization.string("im.conversation.me", locale: locale)) · \(timestamp)"
-                    : timestamp)
-                    .font(.system(size: 9.5))
-                    .foregroundStyle(.tertiary)
+            ? Self.iMessageBlue
+            : (isNight
+                ? Color(white: 0.24).opacity(reduceTransparency ? 1.0 : 0.94)
+                : Color(white: 0.91).opacity(reduceTransparency ? 1.0 : 0.95))
+        let bubbleTextColor: Color = message.isFromMe
+            ? .white
+            : (isNight ? Color.white.opacity(0.95) : Color.black.opacity(0.90))
+        let senderTextColor = isNight ? Color.white.opacity(0.74) : Color.black.opacity(0.62)
+        let avatarColumnWidth = (isGroup && !message.isFromMe) ? Self.avatarSize + Self.avatarSpacing : 0
+
+        let isEmojiOnly = Self.isLargeEmojiOnly(message.previewText)
+        let exactTimestamp = Self.conversationTimestampLabel(
+            for: message.timestamp,
+            now: plugin.currentTime,
+            locale: locale
+        )
+
+        return VStack(alignment: message.isFromMe ? .trailing : .leading, spacing: 2) {
+            if showSender {
+                Text(verbatim: message.sender)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(senderTextColor)
                     .lineLimit(1)
+                    .padding(.leading, avatarColumnWidth + 8)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(bubbleFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            if !message.isFromMe {
-                Spacer(minLength: 48)
+            HStack(alignment: .bottom, spacing: Self.avatarSpacing) {
+                if message.isFromMe {
+                    Spacer(minLength: 56)
+                } else if isGroup {
+                    if showAvatar {
+                        senderAvatar(for: message)
+                    } else {
+                        Color.clear
+                            .frame(width: Self.avatarSize, height: 1)
+                    }
+                }
+                if isEmojiOnly {
+                    Text(verbatim: message.previewText)
+                        .font(.system(size: 28))
+                        .textSelection(.enabled)
+                        .padding(.horizontal, 2)
+                        .padding(.vertical, 1)
+                        .help(exactTimestamp)
+                } else {
+                    Text(verbatim: message.previewText)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(bubbleTextColor)
+                        .multilineTextAlignment(.leading)
+                        .textSelection(.enabled)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
+                        .background(bubbleFill, in: bubbleShape)
+                        .help(exactTimestamp)
+                }
+                if !message.isFromMe {
+                    Spacer(minLength: 56)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: message.isFromMe ? .trailing : .leading)
+        .padding(.top, isRunStart ? 8 : 2)
+    }
+
+    @ViewBuilder
+    private func senderAvatar(for message: IMNotificationMessage) -> some View {
+        if let data = plugin.contactAvatarData(for: message),
+           let image = NSImage(data: data) {
+            Image(nsImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: Self.avatarSize, height: Self.avatarSize)
+                .clipShape(Circle())
+        } else {
+            let label = Self.avatarInitial(for: message.sender)
+            let tint = Self.avatarColor(for: message.senderID ?? message.sender)
+            Circle()
+                .fill(tint.gradient)
+                .frame(width: Self.avatarSize, height: Self.avatarSize)
+                .overlay {
+                    Text(verbatim: label)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+        }
     }
 
     private func conversationReplyTarget(for conversation: IMConversationSummary) -> IMNotificationMessage? {
+        if let latestWithGUID = conversationMessages.reversed().first(where: { $0.canReply && $0.chatGUID != nil }) {
+            return latestWithGUID
+        }
         if let latestIncoming = conversationMessages.reversed().first(where: { $0.canReply && !$0.isFromMe }) {
             return latestIncoming
         }
@@ -620,18 +771,23 @@ struct IMNotificationsModuleView: View {
     @ViewBuilder
     private func conversationReplyBar(_ conversation: IMConversationSummary) -> some View {
         if let replyTarget = conversationReplyTarget(for: conversation) {
-            VStack(alignment: .leading, spacing: 6) {
+            let isEmpty = replyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let isNight = surfaceTone == .night
+            let capsuleFill = isNight
+                ? Color.white.opacity(reduceTransparency ? 0.16 : 0.10)
+                : Color.white.opacity(reduceTransparency ? 0.96 : 0.78)
+            let borderStroke = isNight
+                ? Color.white.opacity(0.18)
+                : Color.black.opacity(0.12)
+            VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
                     TextField(AppLocalization.string("输入回复内容…", locale: locale), text: $replyDraft)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 12))
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 5)
-                        .background(inputSurfaceFill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .strokeBorder(Color.strokeCard, lineWidth: 1)
-                        }
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(isNight ? Color.white : Color.black.opacity(0.90))
+                        .padding(.leading, 12)
+                        .padding(.trailing, 4)
+                        .padding(.vertical, 6)
                         .focused($focusedField, equals: .conversationReply)
                         .disabled(isSendingReply)
                         .onSubmit {
@@ -640,23 +796,52 @@ struct IMNotificationsModuleView: View {
                     Button {
                         submitConversationReply(to: replyTarget, in: conversation)
                     } label: {
-                        if isSendingReply {
-                            ProgressView()
-                                .controlSize(.small)
-                        } else {
-                            Text(AppLocalization.string("发送", locale: locale))
+                        Group {
+                            if isSendingReply {
+                                ProgressView()
+                                    .controlSize(.mini)
+                                    .tint(.white)
+                            } else {
+                                Image(systemName: "arrow.up")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundStyle(.white)
+                            }
                         }
+                        .frame(width: 24, height: 24)
+                        .background(
+                            (isEmpty || isSendingReply)
+                                ? Color.gray.opacity(0.45)
+                                : Self.iMessageBlue,
+                            in: Circle()
+                        )
                     }
-                    .buttonStyle(SettingsTintedButtonStyle(selected: true))
-                    .controlSize(.small)
-                    .keepsIntrinsicWidth()
-                    .disabled(isSendingReply || replyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .buttonStyle(.plain)
+                    .padding(.trailing, 4)
+                    .disabled(isSendingReply || isEmpty)
+                    .accessibilityLabel(AppLocalization.string("发送", locale: locale))
+                }
+                .background(capsuleFill, in: Capsule())
+                .overlay {
+                    Capsule()
+                        .strokeBorder(borderStroke, lineWidth: 1)
                 }
                 if let replyError {
-                    Text(verbatim: replyError)
-                        .font(.system(size: 10))
-                        .foregroundStyle(.red)
-                        .lineLimit(2)
+                    HStack(spacing: 8) {
+                        Text(verbatim: replyError)
+                            .font(.system(size: 10))
+                            .foregroundStyle(.red)
+                            .lineLimit(2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if replyErrorNeedsAutomationSettings {
+                            Button(AppLocalization.string("打开系统设置", locale: locale)) {
+                                plugin.openAutomationSettings()
+                            }
+                            .buttonStyle(SettingsTintedButtonStyle(selected: true))
+                            .controlSize(.mini)
+                            .keepsIntrinsicWidth()
+                        }
+                    }
+                    .padding(.horizontal, 6)
                 }
             }
         }
@@ -664,10 +849,13 @@ struct IMNotificationsModuleView: View {
 
     private func openConversation(_ conversation: IMConversationSummary) {
         conversationLoadTask?.cancel()
+        postSendReloadTask?.cancel()
+        postSendReloadTask = nil
         conversationRequestGeneration &+= 1
         activeConversation = conversation
         replyDraft = ""
         replyError = nil
+        replyErrorNeedsAutomationSettings = false
         conversationError = nil
         conversationMessages = plugin.service.cachedConversationMessages(
             platform: conversation.platform,
@@ -675,11 +863,21 @@ struct IMNotificationsModuleView: View {
         )
         plugin.markConversationAsRead(conversation)
         reloadConversationHistory(conversation)
+        if conversation.platform == .messages {
+            let targetID = conversation.id
+            Task { @MainActor in
+                let granted = await plugin.requestContactsAccessIfNeeded()
+                guard granted, activeConversation?.id == targetID else { return }
+                reloadConversationHistory(conversation)
+            }
+        }
     }
 
     private func closeConversation() {
         conversationLoadTask?.cancel()
         conversationLoadTask = nil
+        postSendReloadTask?.cancel()
+        postSendReloadTask = nil
         conversationRequestGeneration &+= 1
         activeConversation = nil
         conversationMessages = []
@@ -687,6 +885,7 @@ struct IMNotificationsModuleView: View {
         conversationError = nil
         replyDraft = ""
         replyError = nil
+        replyErrorNeedsAutomationSettings = false
         focusedField = nil
     }
 
@@ -729,27 +928,65 @@ struct IMNotificationsModuleView: View {
 
     private func submitConversationReply(to message: IMNotificationMessage, in conversation: IMConversationSummary) {
         let draft = replyDraft
+        let trimmedDraft = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard activeConversation?.id == conversation.id,
-              !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !trimmedDraft.isEmpty,
               !isSendingReply
         else { return }
         isSendingReply = true
         replyError = nil
+        replyErrorNeedsAutomationSettings = false
         Task { @MainActor in
             defer { isSendingReply = false }
             do {
                 try await plugin.service.sendReply(to: message, text: draft)
                 guard activeConversation?.id == conversation.id else { return }
                 replyDraft = ""
-                reloadConversationHistory(conversation)
-                await plugin.refreshNow()
+                let optimistic = IMNotificationMessage(
+                    platform: conversation.platform,
+                    messageID: "local-\(UUID().uuidString)",
+                    sender: "",
+                    channelID: conversation.channelID,
+                    threadID: message.threadID,
+                    previewText: trimmedDraft,
+                    timestamp: plugin.currentTime,
+                    isRead: true,
+                    canReply: message.canReply,
+                    replyTarget: message.replyTarget,
+                    chatGUID: message.chatGUID,
+                    isGroup: conversation.isGroup,
+                    isFromMe: true,
+                    conversationTitle: conversation.title
+                )
+                conversationMessages.append(optimistic)
+                postSendReloadTask?.cancel()
+                let targetID = conversation.id
+                if conversation.platform == .messages {
+                    // Wait for Messages.app to flush the sent row to chat.db so the optimistic bubble isn't replaced early.
+                    postSendReloadTask = Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(700))
+                        guard !Task.isCancelled, activeConversation?.id == targetID else { return }
+                        reloadConversationHistory(conversation)
+                        await plugin.refreshNow()
+                    }
+                } else {
+                    reloadConversationHistory(conversation)
+                    await plugin.refreshNow()
+                    postSendReloadTask = Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(700))
+                        guard !Task.isCancelled, activeConversation?.id == targetID else { return }
+                        reloadConversationHistory(conversation)
+                    }
+                }
             } catch let error as IMNotificationAdapterError {
                 if activeConversation?.id == conversation.id {
                     replyError = IMNotificationsPlugin.localizedError(error, locale: locale)
+                    replyErrorNeedsAutomationSettings = (error == .permissionRequired(.automation))
                 }
             } catch {
                 if activeConversation?.id == conversation.id {
                     replyError = AppLocalization.string("发送失败", locale: locale)
+                    replyErrorNeedsAutomationSettings = false
                 }
             }
         }
@@ -833,6 +1070,106 @@ struct IMNotificationsModuleView: View {
     private func formattedPlatformError(platform: IMPlatform, error: IMNotificationAdapterError) -> String {
         let label = AppLocalization.string(platform.titleKey, locale: locale)
         return "\(label): \(IMNotificationsPlugin.localizedError(error, locale: locale))"
+    }
+
+    static func timelineEntries(
+        for messages: [IMNotificationMessage],
+        isGroup: Bool,
+        now: Date,
+        locale: Locale
+    ) -> [IMTimelineEntry] {
+        var entries: [IMTimelineEntry] = []
+        entries.reserveCapacity(messages.count * 2)
+        for index in messages.indices {
+            let message = messages[index]
+            let previous = index > 0 ? messages[index - 1] : nil
+            let next = index + 1 < messages.count ? messages[index + 1] : nil
+
+            let startsTimeCluster = previous.map {
+                message.timestamp.timeIntervalSince($0.timestamp) >= timestampClusterInterval
+            } ?? true
+            if startsTimeCluster {
+                entries.append(IMTimelineEntry(
+                    id: "ts:\(message.id)",
+                    kind: .timestamp(conversationTimestampLabel(for: message.timestamp, now: now, locale: locale))
+                ))
+            }
+
+            let nextStartsTimeCluster = next.map {
+                $0.timestamp.timeIntervalSince(message.timestamp) >= timestampClusterInterval
+            } ?? true
+            let senderKey = senderGroupingKey(for: message)
+            let matchesPrevious = !startsTimeCluster
+                && previous?.isFromMe == message.isFromMe
+                && (message.isFromMe || senderGroupingKey(for: previous!) == senderKey)
+            let matchesNext = !nextStartsTimeCluster
+                && next?.isFromMe == message.isFromMe
+                && (message.isFromMe || senderGroupingKey(for: next!) == senderKey)
+
+            let isRunStart = !matchesPrevious
+            let isRunEnd = !matchesNext
+            let trimmedSender = message.sender.trimmingCharacters(in: .whitespacesAndNewlines)
+            let showSender = isGroup && !message.isFromMe && isRunStart && !trimmedSender.isEmpty
+            let showAvatar = isGroup && !message.isFromMe && isRunEnd
+
+            entries.append(IMTimelineEntry(
+                id: message.id,
+                kind: .message(
+                    message,
+                    isRunStart: isRunStart,
+                    isRunEnd: isRunEnd,
+                    showSender: showSender,
+                    showAvatar: showAvatar
+                )
+            ))
+        }
+        return entries
+    }
+
+    private static func senderGroupingKey(for message: IMNotificationMessage) -> String {
+        let raw = (message.senderID ?? message.sender).trimmingCharacters(in: .whitespacesAndNewlines)
+        return raw.lowercased()
+    }
+
+    static func avatarInitial(for name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let first = trimmed.first else { return "?" }
+        return String(first).uppercased()
+    }
+
+    static func isLargeEmojiOnly(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= 3 else { return false }
+        return trimmed.allSatisfy { character in
+            let scalars = character.unicodeScalars
+            guard !scalars.isEmpty else { return false }
+            let hasASCII = scalars.allSatisfy { $0.isASCII }
+            guard !hasASCII else { return false }
+            return scalars.contains {
+                $0.properties.isEmojiPresentation || ($0.properties.isEmoji && $0.value >= 0x2300)
+            }
+        }
+    }
+
+    private static func avatarColor(for key: String) -> Color {
+        let hash = key.unicodeScalars.reduce(5381) { (($0 &<< 5) &+ $0) &+ Int($1.value) }
+        return avatarPalette[abs(hash) % avatarPalette.count]
+    }
+
+    static func conversationTimestampLabel(for date: Date, now: Date, locale: Locale) -> String {
+        var calendar = Calendar.autoupdatingCurrent
+        calendar.locale = locale
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        if calendar.isDate(date, inSameDayAs: now) {
+            formatter.dateStyle = .none
+            formatter.timeStyle = .short
+        } else {
+            formatter.dateStyle = .short
+            formatter.timeStyle = .short
+            formatter.doesRelativeDateFormatting = true
+        }
+        return formatter.string(from: date)
     }
 
     static func relativeTimestamp(for date: Date, now: Date, locale: Locale) -> String {

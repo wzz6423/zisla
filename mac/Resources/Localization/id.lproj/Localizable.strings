@@ -4769,4 +4769,4 @@
 "im.credentials.imported_file" = "Kredensial diimpor dari file dan disimpan ke Keychain macOS";
 "im.credentials.import_not_found" = "Tidak ada kredensial valid yang terdeteksi; salin terlebih dahulu atau pilih file .env / JSON";
 "im.credentials.import_file_prompt" = "Pilih file .env atau JSON yang berisi kredensial";
-"im.conversation.me" = "Saya";
+"im.error.automation_permission_required" = "Izin Automasi untuk Messages.app diperlukan untuk mengirim balasan (Pengaturan Sistem → Privasi & Keamanan → Automasi).";

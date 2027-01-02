@@ -6,5 +6,6 @@
 "NSLocationWhenInUseUsageDescription" = "zisla heeft locatietoegang nodig om het lokale weer, plaatsnamen en wifinetwerken in de buurt te tonen.";
 "NSMicrophoneUsageDescription" = "zisla neemt alleen audio op wanneer je spraakinvoer start of de microfoon voor schermopname inschakelt.";
 "NSSpeechRecognitionUsageDescription" = "zisla zet spraak die je bewust opneemt om in tekst en transcribeert lokaal wanneer je ondertitels voor een schermopname maakt.";
-"NSAppleEventsUsageDescription" = "zisla gebruikt Mail.app om e-mail te lezen en beheren, inclusief postvakken, gelezen status, verwijdering en antwoorden. Ook voert zisla de opdrachten die je kiest uit in Terminal of iTerm.";
+"NSAppleEventsUsageDescription" = "zisla gebruikt Mail.app om e-mail te lezen en beheren, inclusief postvakken, gelezen status, verwijdering en antwoorden. Zisla verstuurt ook Echo-antwoorden via Messages.app. Ook voert zisla de opdrachten die je kiest uit in Terminal of iTerm.";
 "NSBluetoothAlwaysUsageDescription" = "zisla leest alleen openbare batterijgegevens van verbonden of gekoppelde Bluetooth-apparaten wanneer je de batterijpagina opent.";
+"NSContactsUsageDescription" = "zisla leest contactnamen en avatars alleen wanneer Echo-berichtsamenvattingen zijn ingeschakeld, ter vervanging van telefoonnummers en e-mailadressen.";

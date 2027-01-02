@@ -1,15 +1,376 @@
 import AppKit
+import Contacts
 import Darwin
 import Foundation
 import SQLite3
 import ZislaCore
 
+public struct IMResolvedContact: Equatable, Sendable {
+    public let displayName: String
+    public let avatarData: Data?
+
+    public init(displayName: String, avatarData: Data? = nil) {
+        self.displayName = displayName
+        self.avatarData = avatarData
+    }
+}
+
+public enum IMContactAccessStatus: Equatable, Sendable {
+    case notDetermined
+    case authorized
+    case denied
+}
+
+public protocol IMContactResolving: Sendable {
+    func authorizationStatus() -> IMContactAccessStatus
+    func requestAccessIfNeeded() async -> Bool
+    func resolve(handle: String) -> IMResolvedContact?
+    func invalidateCache()
+}
+
+public extension IMContactResolving {
+    func authorizationStatus() -> IMContactAccessStatus { .denied }
+    func requestAccessIfNeeded() async -> Bool { false }
+    func invalidateCache() {}
+}
+
+public struct IMContactEntry: Equatable, Sendable {
+    public let displayName: String
+    public let phoneNumbers: [String]
+    public let emailAddresses: [String]
+    public let avatarData: Data?
+
+    public init(
+        displayName: String,
+        phoneNumbers: [String] = [],
+        emailAddresses: [String] = [],
+        avatarData: Data? = nil
+    ) {
+        self.displayName = displayName
+        self.phoneNumbers = phoneNumbers
+        self.emailAddresses = emailAddresses
+        self.avatarData = avatarData
+    }
+}
+
+/// Pure normalized contact lookup index supporting exact phones, CN/US national variants, and emails.
+public struct IMContactIndex: Sendable {
+    private let exactPhones: [String: IMResolvedContact]
+    private let suffixPhones: [String: IMResolvedContact]
+    private let emails: [String: IMResolvedContact]
+
+    public init(entries: [IMContactEntry]) {
+        var exactPhones: [String: IMResolvedContact] = [:]
+        var suffixCandidates: [String: IMResolvedContact] = [:]
+        var ambiguousSuffixes: Set<String> = []
+        var emails: [String: IMResolvedContact] = [:]
+
+        for entry in entries {
+            let trimmedName = entry.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmedName.isEmpty else { continue }
+            let resolved = IMResolvedContact(displayName: trimmedName, avatarData: entry.avatarData)
+
+            for rawPhone in entry.phoneNumbers {
+                let digits = Self.phoneDigits(from: rawPhone)
+                guard !digits.isEmpty else { continue }
+                if exactPhones[digits] == nil {
+                    exactPhones[digits] = resolved
+                }
+                if let national = Self.nationalPhoneKey(from: digits) {
+                    if let existing = suffixCandidates[national], existing.displayName != resolved.displayName {
+                        ambiguousSuffixes.insert(national)
+                        suffixCandidates.removeValue(forKey: national)
+                    } else if !ambiguousSuffixes.contains(national) {
+                        suffixCandidates[national] = resolved
+                    }
+                }
+            }
+
+            for rawEmail in entry.emailAddresses {
+                let normalized = Self.normalizedEmail(from: rawEmail)
+                guard !normalized.isEmpty, emails[normalized] == nil else { continue }
+                emails[normalized] = resolved
+            }
+        }
+
+        self.exactPhones = exactPhones
+        suffixPhones = suffixCandidates
+        self.emails = emails
+    }
+
+    public func resolve(handle: String) -> IMResolvedContact? {
+        let stripped = Self.stripHandleScheme(handle)
+        guard !stripped.isEmpty else { return nil }
+        if stripped.contains("@") {
+            return emails[Self.normalizedEmail(from: stripped)]
+        }
+        let digits = Self.phoneDigits(from: stripped)
+        guard !digits.isEmpty else { return nil }
+        if let exact = exactPhones[digits] {
+            return exact
+        }
+        if let national = Self.nationalPhoneKey(from: digits) {
+            if let exactNational = exactPhones[national] {
+                return exactNational
+            }
+            if let suffixMatch = suffixPhones[national] {
+                return suffixMatch
+            }
+        }
+        return suffixPhones[digits]
+    }
+
+    private static func stripHandleScheme(_ raw: String) -> String {
+        var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = trimmed.lowercased()
+        if lower.hasPrefix("mailto:") {
+            trimmed = String(trimmed.dropFirst("mailto:".count))
+        } else if lower.hasPrefix("tel:") {
+            trimmed = String(trimmed.dropFirst("tel:".count))
+        }
+        return trimmed.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func normalizedEmail(from raw: String) -> String {
+        stripHandleScheme(raw).lowercased()
+    }
+
+    private static func phoneDigits(from raw: String) -> String {
+        let digits = String(raw.unicodeScalars.filter { $0.isASCII && $0 >= "0" && $0 <= "9" })
+        if digits.hasPrefix("00"), digits.count > 4 {
+            return String(digits.dropFirst(2))
+        }
+        return digits
+    }
+
+    private static func nationalPhoneKey(from digits: String) -> String? {
+        if digits.count == 13, digits.hasPrefix("86") {
+            return String(digits.dropFirst(2))
+        }
+        if digits.count == 11, digits.hasPrefix("1") {
+            return String(digits.dropFirst(1))
+        }
+        return nil
+    }
+}
+
+public final class SystemIMContactResolver: IMContactResolving, @unchecked Sendable {
+    public static let shared = SystemIMContactResolver()
+
+    private static let maxAvatarBytes = 256_000
+    private let lock = NSLock()
+    private var cachedIndex: IMContactIndex?
+    private var changeObserver: NSObjectProtocol?
+
+    private init() {
+        changeObserver = NotificationCenter.default.addObserver(
+            forName: .CNContactStoreDidChange,
+            object: nil,
+            queue: nil
+        ) { [weak self] _ in
+            self?.invalidateCache()
+        }
+    }
+
+    deinit {
+        if let changeObserver {
+            NotificationCenter.default.removeObserver(changeObserver)
+        }
+    }
+
+    public func authorizationStatus() -> IMContactAccessStatus {
+        switch CNContactStore.authorizationStatus(for: .contacts) {
+        case .authorized:
+            return .authorized
+        case .notDetermined:
+            return .notDetermined
+        case .denied, .restricted:
+            return .denied
+        @unknown default:
+            return .denied
+        }
+    }
+
+    public func requestAccessIfNeeded() async -> Bool {
+        switch authorizationStatus() {
+        case .authorized:
+            return true
+        case .denied:
+            return false
+        case .notDetermined:
+            let granted = await withCheckedContinuation { continuation in
+                CNContactStore().requestAccess(for: .contacts) { allowed, _ in
+                    continuation.resume(returning: allowed)
+                }
+            }
+            if granted {
+                invalidateCache()
+            }
+            return granted
+        }
+    }
+
+    public func resolve(handle: String) -> IMResolvedContact? {
+        let trimmed = handle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, authorizationStatus() == .authorized else { return nil }
+        return loadIndexIfNeeded().resolve(handle: trimmed)
+    }
+
+    public func invalidateCache() {
+        lock.withLock {
+            cachedIndex = nil
+        }
+    }
+
+    private func loadIndexIfNeeded() -> IMContactIndex {
+        if let existing = lock.withLock({ cachedIndex }) {
+            return existing
+        }
+        let built = Self.buildIndexFromStore()
+        lock.withLock {
+            cachedIndex = built
+        }
+        return built
+    }
+
+    private static func buildIndexFromStore() -> IMContactIndex {
+        let store = CNContactStore()
+        let keys: [CNKeyDescriptor] = [
+            CNContactFormatter.descriptorForRequiredKeys(for: .fullName),
+            CNContactNicknameKey as CNKeyDescriptor,
+            CNContactOrganizationNameKey as CNKeyDescriptor,
+            CNContactPhoneNumbersKey as CNKeyDescriptor,
+            CNContactEmailAddressesKey as CNKeyDescriptor,
+            CNContactImageDataAvailableKey as CNKeyDescriptor,
+            CNContactThumbnailImageDataKey as CNKeyDescriptor,
+        ]
+        let request = CNContactFetchRequest(keysToFetch: keys)
+        var entries: [IMContactEntry] = []
+        try? store.enumerateContacts(with: request) { contact, _ in
+            let fullName = CNContactFormatter.string(from: contact, style: .fullName)?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let nickname = contact.nickname.trimmingCharacters(in: .whitespacesAndNewlines)
+            let org = contact.organizationName.trimmingCharacters(in: .whitespacesAndNewlines)
+            let displayName = !nickname.isEmpty ? nickname : (!fullName.isEmpty ? fullName : org)
+            guard !displayName.isEmpty else { return }
+            let phones = contact.phoneNumbers.map { $0.value.stringValue }
+            let emails = contact.emailAddresses.map { $0.value as String }
+            let avatarData: Data? = if contact.imageDataAvailable,
+                                       let data = contact.thumbnailImageData,
+                                       !data.isEmpty,
+                                       data.count <= maxAvatarBytes {
+                data
+            } else {
+                nil
+            }
+            entries.append(IMContactEntry(
+                displayName: displayName,
+                phoneNumbers: phones,
+                emailAddresses: emails,
+                avatarData: avatarData
+            ))
+        }
+        return IMContactIndex(entries: entries)
+    }
+}
+
+public enum IMessageSendResult: Equatable, Sendable {
+    case sent
+    case automationDenied
+    case failed
+}
+
 public protocol IMessageComposing: Sendable {
     @MainActor func composeMessage(to recipient: String, body: String) async -> Bool
+    @MainActor func sendMessage(toChatGUID chatGUID: String, body: String) async -> IMessageSendResult
+}
+
+public extension IMessageComposing {
+    @MainActor func sendMessage(toChatGUID chatGUID: String, body: String) async -> IMessageSendResult {
+        .failed
+    }
 }
 
 public struct NativeIMessageComposer: IMessageComposing, Sendable {
+    private static let automationDeniedErrorCode = -1743
+    private static let maxChatGUIDLength = 256
+
+    static let sendMessageScriptSource = """
+    on run argv
+        set targetChatID to item 1 of argv
+        set messageText to item 2 of argv
+        tell application id "com.apple.MobileSMS"
+            set targetChat to missing value
+            try
+                set targetChat to chat id targetChatID
+            end try
+            if targetChat is missing value then
+                set previousDelimiters to AppleScript's text item delimiters
+                try
+                    set AppleScript's text item delimiters to ";"
+                    set chatSuffix to last text item of targetChatID
+                    set AppleScript's text item delimiters to previousDelimiters
+                on error
+                    set AppleScript's text item delimiters to previousDelimiters
+                    set chatSuffix to targetChatID
+                end try
+                if chatSuffix is not "" then
+                    repeat with candidate in chats
+                        if (id of candidate) ends with (";" & chatSuffix) then
+                            set targetChat to candidate
+                            exit repeat
+                        end if
+                    end repeat
+                end if
+            end if
+            if targetChat is missing value then error "chat not found" number -1728
+            send messageText to targetChat
+        end tell
+    end run
+    """
+
     public init() {}
+
+    @MainActor public func sendMessage(toChatGUID chatGUID: String, body: String) async -> IMessageSendResult {
+        guard !chatGUID.isEmpty,
+              chatGUID.count <= Self.maxChatGUIDLength,
+              !chatGUID.contains("\0"),
+              !body.isEmpty,
+              !body.contains("\0")
+        else {
+            return .failed
+        }
+        return await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(returning: Self.executeSendScript(chatGUID: chatGUID, body: body))
+            }
+        }
+    }
+
+    private static func executeSendScript(chatGUID: String, body: String) -> IMessageSendResult {
+        guard let script = NSAppleScript(source: sendMessageScriptSource) else {
+            return .failed
+        }
+        // Pass chat GUID and message body strictly as Apple Event data, never interpolated into script source.
+        let arguments = NSAppleEventDescriptor.list()
+        arguments.insert(NSAppleEventDescriptor(string: chatGUID), at: 1)
+        arguments.insert(NSAppleEventDescriptor(string: body), at: 2)
+        let event = NSAppleEventDescriptor(
+            eventClass: AEEventClass(kCoreEventClass),
+            eventID: AEEventID(kAEOpenApplication),
+            targetDescriptor: nil,
+            returnID: AEReturnID(kAutoGenerateReturnID),
+            transactionID: AETransactionID(kAnyTransactionID)
+        )
+        event.setParam(arguments, forKeyword: AEKeyword(keyDirectObject))
+        var error: NSDictionary?
+        script.executeAppleEvent(event, error: &error)
+        if let error {
+            let code = (error[NSAppleScript.errorNumber] as? NSNumber)?.intValue
+            return code == automationDeniedErrorCode ? .automationDenied : .failed
+        }
+        return .sent
+    }
 
     @MainActor public func composeMessage(to recipient: String, body: String) async -> Bool {
         if let service = NSSharingService(named: .composeMessage),
@@ -90,6 +451,7 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
     private let isEnabled: @Sendable () -> Bool
     private let permissionStatus: @Sendable () -> OnboardingPermissionStatus
     private let composer: any IMessageComposing
+    private let contactResolver: any IMContactResolving
     private let locale: @Sendable () -> Locale
 
     public init(
@@ -99,12 +461,14 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
             IMessageAdapter.currentFullDiskAccessStatus()
         },
         composer: any IMessageComposing = NativeIMessageComposer(),
+        contactResolver: any IMContactResolving = SystemIMContactResolver.shared,
         locale: @escaping @Sendable () -> Locale = { AppLocalization.currentLanguage.locale }
     ) {
         self.databaseURL = databaseURL
         self.isEnabled = isEnabled
         self.permissionStatus = permissionStatus
         self.composer = composer
+        self.contactResolver = contactResolver
         self.locale = locale
     }
 
@@ -158,16 +522,31 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         guard isEnabled() else {
             throw IMNotificationAdapterError.disabled
         }
+        let recipient = message.replyTarget?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let chatGUID = message.chatGUID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard message.canReply,
-              let recipient = message.replyTarget?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !recipient.isEmpty,
-              !recipient.contains("\0")
+              (!recipient.isEmpty && !recipient.contains("\0")) || (!chatGUID.isEmpty && !chatGUID.contains("\0"))
         else {
             throw IMNotificationAdapterError.replyUnsupported
         }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !trimmed.contains("\0") else {
             throw IMNotificationAdapterError.emptyReply
+        }
+        if !chatGUID.isEmpty, !chatGUID.contains("\0") {
+            switch await composer.sendMessage(toChatGUID: chatGUID, body: trimmed) {
+            case .sent:
+                return
+            case .automationDenied:
+                throw IMNotificationAdapterError.permissionRequired(.automation)
+            case .failed:
+                guard !message.isGroup, !recipient.isEmpty, recipient != chatGUID else {
+                    throw IMNotificationAdapterError.replyComposeFailed
+                }
+            }
+        }
+        guard !recipient.isEmpty, !recipient.contains("\0") else {
+            throw IMNotificationAdapterError.replyUnsupported
         }
         let sent = await composer.composeMessage(to: recipient, body: trimmed)
         guard sent else {
@@ -193,40 +572,41 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         )
         let openPath = parent + "/" + databaseURL.lastPathComponent
 
-        let sql: String
-        if channelID != nil {
-            sql = """
-            SELECT
-                COALESCE(NULLIF(m.guid, ''), CAST(m.ROWID AS TEXT)),
-                COALESCE(NULLIF(h.id, ''), ''),
-                COALESCE((
-                    SELECT NULLIF(c.chat_identifier, '')
-                    FROM chat_message_join cmj
-                    JOIN chat c ON c.ROWID = cmj.chat_id
-                    WHERE cmj.message_id = m.ROWID
-                    LIMIT 1
-                ), NULLIF(h.id, ''), ''),
-                COALESCE((
-                    SELECT c.style
-                    FROM chat_message_join cmj
-                    JOIN chat c ON c.ROWID = cmj.chat_id
-                    WHERE cmj.message_id = m.ROWID
-                    LIMIT 1
-                ), 0),
-                COALESCE((
-                    SELECT NULLIF(c.display_name, '')
-                    FROM chat_message_join cmj
-                    JOIN chat c ON c.ROWID = cmj.chat_id
-                    WHERE cmj.message_id = m.ROWID
-                    LIMIT 1
-                ), ''),
-                m.text,
-                m.attributedBody,
-                m.date,
-                COALESCE(m.is_read, 0),
-                COALESCE(m.is_from_me, 0)
-            FROM message m
-            LEFT JOIN handle h ON h.ROWID = m.handle_id
+        // Keep WAL active on normal reads; only retry with immutable=1 when open/prepare hits a read-only WAL/SHM error.
+        do {
+            return try queryMessages(at: openPath, channelID: channelID, limit: limit, immutable: false)
+        } catch QueryFailure.readOnlyWALBlocked {
+            do {
+                return try queryMessages(at: openPath, channelID: channelID, limit: limit, immutable: true)
+            } catch {
+                throw IMNotificationAdapterError.databaseUnavailable
+            }
+        } catch {
+            throw IMNotificationAdapterError.databaseUnavailable
+        }
+    }
+
+    private enum QueryFailure: Error {
+        case readOnlyWALBlocked
+        case unavailable
+    }
+
+    private static func selectSQL(includeChatGUID: Bool, filteredByChannel: Bool) -> String {
+        let guidExpression = if includeChatGUID {
+            """
+            COALESCE((
+                SELECT NULLIF(c.guid, '')
+                FROM chat_message_join cmj
+                JOIN chat c ON c.ROWID = cmj.chat_id
+                WHERE cmj.message_id = m.ROWID
+                LIMIT 1
+            ), '')
+            """
+        } else {
+            "''"
+        }
+        let whereClause = if filteredByChannel {
+            """
             WHERE (
                 EXISTS (
                     SELECT 1
@@ -247,38 +627,7 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
             LIMIT ?2
             """
         } else {
-            sql = """
-            SELECT
-                COALESCE(NULLIF(m.guid, ''), CAST(m.ROWID AS TEXT)),
-                COALESCE(NULLIF(h.id, ''), ''),
-                COALESCE((
-                    SELECT NULLIF(c.chat_identifier, '')
-                    FROM chat_message_join cmj
-                    JOIN chat c ON c.ROWID = cmj.chat_id
-                    WHERE cmj.message_id = m.ROWID
-                    LIMIT 1
-                ), NULLIF(h.id, ''), ''),
-                COALESCE((
-                    SELECT c.style
-                    FROM chat_message_join cmj
-                    JOIN chat c ON c.ROWID = cmj.chat_id
-                    WHERE cmj.message_id = m.ROWID
-                    LIMIT 1
-                ), 0),
-                COALESCE((
-                    SELECT NULLIF(c.display_name, '')
-                    FROM chat_message_join cmj
-                    JOIN chat c ON c.ROWID = cmj.chat_id
-                    WHERE cmj.message_id = m.ROWID
-                    LIMIT 1
-                ), ''),
-                m.text,
-                m.attributedBody,
-                m.date,
-                COALESCE(m.is_read, 0),
-                COALESCE(m.is_from_me, 0)
-            FROM message m
-            LEFT JOIN handle h ON h.ROWID = m.handle_id
+            """
             WHERE m.is_from_me = 0
               AND COALESCE(m.associated_message_type, 0) = 0
               AND COALESCE(m.item_type, 0) = 0
@@ -288,29 +637,131 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
             LIMIT ?1
             """
         }
-
-        // Keep WAL active on normal reads; only retry with immutable=1 when open/prepare hits a read-only WAL/SHM error.
-        do {
-            return try queryMessages(at: openPath, sql: sql, channelID: channelID, limit: limit, immutable: false)
-        } catch QueryFailure.readOnlyWALBlocked {
-            do {
-                return try queryMessages(at: openPath, sql: sql, channelID: channelID, limit: limit, immutable: true)
-            } catch {
-                throw IMNotificationAdapterError.databaseUnavailable
-            }
-        } catch {
-            throw IMNotificationAdapterError.databaseUnavailable
-        }
+        return """
+        SELECT
+            COALESCE(NULLIF(m.guid, ''), CAST(m.ROWID AS TEXT)),
+            COALESCE(NULLIF(h.id, ''), ''),
+            COALESCE((
+                SELECT NULLIF(c.chat_identifier, '')
+                FROM chat_message_join cmj
+                JOIN chat c ON c.ROWID = cmj.chat_id
+                WHERE cmj.message_id = m.ROWID
+                LIMIT 1
+            ), NULLIF(h.id, ''), ''),
+            COALESCE((
+                SELECT c.style
+                FROM chat_message_join cmj
+                JOIN chat c ON c.ROWID = cmj.chat_id
+                WHERE cmj.message_id = m.ROWID
+                LIMIT 1
+            ), 0),
+            COALESCE((
+                SELECT NULLIF(c.display_name, '')
+                FROM chat_message_join cmj
+                JOIN chat c ON c.ROWID = cmj.chat_id
+                WHERE cmj.message_id = m.ROWID
+                LIMIT 1
+            ), ''),
+            m.text,
+            m.attributedBody,
+            m.date,
+            COALESCE(m.is_read, 0),
+            COALESCE(m.is_from_me, 0),
+            \(guidExpression)
+        FROM message m
+        LEFT JOIN handle h ON h.ROWID = m.handle_id
+        \(whereClause)
+        """
     }
 
-    private enum QueryFailure: Error {
-        case readOnlyWALBlocked
-        case unavailable
+    private static func chatTableHasGUIDColumn(_ database: OpaquePointer) -> Bool {
+        var statement: OpaquePointer?
+        let status = sqlite3_prepare_v3(
+            database,
+            "PRAGMA table_info(chat)",
+            -1,
+            UInt32(SQLITE_PREPARE_NO_VTAB),
+            &statement,
+            nil
+        )
+        guard status == SQLITE_OK, let statement else {
+            sqlite3_finalize(statement)
+            return false
+        }
+        defer { sqlite3_finalize(statement) }
+        while sqlite3_step(statement) == SQLITE_ROW {
+            if let columnName = SQLiteTextColumn.string(from: statement, at: 1),
+               columnName.lowercased() == "guid" {
+                return true
+            }
+        }
+        return false
+    }
+
+    private static func tableExists(_ database: OpaquePointer, named tableName: String) -> Bool {
+        var statement: OpaquePointer?
+        let sql = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1 LIMIT 1"
+        let status = sqlite3_prepare_v3(database, sql, -1, UInt32(SQLITE_PREPARE_NO_VTAB), &statement, nil)
+        guard status == SQLITE_OK, let statement else {
+            sqlite3_finalize(statement)
+            return false
+        }
+        defer { sqlite3_finalize(statement) }
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        guard sqlite3_bind_text(statement, 1, tableName, -1, transient) == SQLITE_OK else {
+            return false
+        }
+        return sqlite3_step(statement) == SQLITE_ROW
+    }
+
+    private func unnamedGroupTitle(
+        in database: OpaquePointer,
+        channelID: String,
+        locale: Locale
+    ) -> String? {
+        guard !channelID.isEmpty, !channelID.contains("\0") else { return nil }
+        let sql = """
+        SELECT DISTINCT h.id
+        FROM chat c
+        JOIN chat_handle_join chj ON chj.chat_id = c.ROWID
+        JOIN handle h ON h.ROWID = chj.handle_id
+        WHERE c.chat_identifier = ?1
+          AND h.id IS NOT NULL
+          AND h.id != ''
+        LIMIT 8
+        """
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v3(database, sql, -1, UInt32(SQLITE_PREPARE_NO_VTAB), &statement, nil) == SQLITE_OK,
+              let statement
+        else {
+            sqlite3_finalize(statement)
+            return nil
+        }
+        defer { sqlite3_finalize(statement) }
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        guard sqlite3_bind_text(statement, 1, channelID, -1, transient) == SQLITE_OK else {
+            return nil
+        }
+        var names: [String] = []
+        var seen: Set<String> = []
+        while sqlite3_step(statement) == SQLITE_ROW, names.count < 4 {
+            guard let rawHandle = SQLiteTextColumn.string(from: statement, at: 0)?
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+                !rawHandle.isEmpty
+            else { continue }
+            let resolved = contactResolver.resolve(handle: rawHandle)?.displayName ?? rawHandle
+            if seen.insert(resolved).inserted {
+                names.append(resolved)
+            }
+        }
+        guard !names.isEmpty else { return nil }
+        let formatter = ListFormatter()
+        formatter.locale = locale
+        return formatter.string(from: names) ?? names.joined(separator: ", ")
     }
 
     private func queryMessages(
         at path: String,
-        sql: String,
         channelID: String?,
         limit: Int,
         immutable: Bool
@@ -334,6 +785,11 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         }
         defer { sqlite3_close(database) }
         sqlite3_busy_timeout(database, 500)
+
+        let includeChatGUID = Self.chatTableHasGUIDColumn(database)
+        let hasChatHandleJoin = Self.tableExists(database, named: "chat_handle_join")
+        var groupTitleCache: [String: String?] = [:]
+        let sql = Self.selectSQL(includeChatGUID: includeChatGUID, filteredByChannel: channelID != nil)
 
         var statement: OpaquePointer?
         let prepareStatus = sqlite3_prepare_v3(database, sql, -1, UInt32(SQLITE_PREPARE_NO_VTAB), &statement, nil)
@@ -377,11 +833,19 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
             let rawDate = sqlite3_column_int64(statement, 7)
             let isFromMe = sqlite3_column_int(statement, 9) != 0
             let isRead = isFromMe || sqlite3_column_int(statement, 8) != 0
+            let rawChatGUID = SQLiteTextColumn.string(from: statement, at: 10)?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let chatGUID = rawChatGUID.isEmpty ? nil : rawChatGUID
             let isGroup = chatStyle == Self.groupChatStyle
             let resolvedChannel = rowChannelID.isEmpty ? (channelID ?? "") : rowChannelID
+            let resolvedSenderContact = (!isFromMe && !rawSender.isEmpty)
+                ? contactResolver.resolve(handle: rawSender)
+                : nil
             let sender: String
             if isFromMe {
                 sender = ""
+            } else if let resolvedSenderContact {
+                sender = resolvedSenderContact.displayName
             } else if !rawSender.isEmpty {
                 sender = rawSender
             } else if isGroup && !displayName.isEmpty {
@@ -389,19 +853,45 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
             } else {
                 sender = ""
             }
-            let replyTarget = (!isGroup && !resolvedChannel.isEmpty) ? resolvedChannel : nil
+            let senderID = (!isFromMe && !rawSender.isEmpty) ? rawSender : nil
+            let conversationTitle: String?
+            if !displayName.isEmpty {
+                conversationTitle = displayName
+            } else if !isGroup, !resolvedChannel.isEmpty {
+                conversationTitle = contactResolver.resolve(handle: resolvedChannel)?.displayName
+            } else if isGroup, hasChatHandleJoin, !resolvedChannel.isEmpty {
+                if let cached = groupTitleCache[resolvedChannel] {
+                    conversationTitle = cached
+                } else {
+                    let computed = unnamedGroupTitle(in: database, channelID: resolvedChannel, locale: currentLocale)
+                    groupTitleCache[resolvedChannel] = computed
+                    conversationTitle = computed
+                }
+            } else {
+                conversationTitle = nil
+            }
+            let replyTarget: String? = if !isGroup, !resolvedChannel.isEmpty {
+                resolvedChannel
+            } else if isGroup, let chatGUID {
+                chatGUID
+            } else {
+                nil
+            }
             results.append(IMNotificationMessage(
                 platform: .messages,
                 messageID: messageID,
                 sender: sender,
+                senderID: senderID,
                 channelID: resolvedChannel,
                 previewText: text,
                 timestamp: Self.decodeAppleEpoch(rawDate),
                 isRead: isRead,
                 canReply: replyTarget != nil,
                 replyTarget: replyTarget,
+                chatGUID: chatGUID,
+                isGroup: isGroup,
                 isFromMe: isFromMe,
-                conversationTitle: displayName.isEmpty ? nil : displayName
+                conversationTitle: conversationTitle
             ))
         }
         return results

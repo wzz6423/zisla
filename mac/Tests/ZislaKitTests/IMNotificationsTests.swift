@@ -55,12 +55,20 @@ private final class RecordingIMessageComposer: IMessageComposing, @unchecked Sen
         let body: String
     }
 
+    struct DirectCall: Sendable, Equatable {
+        let chatGUID: String
+        let body: String
+    }
+
     private let lock = NSLock()
     private(set) var calls: [Call] = []
+    private(set) var directCalls: [DirectCall] = []
     private let shouldSucceed: Bool
+    private let directResult: IMessageSendResult
 
-    init(shouldSucceed: Bool = true) {
+    init(shouldSucceed: Bool = true, directResult: IMessageSendResult = .failed) {
         self.shouldSucceed = shouldSucceed
+        self.directResult = directResult
     }
 
     @MainActor func composeMessage(to recipient: String, body: String) async -> Bool {
@@ -68,6 +76,29 @@ private final class RecordingIMessageComposer: IMessageComposing, @unchecked Sen
             calls.append(Call(recipient: recipient, body: body))
         }
         return shouldSucceed
+    }
+
+    @MainActor func sendMessage(toChatGUID chatGUID: String, body: String) async -> IMessageSendResult {
+        lock.withLock {
+            directCalls.append(DirectCall(chatGUID: chatGUID, body: body))
+        }
+        return directResult
+    }
+}
+
+private final class StubIMContactResolver: IMContactResolving, @unchecked Sendable {
+    private let index: IMContactIndex
+    private let status: IMContactAccessStatus
+
+    init(entries: [IMContactEntry] = [], status: IMContactAccessStatus = .authorized) {
+        index = IMContactIndex(entries: entries)
+        self.status = status
+    }
+
+    func authorizationStatus() -> IMContactAccessStatus { status }
+    func requestAccessIfNeeded() async -> Bool { status == .authorized }
+    func resolve(handle: String) -> IMResolvedContact? {
+        status == .authorized ? index.resolve(handle: handle) : nil
     }
 }
 
@@ -1372,6 +1403,241 @@ struct IMNotificationsTests {
         let headerDate = formatter.string(from: now.addingTimeInterval(60))
         let parsed = IMHTTPSClient.parseRetryAfter(headers: ["Retry-After": headerDate], now: now)
         #expect(abs(parsed - 60) < 1)
+    }
+
+    @Test
+    func contactIndexResolvesPhonesEmailsHandlesAmbiguityAndSkipsShortCodes() {
+        let avatar = Data([0x89, 0x50, 0x4E, 0x47])
+        let index = IMContactIndex(entries: [
+            IMContactEntry(
+                displayName: "杜易宸",
+                phoneNumbers: ["+86 173-8697-1400"],
+                emailAddresses: ["Du.YiChen@Example.com"],
+                avatarData: avatar
+            ),
+            IMContactEntry(
+                displayName: "Alice US",
+                phoneNumbers: ["(555) 123-4567"]
+            ),
+            IMContactEntry(
+                displayName: "Conflict One",
+                phoneNumbers: ["+8613800001111"]
+            ),
+            IMContactEntry(
+                displayName: "Conflict Two",
+                phoneNumbers: ["13800001111"]
+            ),
+        ])
+
+        let cnMatch = index.resolve(handle: "17386971400")
+        #expect(cnMatch?.displayName == "杜易宸")
+        #expect(cnMatch?.avatarData == avatar)
+        #expect(index.resolve(handle: "008617386971400")?.displayName == "杜易宸")
+        #expect(index.resolve(handle: "tel:+86 173 8697 1400")?.displayName == "杜易宸")
+        #expect(index.resolve(handle: "mailto:du.yichen@example.com")?.displayName == "杜易宸")
+
+        #expect(index.resolve(handle: "+15551234567")?.displayName == "Alice US")
+        #expect(index.resolve(handle: "95599") == nil)
+        #expect(index.resolve(handle: "106933816812720") == nil)
+        // Exact phone match takes priority over national suffix; ambiguous identical entries resolve to nil.
+        #expect(index.resolve(handle: "13800001111")?.displayName == "Conflict Two")
+        #expect(index.resolve(handle: "+8613800001111")?.displayName == "Conflict One")
+        let twoAmbiguous = IMContactIndex(entries: [
+            IMContactEntry(displayName: "First", phoneNumbers: ["+8613900002222"]),
+            IMContactEntry(displayName: "Second", phoneNumbers: ["+8613900002222"]),
+        ])
+        #expect(twoAmbiguous.resolve(handle: "13900002222") == nil)
+    }
+
+    @Test
+    func iMessageAdapterResolvesContactsAndSendsDirectRepliesForGroupAndDM() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-im-guid-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let dbURL = tempDir.appendingPathComponent("chat.db")
+        var db: OpaquePointer?
+        #expect(sqlite3_open_v2(dbURL.path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil) == SQLITE_OK)
+        let schema = """
+        CREATE TABLE handle (ROWID INTEGER PRIMARY KEY, id TEXT);
+        CREATE TABLE chat (ROWID INTEGER PRIMARY KEY, guid TEXT, chat_identifier TEXT, style INTEGER, display_name TEXT);
+        CREATE TABLE message (
+            ROWID INTEGER PRIMARY KEY, guid TEXT, handle_id INTEGER, text TEXT, attributedBody BLOB,
+            date INTEGER, is_from_me INTEGER, is_read INTEGER, associated_message_type INTEGER, item_type INTEGER, date_retracted INTEGER
+        );
+        CREATE TABLE chat_message_join (chat_id INTEGER, message_id INTEGER);
+        INSERT INTO handle VALUES (1, '+8617386971400');
+        INSERT INTO chat VALUES (10, 'iMessage;-;+8617386971400', '+8617386971400', 45, '');
+        INSERT INTO chat VALUES (20, 'iMessage;+;chat999', 'chat999', 43, '群群的聊');
+        INSERT INTO message VALUES (1, 'dm-1', 1, '新年快乐', NULL, 800000000000000000, 0, 0, 0, 0, 0);
+        INSERT INTO message VALUES (2, 'grp-1', 1, '才醒', NULL, 800000000000000100, 0, 0, 0, 0, 0);
+        INSERT INTO message VALUES (3, 'grp-out', 0, '我刚到', NULL, 800000000000000200, 1, 1, 0, 0, 0);
+        INSERT INTO chat_message_join VALUES (10, 1);
+        INSERT INTO chat_message_join VALUES (20, 2);
+        INSERT INTO chat_message_join VALUES (20, 3);
+        """
+        var errMsg: UnsafeMutablePointer<CChar>?
+        #expect(sqlite3_exec(db, schema, nil, nil, &errMsg) == SQLITE_OK)
+        sqlite3_free(errMsg)
+        sqlite3_close(db)
+
+        let contacts = StubIMContactResolver(entries: [
+            IMContactEntry(displayName: "杜易宸", phoneNumbers: ["17386971400"]),
+        ])
+        let directComposer = RecordingIMessageComposer(shouldSucceed: false, directResult: .sent)
+        let adapter = IMessageAdapter(
+            databaseURL: dbURL,
+            isEnabled: { true },
+            permissionStatus: { .granted },
+            composer: directComposer,
+            contactResolver: contacts
+        )
+
+        let messages = try await adapter.fetchMessages(limit: 10)
+        let dm = try #require(messages.first { $0.messageID == "dm-1" })
+        #expect(dm.sender == "杜易宸")
+        #expect(dm.senderID == "+8617386971400")
+        #expect(dm.conversationTitle == "杜易宸")
+        #expect(dm.chatGUID == "iMessage;-;+8617386971400")
+        #expect(dm.canReply)
+        #expect(!dm.isGroup)
+
+        let groupHistory = try await adapter.fetchConversationHistory(for: "chat999", limit: 20)
+        #expect(groupHistory.map(\.messageID) == ["grp-1", "grp-out"])
+        #expect(groupHistory[0].sender == "杜易宸")
+        #expect(groupHistory[0].isGroup)
+        #expect(groupHistory[0].chatGUID == "iMessage;+;chat999")
+        #expect(groupHistory[0].canReply)
+        #expect(groupHistory[1].isFromMe)
+        #expect(groupHistory[1].sender.isEmpty)
+
+        // Direct send succeeds for both group and 1:1 without opening the compose sheet.
+        try await adapter.sendReply(to: groupHistory[0], text: "  大家好  ")
+        try await adapter.sendReply(to: dm, text: "收到")
+        #expect(directComposer.directCalls == [
+            .init(chatGUID: "iMessage;+;chat999", body: "大家好"),
+            .init(chatGUID: "iMessage;-;+8617386971400", body: "收到"),
+        ])
+        #expect(directComposer.calls.isEmpty)
+
+        // Automation denial maps explicitly to .permissionRequired(.automation).
+        let deniedAdapter = IMessageAdapter(
+            databaseURL: dbURL,
+            isEnabled: { true },
+            permissionStatus: { .granted },
+            composer: RecordingIMessageComposer(shouldSucceed: true, directResult: .automationDenied),
+            contactResolver: contacts
+        )
+        await #expect(throws: IMNotificationAdapterError.permissionRequired(.automation)) {
+            try await deniedAdapter.sendReply(to: groupHistory[0], text: "ping")
+        }
+
+        // Group send failure never falls back to a 1:1 compose sheet.
+        let failedGroupComposer = RecordingIMessageComposer(shouldSucceed: true, directResult: .failed)
+        let failedGroupAdapter = IMessageAdapter(
+            databaseURL: dbURL,
+            isEnabled: { true },
+            permissionStatus: { .granted },
+            composer: failedGroupComposer,
+            contactResolver: contacts
+        )
+        await #expect(throws: IMNotificationAdapterError.replyComposeFailed) {
+            try await failedGroupAdapter.sendReply(to: groupHistory[0], text: "ping")
+        }
+        #expect(failedGroupComposer.calls.isEmpty)
+
+        // DM direct send failure falls back to the native compose sheet.
+        let fallbackDMComposer = RecordingIMessageComposer(shouldSucceed: true, directResult: .failed)
+        let fallbackDMAdapter = IMessageAdapter(
+            databaseURL: dbURL,
+            isEnabled: { true },
+            permissionStatus: { .granted },
+            composer: fallbackDMComposer,
+            contactResolver: contacts
+        )
+        try await fallbackDMAdapter.sendReply(to: dm, text: "hi")
+        #expect(fallbackDMComposer.calls == [.init(recipient: "+8617386971400", body: "hi")])
+    }
+
+    @Test
+    func appleEventOpenApplicationPassesTwoArgumentsWithoutInterpolation() throws {
+        let localScript = """
+        on run argv
+            return (item 1 of argv) & "|" & (item 2 of argv)
+        end run
+        """
+        let script = try #require(NSAppleScript(source: localScript))
+        let args = NSAppleEventDescriptor.list()
+        args.insert(NSAppleEventDescriptor(string: "iMessage;+;chat-1"), at: 1)
+        args.insert(NSAppleEventDescriptor(string: "quote \" \\ line1\nline2"), at: 2)
+        let event = NSAppleEventDescriptor(
+            eventClass: AEEventClass(kCoreEventClass),
+            eventID: AEEventID(kAEOpenApplication),
+            targetDescriptor: nil,
+            returnID: AEReturnID(kAutoGenerateReturnID),
+            transactionID: AETransactionID(kAnyTransactionID)
+        )
+        event.setParam(args, forKeyword: AEKeyword(keyDirectObject))
+        var error: NSDictionary?
+        let output = script.executeAppleEvent(event, error: &error)
+        #expect(error == nil)
+        #expect(output.stringValue == "iMessage;+;chat-1|quote \" \\ line1\nline2")
+        #expect(NativeIMessageComposer.sendMessageScriptSource.contains("tell application id \"com.apple.MobileSMS\""))
+        #expect(NativeIMessageComposer.sendMessageScriptSource.contains("ends with (\";\" & chatSuffix)"))
+        #expect(NativeIMessageComposer.sendMessageScriptSource.contains("set AppleScript's text item delimiters to previousDelimiters"))
+    }
+
+    @Test
+    func iMessageAdapterSynthesizesUnnamedGroupTitleFromParticipants() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-im-grptitle-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let dbURL = tempDir.appendingPathComponent("chat.db")
+        var db: OpaquePointer?
+        #expect(sqlite3_open_v2(dbURL.path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil) == SQLITE_OK)
+        let schema = """
+        CREATE TABLE handle (ROWID INTEGER PRIMARY KEY, id TEXT);
+        CREATE TABLE chat (ROWID INTEGER PRIMARY KEY, guid TEXT, chat_identifier TEXT, style INTEGER, display_name TEXT);
+        CREATE TABLE chat_handle_join (chat_id INTEGER, handle_id INTEGER);
+        CREATE TABLE message (
+            ROWID INTEGER PRIMARY KEY, guid TEXT, handle_id INTEGER, text TEXT, attributedBody BLOB,
+            date INTEGER, is_from_me INTEGER, is_read INTEGER, associated_message_type INTEGER, item_type INTEGER, date_retracted INTEGER
+        );
+        CREATE TABLE chat_message_join (chat_id INTEGER, message_id INTEGER);
+        INSERT INTO handle VALUES (1, '+8617386971400');
+        INSERT INTO handle VALUES (2, '+8618209242544');
+        INSERT INTO chat VALUES (30, 'iMessage;+;chat-unnamed', 'chat-unnamed', 43, '');
+        INSERT INTO chat_handle_join VALUES (30, 1);
+        INSERT INTO chat_handle_join VALUES (30, 2);
+        INSERT INTO message VALUES (1, 'ug-1', 1, 'Hi team', NULL, 800000000000000000, 0, 0, 0, 0, 0);
+        INSERT INTO chat_message_join VALUES (30, 1);
+        """
+        var errMsg: UnsafeMutablePointer<CChar>?
+        #expect(sqlite3_exec(db, schema, nil, nil, &errMsg) == SQLITE_OK)
+        sqlite3_free(errMsg)
+        sqlite3_close(db)
+
+        let contacts = StubIMContactResolver(entries: [
+            IMContactEntry(displayName: "杜易宸", phoneNumbers: ["17386971400"]),
+            IMContactEntry(displayName: "张天睿", phoneNumbers: ["18209242544"]),
+        ])
+        let adapter = IMessageAdapter(
+            databaseURL: dbURL,
+            isEnabled: { true },
+            permissionStatus: { .granted },
+            contactResolver: contacts,
+            locale: { Locale(identifier: "zh-Hans") }
+        )
+
+        let formatter = ListFormatter()
+        formatter.locale = Locale(identifier: "zh-Hans")
+        let expected = formatter.string(from: ["杜易宸", "张天睿"])
+        let messages = try await adapter.fetchMessages(limit: 10)
+        let msg = try #require(messages.first { $0.messageID == "ug-1" })
+        #expect(msg.conversationTitle == expected)
+        #expect(msg.conversationTitle?.contains("杜易宸") == true)
+        #expect(msg.conversationTitle?.contains("张天睿") == true)
     }
 
     private static func makeTypedStreamFixture(text: String, mutable: Bool = false, extraHeaderBytes: Int = 0) -> Data {

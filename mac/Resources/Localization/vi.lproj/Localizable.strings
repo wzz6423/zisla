@@ -4769,4 +4769,4 @@
 "im.credentials.imported_file" = "Đã nhập thông tin xác thực từ tệp và lưu vào Chuỗi khóa macOS";
 "im.credentials.import_not_found" = "Không tìm thấy thông tin xác thực hợp lệ; hãy sao chép trước hoặc chọn tệp .env / JSON";
 "im.credentials.import_file_prompt" = "Chọn tệp .env hoặc JSON chứa thông tin xác thực";
-"im.conversation.me" = "Tôi";
+"im.error.automation_permission_required" = "Cần quyền Tự động hóa cho Messages.app để gửi phản hồi (Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Tự động hóa).";

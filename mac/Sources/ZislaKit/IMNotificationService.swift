@@ -31,6 +31,7 @@ public struct IMNotificationMessage: Identifiable, Equatable, Sendable {
     public let platform: IMPlatform
     public let messageID: String
     public let sender: String
+    public let senderID: String?
     public let channelID: String
     public let threadID: String?
     public let previewText: String
@@ -38,6 +39,8 @@ public struct IMNotificationMessage: Identifiable, Equatable, Sendable {
     public var isRead: Bool
     public let canReply: Bool
     public let replyTarget: String?
+    public let chatGUID: String?
+    public let isGroup: Bool
     public let isFromMe: Bool
     public let conversationTitle: String?
 
@@ -45,6 +48,7 @@ public struct IMNotificationMessage: Identifiable, Equatable, Sendable {
         platform: IMPlatform,
         messageID: String,
         sender: String,
+        senderID: String? = nil,
         channelID: String,
         threadID: String? = nil,
         previewText: String,
@@ -52,12 +56,15 @@ public struct IMNotificationMessage: Identifiable, Equatable, Sendable {
         isRead: Bool = false,
         canReply: Bool = false,
         replyTarget: String? = nil,
+        chatGUID: String? = nil,
+        isGroup: Bool = false,
         isFromMe: Bool = false,
         conversationTitle: String? = nil
     ) {
         self.platform = platform
         self.messageID = messageID
         self.sender = sender
+        self.senderID = senderID
         self.channelID = channelID
         self.threadID = threadID
         self.previewText = previewText
@@ -65,6 +72,8 @@ public struct IMNotificationMessage: Identifiable, Equatable, Sendable {
         self.isRead = isRead
         self.canReply = canReply
         self.replyTarget = replyTarget
+        self.chatGUID = chatGUID
+        self.isGroup = isGroup
         self.isFromMe = isFromMe
         self.conversationTitle = conversationTitle
     }
@@ -90,6 +99,7 @@ public struct IMConversationSummary: Identifiable, Equatable, Sendable {
     public let unreadCount: Int
     public let messageCount: Int
     public let replyTargetMessage: IMNotificationMessage?
+    public let isGroup: Bool
 
     public init(
         id: String,
@@ -99,7 +109,8 @@ public struct IMConversationSummary: Identifiable, Equatable, Sendable {
         latestMessage: IMNotificationMessage,
         unreadCount: Int,
         messageCount: Int,
-        replyTargetMessage: IMNotificationMessage?
+        replyTargetMessage: IMNotificationMessage?,
+        isGroup: Bool = false
     ) {
         self.id = id
         self.platform = platform
@@ -109,6 +120,7 @@ public struct IMConversationSummary: Identifiable, Equatable, Sendable {
         self.unreadCount = unreadCount
         self.messageCount = messageCount
         self.replyTargetMessage = replyTargetMessage
+        self.isGroup = isGroup
     }
 
     public var canReply: Bool {
@@ -873,6 +885,7 @@ public final class IMNotificationService: ObservableObject {
                     title = channelID.isEmpty ? latest.sender : channelID
                 }
             }
+            let isGroupConversation = sortedDesc.contains(where: \.isGroup) || latest.platform != .messages
             return IMConversationSummary(
                 id: key,
                 platform: latest.platform,
@@ -881,7 +894,8 @@ public final class IMNotificationService: ObservableObject {
                 latestMessage: latest,
                 unreadCount: unreadCount,
                 messageCount: sortedDesc.count,
-                replyTargetMessage: replyTarget
+                replyTargetMessage: replyTarget,
+                isGroup: isGroupConversation
             )
         }
         .sorted { lhs, rhs in
